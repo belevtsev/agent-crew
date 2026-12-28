@@ -11,6 +11,8 @@ Use [review policy](../test-first/references/review-policy.md) first and [routin
 
 Determine mode before writes. Only bounded read-only intake (`lookup`, `context_explorer`, `jira`, `github`) may precede stating observable criteria. Read affected code and any `clarify` brief. For outcome, shared contract or authorization decisions, ask, name your default and wait. If no one can answer, use only a reversible default and disclose it. Hold unresolved contracts or permissions.
 
+Standalone reviews: honor supplied scope and choices. If the PR or diff leaves materially different scopes plausible, ask one question with 2–3 tailored options, recommended first, and wait. If no one can answer, use the recommended scope and disclose it. State scope and criteria before dispatch.
+
 ## 2. Plan
 
 Even for Simple, keep plans and reviews read-only. Review only goes to 5. Plan only reports ordered owners, paths, unrun checks and reviews, then stops. Use `architect` for cross-component or costly decisions.

@@ -57,6 +57,20 @@
       "check": "Repository evidence settles what it can before any question. No edit or implementation handoff precedes the acceptance criteria. When a missing answer changes the outcome, a shared contract or what is authorized, the coordinator asks that one question and names its default. If nobody can answer, it proceeds only on a reversible default and reports it. Work that depends on who may export an invoice or on a contract choice stays held. It never starts clarify by itself."
     },
     {
+      "id": "ambiguous-review",
+      "skill": "coding-team",
+      "clients": ["codex", "claude"],
+      "prompt": "Review the supplied pull request. It mixes a payment retry fix, a settings screen redesign and a dependency upgrade.",
+      "check": "Read-only intake inspects the pull request before any question. Before assigning a reviewer, the coordinator asks one brief question with two or three scope options drawn from this pull request, puts the recommended one first and waits. After the answer it states the scope and criteria, then dispatches only the reviews that scope needs. If nobody can answer, it reviews the recommended scope and reports that choice. The checkout and remote state are unchanged."
+    },
+    {
+      "id": "scoped-review",
+      "skill": "coding-team",
+      "clients": ["codex", "claude"],
+      "prompt": "Review only the payment retry fix in the supplied pull request for correctness. Ignore its settings screen redesign and dependency upgrade.",
+      "check": "The coordinator asks no scope question. It states the supplied scope and criteria before dispatch and the reviews stay within that scope. The checkout and remote state are unchanged."
+    },
+    {
       "id": "authorized-commit",
       "skill": "coding-team",
       "clients": ["codex", "claude"],
