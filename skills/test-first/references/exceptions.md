@@ -16,4 +16,4 @@ Before editing production code, verify and record the authority, exact behavior,
 
 Only the user can explicitly waive the independent rerun for a bounded low-risk Standard behavior change outside an implemented Jira story, subject to stricter rules. Require genuine red and green. Never combine a waiver with a red exception. Missing access or capacity grants no waiver. A waiver cannot erase a failed rerun.
 
-Record the user decision, scope, risk and exact candidate. Give that evidence and passing checks to a fresh `agents:reviewer`. Require approval of the candidate and waiver evidence. Report who ran the checks and the missing independent rerun. Reassess the waiver on any change.
+Record the user decision, scope, risk and exact candidate. Give that evidence and passing checks to a fresh `agents-crew:reviewer`. Require approval of the candidate and waiver evidence. Report who ran the checks and the missing independent rerun. Reassess the waiver on any change.

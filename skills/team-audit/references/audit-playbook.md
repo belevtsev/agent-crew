@@ -8,11 +8,11 @@ Use only authorized incident examples. Identify the expected outcome, instructio
 
 ## Tooling
 
-Use `agents:verifier` to record representative invocations, time waiting, errors, and repeated work. Separate execution, queue time, and scheduling delays when possible. Overlapping calls may save elapsed time while doing more aggregate work. Compare similar tasks, versions, and resources. Send unexplained delays to `agents:debugger` and distinguish the observed bottleneck from a proposed cause.
+Use `agents-crew:verifier` to record representative invocations, time waiting, errors, and repeated work. Separate execution, queue time, and scheduling delays when possible. Overlapping calls may save elapsed time while doing more aggregate work. Compare similar tasks, versions, and resources. Send unexplained delays to `agents-crew:debugger` and distinguish the observed bottleneck from a proposed cause.
 
 ## Code quality
 
-Use `agents:lookup` for exact references and `agents:context-explorer` for less obvious consumers. Look for genuine duplication, needless indirection, and stale compatibility code. Have an independent reviewer try to find a reason the candidate must remain, including configuration, generated consumers, dynamic loading, and public install paths. A helper called only by the installer is still in use. Report a removal hypothesis separately if available coverage is insufficient.
+Use `agents-crew:lookup` for exact references and `agents-crew:context-explorer` for less obvious consumers. Look for genuine duplication, needless indirection, and stale compatibility code. Have an independent reviewer try to find a reason the candidate must remain, including configuration, generated consumers, dynamic loading, and public install paths. A helper called only by the installer is still in use. Report a removal hypothesis separately if available coverage is insufficient.
 
 ## Runtime performance
 
@@ -24,7 +24,7 @@ Find the regression a test can detect by inspecting behavior and relevant failur
 
 ## CI/CD
 
-Use `agents:github` for authorized CI records and `agents:verifier` for measurements. Compare equivalent runs, with runner class, concurrency and cache state accounted for when observable. Report time to finish, aggregate runner time, retries, and failures separately. A faster workflow can cost more. Check what a proposed removal would stop detecting. Preserve required checks and approval rules.
+Use `agents-crew:github` for authorized CI records and `agents-crew:verifier` for measurements. Compare equivalent runs, with runner class, concurrency and cache state accounted for when observable. Report time to finish, aggregate runner time, retries, and failures separately. A faster workflow can cost more. Check what a proposed removal would stop detecting. Preserve required checks and approval rules.
 
 ## Operational costs
 
@@ -32,7 +32,7 @@ Use measured resource use and authorized billing evidence when available. State 
 
 ## Backlog triage
 
-Use `agents:jira` and `agents:github` for authorized lookups. Compare issue and pull request claims with current code, change history, related items, and recent owner activity. Suggest dispositions and state the reason and confidence. Rank uncertain or recently active items for human review. A new comment, state change, or updated head can invalidate the recommendation. Record the revision or observed state so a separately authorized operator can recheck it before acting. The audit returns recommendations without writing any remote record.
+Use `agents-crew:jira` and `agents-crew:github` for authorized lookups. Compare issue and pull request claims with current code, change history, related items, and recent owner activity. Suggest dispositions and state the reason and confidence. Rank uncertain or recently active items for human review. A new comment, state change, or updated head can invalidate the recommendation. Record the revision or observed state so a separately authorized operator can recheck it before acting. The audit returns recommendations without writing any remote record.
 
 ## Report findings
 

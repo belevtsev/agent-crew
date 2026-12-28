@@ -1,4 +1,4 @@
-# Agents
+# Agents Crew
 
 Coordinate software changes with specialist agents. Plan and implement a change, run independent verification and code review, coordinate multiple stories in Git worktrees, or run a read-only audit.
 
@@ -9,13 +9,13 @@ The plugin supplies six skills and fourteen named specialists. Use Claude Code i
 Start a fresh Claude Code session in a Git checkout and try a read-only handoff.
 
 ```text
-/agents:coding-team Ask agents:lookup to find the README title without editing.
+/agents-crew:coding-team Ask agents-crew:lookup to find the README title without editing.
 ```
 
 To draft a diagram, try this command.
 
 ```text
-/agents:archify Draft a Mermaid flowchart of the build process.
+/agents-crew:archify Draft a Mermaid flowchart of the build process.
 ```
 
 [Setup and verification](https://github.com/belevtsev/agents/blob/329d459311ac376224540627f2f42a3ce510f9490122922557d01f24c84c74c9/docs/install.md#lightweight-claude-directory-plugin)

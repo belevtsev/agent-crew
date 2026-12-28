@@ -17,6 +17,6 @@ Make the smallest fix. Recheck routing and freeze tests, material documentation 
 
 **Green.** Rerun unchanged or use authorized alternatives. Require executed, passing assertions and zero exit. Run control, affected suites and project checks. Never weaken expectations. Changed checks or requirements restart red on original behavior.
 
-**Independent verification.** Finish the writer's checks before dispatch. Unless waived, `agents:verifier` reruns unchanged in the same checkout without edits. Compare frozen inputs read-only before and after verification and review. Never rerun tests to check identity. Later reruns require fresh verification and review except hooks and CI on the unchanged candidate.
+**Independent verification.** Finish the writer's checks before dispatch. Unless waived, `agents-crew:verifier` reruns unchanged in the same checkout without edits. Compare frozen inputs read-only before and after verification and review. Never rerun tests to check identity. Later reruns require fresh verification and review except hooks and CI on the unchanged candidate.
 
 Report per-behavior evidence without secrets or private logs. After checks and approvals use **Verified**, **Self-verified** (user waiver, name tester and missing rerun) or **Verified with exception** (independently verified alternative, residual risk). Otherwise **Pending** with reasons.

@@ -14,21 +14,21 @@ Accept a regular local UTF-8 JSON file up to 64 KiB with `version` 1 and a `rule
 
 | Stage | Consider project guidance for | Assignment |
 | --- | --- | --- |
-| `intake` | Requirements, vocabulary, issue format, pull request evidence | Coordinator, `agents:jira`, `agents:github`, `agents:jira-writer` |
-| `discover` | Module ownership, build and dependency conventions | Coordinator, `agents:lookup`, `agents:context-explorer` |
-| `plan` | Dependencies, scope and story sequencing | Coordinator, `agents:architect` |
-| `design` | Boundaries, public contracts and failure handling | Coordinator, `agents:architect` |
-| `reproduce` | Reproduction, fixtures and a failing example | `agents:coder`, `agents:coder-pro` |
-| `implement` | Local patterns, compatibility and error handling | `agents:coder`, `agents:coder-pro` |
-| `verify` | Module checks, integration setup and controls | `agents:verifier` |
-| `debug` | Diagnostics and reproduction under isolation | `agents:debugger` |
-| `integrate` | Shared contracts and checks against pinned dependencies | `agents:coder`, `agents:coder-pro`, `agents:verifier` |
-| `review` | Correctness, consumers and regression coverage | `agents:reviewer` or eligible Standard `agents:verifier` |
-| `risk-review` | Independent failure analysis and recovery | `agents:risk-reviewer` |
-| `document` | Examples, terminology and decision records | `agents:docs-writer` |
-| `diagram` | Diagram sources, style and export rules | `agents:diagram-writer` |
+| `intake` | Requirements, vocabulary, issue format, pull request evidence | Coordinator, `agents-crew:jira`, `agents-crew:github`, `agents-crew:jira-writer` |
+| `discover` | Module ownership, build and dependency conventions | Coordinator, `agents-crew:lookup`, `agents-crew:context-explorer` |
+| `plan` | Dependencies, scope and story sequencing | Coordinator, `agents-crew:architect` |
+| `design` | Boundaries, public contracts and failure handling | Coordinator, `agents-crew:architect` |
+| `reproduce` | Reproduction, fixtures and a failing example | `agents-crew:coder`, `agents-crew:coder-pro` |
+| `implement` | Local patterns, compatibility and error handling | `agents-crew:coder`, `agents-crew:coder-pro` |
+| `verify` | Module checks, integration setup and controls | `agents-crew:verifier` |
+| `debug` | Diagnostics and reproduction under isolation | `agents-crew:debugger` |
+| `integrate` | Shared contracts and checks against pinned dependencies | `agents-crew:coder`, `agents-crew:coder-pro`, `agents-crew:verifier` |
+| `review` | Correctness, consumers and regression coverage | `agents-crew:reviewer` or eligible Standard `agents-crew:verifier` |
+| `risk-review` | Independent failure analysis and recovery | `agents-crew:risk-reviewer` |
+| `document` | Examples, terminology and decision records | `agents-crew:docs-writer` |
+| `diagram` | Diagram sources, style and export rules | `agents-crew:diagram-writer` |
 | `audit` | Baselines, measurements and counterexamples | Coordinator and assigned specialists |
-| `report` | Results, evidence and drafts | Coordinator, `agents:jira-writer` |
-| `deliver` | Authorized operations and readback | `agents:github`, `agents:jira` |
+| `report` | Results, evidence and drafts | Coordinator, `agents-crew:jira-writer` |
+| `deliver` | Authorized operations and readback | `agents-crew:github`, `agents-crew:jira` |
 
 Select only the stages and roles the task needs. For a combined Standard assignment, resolve `verify` and `review` separately and pass both sets of requirements. A missing requirement holds its stage even when the other stage passes. In a batch, select for each story and checkout. An audit can use discovery, measurement, review and reporting guidance, read-only. Check dependencies again before integration. After a fix, refresh the affected routes, checks and independent reviews on the new revision.
