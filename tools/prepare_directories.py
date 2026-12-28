@@ -167,11 +167,13 @@ def prepare(package: Path, output: Path, version: str, commit: str) -> None:
     if not re.fullmatch(r"(?:[0-9a-f]{40}|[0-9a-f]{64})", commit):
         raise ValueError("expected a full commit SHA")
 
-    icon = (ROOT / "docs/brand/agents-icon.png").read_bytes()
+    brand = ROOT / "docs/brand"
+    codex_icon = (brand / "agents-codex-icon.png").read_bytes()
+    claude_icon = (brand / "agents-icon.png").read_bytes()
     catalog_path = ".agents/plugins/marketplace.json"
     with ZipFile(package) as archive:
-        codex = listing(archive, "codex", version, commit, icon)
-        claude = listing(archive, "claude", version, commit, icon)
+        codex = listing(archive, "codex", version, commit, codex_icon)
+        claude = listing(archive, "claude", version, commit, claude_icon)
         catalog = archive.read("agents-marketplace/" + catalog_path)
     marketplace = json.loads(catalog)
     plugin, = marketplace["plugins"]

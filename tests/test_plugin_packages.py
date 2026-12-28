@@ -6,6 +6,7 @@ import json
 from pathlib import Path
 import posixpath
 import re
+import struct
 import tempfile
 import unittest
 from zipfile import ZipFile
@@ -131,7 +132,12 @@ class PluginPackages(unittest.TestCase):
             with ZipFile(output / codex_zip) as codex:
                 manifest = json.loads(codex.read(".codex-plugin/plugin.json"))
                 self.assertTrue(manifest["requires_local_executor"])
-                self.assertIn(manifest["interface"]["logo"].removeprefix("./"), codex.namelist())
+                self.assertEqual(manifest["interface"]["logo"], manifest["interface"]["composerIcon"])
+                logo = codex.read(manifest["interface"]["logo"].removeprefix("./"))
+                self.assertTrue(logo.startswith(b"\x89PNG\r\n\x1a\n\x00\x00\x00\x0dIHDR"))
+                width, height = struct.unpack(">II", logo[16:24])
+                self.assertLessEqual(max(width, height), 1024)
+                self.assertLessEqual(len(logo), 1024 * 1024)
                 self.assertIn(f"/releases/tag/{self.version}".encode(), codex.read("README.md"))
                 self.assertTrue(all(not path.startswith("agents-marketplace/") for path in codex.namelist()))
                 with ZipFile(marketplace) as source:
@@ -152,7 +158,8 @@ class PluginPackages(unittest.TestCase):
             manifest = json.loads((claude / ".claude-plugin/plugin.json").read_text())
             self.assertEqual(manifest["version"], self.version[1:])
             self.assertIn(commit, manifest["documentationUrl"])
-            self.assertTrue((claude / manifest["icon"]).is_file())
+            self.assertEqual((claude / manifest["icon"]).read_bytes(),
+                             (build.ROOT / "docs/brand/agents-icon.png").read_bytes())
             self.assertEqual(len(list((claude / "agents").glob("*.md"))), 14)
             second = root / "second"
             prepare_directories.prepare(marketplace, second, self.version, commit)
