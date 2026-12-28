@@ -40,7 +40,7 @@ class NativeCoordinationTests(unittest.TestCase):
             sizes = measure_prompts.sizes(self.files, client, lambda text: len(text.encode()))
             with self.subTest(client=client):
                 self.assertEqual(len(sizes), 7)
-                self.assertLessEqual(sum(sizes.values()), 15500)
+                self.assertLessEqual(sum(sizes.values()), 15800)
                 self.assertIn("coding-team/references/direct-git.md", sizes)
 
     def test_publication_and_isolation_handoffs(self):
@@ -168,6 +168,13 @@ class NativeCoordinationTests(unittest.TestCase):
             "skills/coding-team/SKILL.md": (
                 r"outcome, shared contract or authorization decisions.*\bwait\b",
                 r"If no one can answer.*reversible default",
+                r"Standalone reviews: honor supplied scope.*materially different scopes.*one question.*"
+                r"2–3 tailored options, recommended first, and wait",
+                r"If no one can answer, use the recommended scope and disclose it",
+                r"State scope and criteria before dispatch",
+                r"Plan only reports .*, then stops\.",
+                r"show that plan and continue unless blocked",
+                r"Commit only on request per \[candidate guide\]",
                 r"failed rerun or finding to the same implementation owner.*After two failed fixes, stop",
                 r"Only the user authorizes delivery",
                 r"Before a push, show the user any unapproved commits and wait for approval",
