@@ -1,0 +1,23 @@
+{
+  "name": "agents",
+  "version": "1.0.0",
+  "description": "Coordinate coding, verification and independent review with specialist agents.",
+  "author": {
+    "name": "Pavlo Belevtsev",
+    "url": "https://github.com/belevtsev"
+  },
+  "repository": "https://github.com/belevtsev/agents",
+  "license": "MIT",
+  "homepage": "https://github.com/belevtsev/agents",
+  "keywords": [
+    "coding",
+    "review",
+    "testing",
+    "subagents",
+    "orchestration"
+  ],
+  "displayName": "Agents",
+  "icon": "./icon.png",
+  "documentationUrl": "https://github.com/belevtsev/agents/blob/329d459311ac376224540627f2f42a3ce510f9490122922557d01f24c84c74c9/docs/install.md#lightweight-claude-directory-plugin",
+  "supportUrl": "https://github.com/belevtsev/agents/issues"
+}
