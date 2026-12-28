@@ -98,11 +98,11 @@ Once the spec is frozen, assign a separate reviewer to review the exact diff.
 
 ## OpenSpec design and review
 
-The coordinator delegates the spec work, reads the results and reports any unavailable role or model. Assign open design questions to the read-only `architect` and resolve any remaining product decisions before assigning the affected spec text. Use `agents-crew:architect` in the Claude directory plugin and `agents:architect` in the local Claude plugin.
+The coordinator delegates the spec work, reads the results and reports any unavailable role or model. Assign open design questions to the read-only `architect` and resolve any remaining product decisions before assigning the affected spec text. In v2.0.0 builds, the Claude directory plugin and the local Claude plugin both use `agent-crew:architect`.
 
-Once the spec is frozen, give a fresh, separate `reviewer` the exact diff, accepted requirements and design, and independent spec validation results where available. Use `agents-crew:reviewer` in the Claude directory plugin and `agents:reviewer` in the local Claude plugin. Ask the reviewer to check scenario coverage, compatibility and negative cases, and report missing evidence under the existing review rules. The writer's validation is a self-check. Route any findings back to the writer and review the revised candidate.
+Once the spec is frozen, give a fresh, separate `reviewer` the exact diff, accepted requirements and design, and independent spec validation results where available. Both v2.0.0 plugins use `agent-crew:reviewer`. The v1.0.2 packages use the `agents-crew:` prefix for the directory plugin and `agents:` for the local plugin. Ask the reviewer to check scenario coverage, compatibility and negative cases, and report missing evidence under the existing review rules. The writer's validation is a self-check. Route any findings back to the writer and review the revised candidate.
 
-In the Balanced v1.0.2 package, the architect and reviewer use Astra at `xhigh` in Codex and Opus 5.6 at `xhigh` in Claude Code. The Claude `risk-reviewer` also uses Opus 5.6 at `xhigh` for Critical changes. The former Agents v1.2.1 package used Astra at `high` for the Codex architect and reviewer, and Opus 5.6 at `high` for all three Claude roles. [v1.0.2 role catalog](https://github.com/belevtsev/agents-crew/blob/v1.0.2/README.md#balanced-role-catalog)
+In the Balanced v1.0.2 package, the architect and reviewer use Astra at `xhigh` in Codex and Opus 5.6 at `xhigh` in Claude Code. The Claude `risk-reviewer` also uses Opus 5.6 at `xhigh` for Critical changes. [v1.0.2 role catalog](https://github.com/belevtsev/agent-crew/blob/v1.0.2/README.md#balanced-role-catalog)
 
 ## Role sources and native files
 

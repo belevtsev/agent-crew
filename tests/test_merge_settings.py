@@ -11,7 +11,7 @@ import unittest
 HELPER = Path(__file__).resolve().parents[1] / "installer" / "merge_settings.py"
 CODEX = b'model = "gpt-6.2-sol"\nmodel_reasoning_effort = "high"\n'
 CLAUDE = b'{"model":"claude-sonnet-5-6","modelSettings":{"claude-sonnet-5-6":{"effortLevel":"high"}}}'
-DIAGNOSTIC = b"agents installer: could not merge settings\n"
+DIAGNOSTIC = b"agent-crew installer: could not merge settings\n"
 
 
 class MergeSettingsTests(unittest.TestCase):

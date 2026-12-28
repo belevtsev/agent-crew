@@ -28,7 +28,7 @@ RUNTIME = Path("runtime.tar.gz")
 class ArchifyInstallerTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
-        temporary = tempfile.TemporaryDirectory(prefix="agents archify release ")
+        temporary = tempfile.TemporaryDirectory(prefix="agent-crew archify release ")
         cls.addClassCleanup(temporary.cleanup)
         root = Path(temporary.name).resolve()
         cls.release = root / "built release"
@@ -39,7 +39,7 @@ class ArchifyInstallerTests(unittest.TestCase):
         )
 
     def setUp(self) -> None:
-        temporary = tempfile.TemporaryDirectory(prefix="agents archify profile ")
+        temporary = tempfile.TemporaryDirectory(prefix="agent-crew archify profile ")
         self.addCleanup(temporary.cleanup)
         self.root = Path(temporary.name).resolve()
         self.home = self.root / "home profile"
@@ -93,7 +93,7 @@ class ArchifyInstallerTests(unittest.TestCase):
     def install(self, *args: str, success: bool = True) -> subprocess.CompletedProcess[str]:
         command = [SH, str(self.release / "install.sh"), "--target", "both"]
         if "--rollback" not in args:
-            command.extend(("--bundle", str(self.release / "agents.tar.gz")))
+            command.extend(("--bundle", str(self.release / "agent-crew.tar.gz")))
         return self.run_command([*command, *args], cwd=self.root, success=success)
 
     def use_node(self) -> None:
@@ -214,7 +214,7 @@ class ArchifyInstallerTests(unittest.TestCase):
                 while not ready.exists() and process.poll() is None and time.monotonic() < deadline:
                     time.sleep(0.02)
                 self.assertTrue(ready.exists(), "Launcher child never reached its readiness marker")
-                self.assertEqual(len(list(self.tmp.glob("agents-archify-*"))), 1)
+                self.assertEqual(len(list(self.tmp.glob("agent-crew-archify-*"))), 1)
                 process.send_signal(signal.SIGTERM)
                 try:
                     stdout, stderr = process.communicate(timeout=3)
@@ -233,7 +233,7 @@ class ArchifyInstallerTests(unittest.TestCase):
         preload = self.root / "hold CLI.cjs"
         preload.write_text(
             """const fs = require('node:fs');
-if (process.argv[1]?.startsWith(`${process.env.TMPDIR}/agents-archify-`)) {
+if (process.argv[1]?.startsWith(`${process.env.TMPDIR}/agent-crew-archify-`)) {
   process.once('SIGTERM', () => {
     if (fs.existsSync(process.argv[1])) fs.writeFileSync(process.env.ARCHIFY_TEST_SIGNAL, 'SIGTERM');
     process.exit(0);

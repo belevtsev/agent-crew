@@ -89,7 +89,7 @@ The [lightweight Claude directory plugin](install.md#lightweight-claude-director
 
 Ask `$coding-team Use diagram_writer to draw how a request moves through the cache. Include the cache miss, the response, and an editable source.` In Claude Code use `/coding-team` and `diagram-writer`. The coordinator gives the diagram writer the launcher paths and passes the finished artifact paths to the documentation writer. If the diagram writer cannot find the launcher, it reports that it is blocked.
 
-The diagram writer and the direct `$archify` or `/archify` skill use [Archify 3.4.0](../skills/archify/UPSTREAM.md) from the v1.2.1 installation. The role needs Node.js 18 or newer and `tar`. A local Chromium browser enables browser checks. When you only need a source draft, ask for that explicitly.
+The diagram writer and the direct `$archify` or `/archify` skill use [Archify 3.4.0](../skills/archify/UPSTREAM.md) bundled with the installation. The role needs Node.js 18 or newer and `tar`. A local Chromium browser enables browser checks. When you only need a source draft, ask for that explicitly.
 
 The launcher verifies the packaged runtime before every call, runs it from a temporary directory, and keeps the project as the working directory. It disables the upstream update check. Use the team installer for updates. To check the launcher in a default installation, choose the skill directory for the client you installed.
 

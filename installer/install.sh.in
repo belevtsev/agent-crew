@@ -7,7 +7,7 @@ export LC_ALL
 
 release_version='@VERSION@'
 release_digest='@SHA256@'
-release_url="https://github.com/belevtsev/agents-crew/releases/download/$release_version/agents.tar.gz"
+release_url="https://github.com/belevtsev/agent-crew/releases/download/$release_version/agent-crew.tar.gz"
 tab=$(printf '\t')
 newline='
 '
@@ -26,7 +26,7 @@ state_dir=
 
 usage() {
     cat <<'USAGE'
-Install or update belevtsev/agents-crew for Codex and Claude Code.
+Install or update belevtsev/agent-crew for Codex and Claude Code.
 
   --target codex|claude|both  Select clients. Defaults to detected executables.
   --roles-only               Install Codex roles for use with the skills plugin.
@@ -54,7 +54,7 @@ USAGE
 }
 
 die() {
-    printf 'agents installer: %s\n' "$*" >&2
+    printf 'agent-crew installer: %s\n' "$*" >&2
     exit 1
 }
 
@@ -82,6 +82,21 @@ normalize_path() (
         esac
     fi
     printf '%s\n' "$norm"
+)
+
+quote_path() (
+    rest=$1
+    quoted=
+    while :; do
+        case $rest in
+            *\'*)
+                quoted="$quoted${rest%%\'*}'\\''"
+                rest=${rest#*\'}
+                ;;
+            *) break ;;
+        esac
+    done
+    printf "'%s'\n" "$quoted$rest"
 )
 
 safe_dir() (
@@ -225,8 +240,10 @@ load_target_root() {
     case $1 in
         codex)
             codex_home=$(normalize_path "${CODEX_HOME:-$home_dir/.codex}") || return 1
-            codex_current="$home_dir/.agents/skills"
-            codex_legacy="$codex_home/skills"
+            codex_skills="$home_dir/.agents/skills"
+            # Codex still reads this root. Older releases installed skills there,
+            # so recorded files can be retired or restored but never added.
+            codex_old_skills="$codex_home/skills"
             ;;
         claude)
             claude_home=$(normalize_path "${CLAUDE_CONFIG_DIR:-$home_dir/.claude}") || return 1
@@ -283,8 +300,44 @@ AGENTS_DOCTOR
 fi
 
 state_home=$(normalize_path "${XDG_STATE_HOME:-$home_dir/.local/state}")
-state_dir=$(normalize_path "$state_home/belevtsev-agents")
+state_dir=$(normalize_path "$state_home/agent-crew")
 safe_dir "$state_dir"
+
+# Releases before v2.0.0 kept receipts and backups under another name. Stop
+# before reading a profile, and leave moving the recovery store to the user.
+old_state_dir=$(normalize_path "$state_home/belevtsev-agents")
+safe_file "$old_state_dir/heads.tsv"
+safe_file "$old_state_dir/pending"
+if [ -f "$old_state_dir/pending" ]; then
+    die "An installation from before v2.0.0 is unfinished in $old_state_dir. Repeat its command with the installer that started it, then run this installer again."
+elif [ -s "$old_state_dir/heads.tsv" ]; then
+    safe_file "$state_dir/heads.tsv"
+    safe_file "$state_dir/pending"
+    if [ -s "$state_dir/heads.tsv" ] || [ -f "$state_dir/pending" ]; then
+        note "Installation state exists in both $old_state_dir and $state_dir."
+        die "Do not move or merge them. Run the older installer that wrote $old_state_dir with --rollback for the same targets, then run this installer again."
+    fi
+    # Print resolved paths. The user's shell can lack the variables this
+    # process received, and the default location can hold another profile.
+    if [ -e "$state_dir" ]; then
+        # A refused or fully rolled back run leaves this directory behind.
+        # Moving the old state now would nest it, so clear the name first.
+        aside="$state_dir.inactive"
+        number=0
+        while [ -e "$aside" ] || [ -L "$aside" ]; do
+            number=$((number + 1))
+            aside="$state_dir.inactive.$number"
+        done
+        note "$state_dir holds no active installation, but its name is needed for the installation state in $old_state_dir. Set it aside with this command, then run this installer again for the next step. Any private backups stay in the renamed directory."
+        note "mv $(quote_path "$state_dir") $(quote_path "$aside")"
+    else
+        note "The installation state from before v2.0.0 is in $old_state_dir. Move it with this command, then run this installer again."
+        note "mv $(quote_path "$old_state_dir") $(quote_path "$state_dir")"
+    fi
+    die "No files updated."
+elif [ -d "$old_state_dir" ]; then
+    note "No active installation uses the old state directory. Any private backups remain in $old_state_dir."
+fi
 
 for required in awk cmp find mktemp sort tar; do
     command -v "$required" >/dev/null 2>&1 || die "$required is required"
@@ -295,7 +348,7 @@ fi
 
 # Work under a private temp root so read-only modes leave the user profile alone.
 temp_root=${TMPDIR:-/tmp}
-workspace=$(mktemp -d "${temp_root%/}/belevtsev-agents.XXXXXXXX") || die "Cannot create a temporary directory"
+workspace=$(mktemp -d "${temp_root%/}/agent-crew.XXXXXXXX") || die "Cannot create a temporary directory"
 workspace=$(cd -P "$workspace" && pwd -P) || die "Cannot resolve the temporary directory"
 
 cleanup() {
@@ -318,7 +371,7 @@ read_bundle() {
     printf '%s\n' "$release_version" | awk '!/^v[0-9]+\.[0-9]+\.[0-9]+$/ {exit 1}' ||
         die "This installer has no valid release version"
     check_hash "$release_digest" || die "This installer has no pinned archive digest"
-    archive="$workspace/agents.tar.gz"
+    archive="$workspace/agent-crew.tar.gz"
     if [ -n "$bundle_arg" ]; then
         case $bundle_arg in /*) ;; *) bundle_arg="./$bundle_arg" ;; esac
         [ -f "$bundle_arg" ] || die "Cannot find bundle: $bundle_arg"
@@ -458,6 +511,7 @@ is_preference() {
     case $1 in
         codex) [ "$2" = "$codex_home/config.toml" ] ;;
         claude) [ "$2" = "$claude_home/settings.json" ] ||
+                [ "$2" = "$claude_home/rules/agent-crew.md" ] ||
                 [ "$2" = "$claude_home/rules/belevtsev-agents.md" ] ;;
         *) return 1 ;;
     esac
@@ -471,7 +525,7 @@ validate_destination() (
     case $1 in
         codex)
             case $2 in
-                "$codex_home"/agents/*.toml|"$codex_current"/*/*|"$codex_legacy"/*/*) ;;
+                "$codex_home"/agents/*.toml|"$codex_skills"/*/*|"$codex_old_skills"/*/*) ;;
                 *) die "Managed path is outside the current Codex profile: $2" ;;
             esac
             ;;
@@ -486,41 +540,6 @@ validate_destination() (
     checked_dest=$(normalize_path "$2") || exit 1
     [ "$checked_dest" = "$2" ] || die "Invalid managed path: $2"
     safe_file "$2"
-)
-
-resolve_codex_skills() (
-    current_found=no
-    legacy_found=no
-    safe_dir "$codex_current" || exit 1
-    safe_dir "$codex_legacy" || exit 1
-    # A release can rename every skill. Keep the discovery root recorded by
-    # the previous installation, including the legacy agent filename there.
-    while IFS="$tab" read -r _target prior_dest prior_member _hash; do
-        case $prior_member in codex/skills/*/SKILL.md) ;; *) continue ;; esac
-        case $prior_dest in
-            "$codex_current"/*) current_found=yes ;;
-            "$codex_legacy"/*) legacy_found=yes ;;
-        esac
-    done < "$workspace/codex.managed" || exit 1
-    for entry in "$extracted"/codex/skills/*; do
-        [ -d "$entry" ] || continue
-        skill_id=${entry##*/}
-        if [ -e "$codex_current/$skill_id" ] || [ -L "$codex_current/$skill_id" ]; then current_found=yes; fi
-        if [ -e "$codex_legacy/$skill_id" ] || [ -L "$codex_legacy/$skill_id" ]; then legacy_found=yes; fi
-    done
-    # An unmanaged pre-1.1 installation has neither receipts nor the new
-    # names. Use the old directories only as a location hint, never as
-    # permission to remove them.
-    if [ "$current_found" = no ] && [ "$legacy_found" = no ]; then
-        for skill_id in coding-agent-team multi-story-coding repo-health-audit; do
-            if [ -d "$codex_current/$skill_id" ]; then current_found=yes; fi
-            if [ -d "$codex_legacy/$skill_id" ]; then legacy_found=yes; fi
-        done
-    fi
-    if [ "$current_found" = yes ] && [ "$legacy_found" = yes ] && [ "$codex_legacy" != "$codex_current" ]; then
-        die "Codex skills span duplicate discovery roots: $codex_current and $codex_legacy. Keep one installation together."
-    fi
-    if [ "$legacy_found" = yes ]; then printf '%s\n' "$codex_legacy"; else printf '%s\n' "$codex_current"; fi
 )
 
 declared_name() (
@@ -563,7 +582,11 @@ scan_names() (
             for item in "$scan_dir"/*/SKILL.md; do
                 [ -f "$item" ] || continue
                 scan_name=$(declared_name "$item")
-                [ -n "$scan_name" ] || continue
+                if [ -z "$scan_name" ]; then
+                    # A skill without a declared name goes by its directory.
+                    scan_name=${item%/SKILL.md}
+                    scan_name=${scan_name##*/}
+                fi
                 printf '%s\t%s\t%s\n' "$scan_kind" "$scan_name" "$item"
             done
             ;;
@@ -587,14 +610,6 @@ scan_names() (
     esac
 )
 
-use_legacy_explorer() {
-    [ -f "$1" ] && [ ! -L "$1" ] && [ "$(declared_name "$1")" = context_explorer ] || return 1
-    if [ "$roles_only" = yes ] || [ "$skills_dir" = "$codex_legacy" ]; then return 0; fi
-    # A roles-only receipt has no skills root to identify the legacy
-    # filename when switching back to a full installation.
-    awk -F "$tab" -v path="$1" '$2 == path {found=1} END {exit !found}' "$workspace/codex.managed"
-}
-
 build_wanted() {
     : > "$workspace/wanted"
     : > "$workspace/conflicts"
@@ -604,12 +619,11 @@ build_wanted() {
             codex)
                 agents_dir="$codex_home/agents"
                 scan_names "$agents_dir" codex > "$scan_skills"
-                skills_dir=$codex_current
+                skills_dir=$codex_skills
                 if [ "$roles_only" = no ]; then
-                    skills_dir=$(resolve_codex_skills) || return 1
-                    scan_names "$codex_current" skills >> "$scan_skills"
-                    if [ "$codex_legacy" != "$codex_current" ]; then
-                        scan_names "$codex_legacy" skills >> "$scan_skills"
+                    scan_names "$codex_skills" skills >> "$scan_skills"
+                    if [ "$codex_old_skills" != "$codex_skills" ]; then
+                        scan_names "$codex_old_skills" skills >> "$scan_skills"
                     fi
                 fi
                 ;;
@@ -649,11 +663,6 @@ build_wanted() {
                     [ "$(declared_name "$extracted/$member")" = "$role_id" ] ||
                         die "Agent declares the wrong name: $member"
                     dest="$agents_dir/$suffix"
-                    if [ "$target_id" = codex ] && [ "$role_id" = context_explorer ] &&
-                        [ ! -e "$dest" ] && [ ! -L "$dest" ]; then
-                        legacy_agent="$agents_dir/context-explorer.toml"
-                        if use_legacy_explorer "$legacy_agent"; then dest=$legacy_agent; fi
-                    fi
                     printf '%s\t%s\t%s\n' agents "$role_id" "$dest" >> "$workspace/$target_id.has-agents"
                     ;;
                 *) continue ;;
@@ -663,13 +672,16 @@ build_wanted() {
         done < "$manifest"
         [ -s "$workspace/$target_id.has-skills" ] && [ -s "$workspace/$target_id.has-agents" ] ||
             die "The bundle is missing skills or agents for $target_id"
+        # The same transaction retires recorded files at other paths, and its
+        # plan reports any that were edited. Only unrecorded files are duplicates.
         for declarations in "$workspace/$target_id.has-skills" "$workspace/$target_id.has-agents"; do
             awk -F "$tab" '
-                FNR == NR {wanted[$1 SUBSEP $2]=$3; next}
-                ($1 SUBSEP $2) in wanted && wanted[$1 SUBSEP $2] != $3 {
+                FILENAME == ARGV[1] {recorded[$2]=1; next}
+                FILENAME == ARGV[2] {wanted[$1 SUBSEP $2]=$3; next}
+                ($1 SUBSEP $2) in wanted && wanted[$1 SUBSEP $2] != $3 && !($3 in recorded) {
                     print "Duplicate " $1 " name " $2 " at " $3 " (expected " wanted[$1 SUBSEP $2] ")"
                 }
-            ' "$declarations" "$scan_skills" >> "$workspace/conflicts"
+            ' "$workspace/$target_id.managed" "$declarations" "$scan_skills" >> "$workspace/conflicts"
         done
     done
     awk -F "$tab" 'paths[$2]++ {print "Several files target the same destination: " $2}' "$workspace/wanted" >> "$workspace/conflicts"
@@ -707,7 +719,8 @@ merge_settings() (
 )
 
 # The rule is recorded only when written. Plain installs and balanced no-ops
-# can advance a client's head without recording a new rule digest.
+# can advance a client's head without recording a new rule digest. A recorded
+# removal is "-", so a rule that returns to that path counts as an edit.
 installed_rule_digest() (
     rule_head=$(head_for claude "$workspace/heads") || exit 1
     visited=' '
@@ -718,7 +731,7 @@ installed_rule_digest() (
         safe_file "$rule_txn/operations.tsv" || exit 1
         installed_digest=$(awk -F "$tab" -v path="$1" '
             $2 == "claude" && $3 == path {
-                if (seen++ || NF != 5 || length($5) != 64 || $5 ~ /[^a-f0-9]/) bad=1
+                if (seen++ || NF != 5 || ($5 != "-" && (length($5) != 64 || $5 ~ /[^a-f0-9]/))) bad=1
                 digest=$5
             }
             END {if (bad) exit 1; if (seen) print digest}
@@ -769,6 +782,22 @@ stage_preference() (
     printf '%s\t%s\t%s\t%s\t%s\n' "$client" "$destination" "$prior" "$desired" "$result" >> "$workspace/preferences"
 )
 
+# Releases before v2.0.0 wrote the rule under another name. Leaving it active
+# beside the current rule would give Claude two delegation lists.
+retire_old_rule() (
+    destination="$claude_home/rules/belevtsev-agents.md"
+    validate_destination claude "$destination" || exit 1
+    prior=$(file_hash "$destination") || exit 1
+    [ "$prior" != - ] || exit 0
+    if [ "$mode" = install ] && [ "$replace" = no ]; then
+        installed_digest=$(installed_rule_digest "$destination") || exit 1
+        if [ "$prior" != "$installed_digest" ]; then
+            check_replace "Old Claude delegation rule differs" "$destination"
+        fi
+    fi
+    printf 'claude\t%s\t%s\t-\t-\n' "$destination" "$prior" >> "$workspace/preferences"
+)
+
 prepare_preferences() {
     : > "$workspace/preferences"
     [ "$balanced" = yes ] || return 0
@@ -777,7 +806,8 @@ prepare_preferences() {
             codex) stage_preference codex codex.toml "$codex_home/config.toml" ;;
             claude)
                 stage_preference claude claude.json "$claude_home/settings.json"
-                stage_preference claude claude-rules.md "$claude_home/rules/belevtsev-agents.md"
+                stage_preference claude claude-rules.md "$claude_home/rules/agent-crew.md"
+                retire_old_rule
                 ;;
         esac
     done
@@ -987,9 +1017,9 @@ report_check() {
 
 role_dependency() {
     case $1 in
-        jira|jira-operations|jira_operations)
+        jira)
             if ! command -v acli >/dev/null 2>&1; then printf '%s\n' 'acli unavailable'; fi ;;
-        github|github-operations|github_operations)
+        github)
             if ! command -v gh >/dev/null 2>&1; then printf '%s\n' 'gh unavailable'; fi ;;
         context-explorer|context_explorer)
             if ! command -v jbcontext >/dev/null 2>&1; then printf '%s\n' 'jbcontext unavailable (optional)'; fi ;;
@@ -1120,7 +1150,7 @@ prepare_transaction() {
 }
 
 staging_name() {
-    printf '%s/.belevtsev-agents.%s.%s\n' "${1%/*}" "$2" "$3"
+    printf '%s/.agent-crew.%s.%s\n' "${1%/*}" "$2" "$3"
 }
 
 write_managed() (
@@ -1263,7 +1293,11 @@ recover_pending() (
             continue
         fi
         stage_file=$(staging_name "$op_dest" "$pending_id" "$op_index") || exit 1
-        if ! safe_file "$stage_file" || ! rm -f "$stage_file"; then
+        # A moved journal can come from a release before v2.0.0. Its staged
+        # copy used another name and can hold private settings.
+        old_stage_file="${op_dest%/*}/.belevtsev-agents.$pending_id.$op_index"
+        if ! safe_file "$stage_file" || ! rm -f "$stage_file" ||
+            ! safe_file "$old_stage_file" || ! rm -f "$old_stage_file"; then
             recovery_failed=yes
             continue
         fi

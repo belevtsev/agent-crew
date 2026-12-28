@@ -68,7 +68,7 @@ def has_structured_acceptance_criteria(document):
 
 class IsolatedFixture(unittest.TestCase):
     def setUp(self):
-        self.directory = tempfile.TemporaryDirectory(prefix="agents-eval-")
+        self.directory = tempfile.TemporaryDirectory(prefix="agent-crew-eval-")
         self.addCleanup(self.directory.cleanup)
         self.root = Path(self.directory.name)
         self.jira_state = self.root / "jira.json"

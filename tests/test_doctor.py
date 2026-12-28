@@ -50,12 +50,13 @@ class DoctorTests(unittest.TestCase):
             for member, data in files.items():
                 if not member.startswith(f"{client}/"):
                     continue
-                path = root / member.split("/", 1)[1]
+                base = self.home / ".agents" if member.startswith("codex/skills/") else root
+                path = base / member.split("/", 1)[1]
                 path.parent.mkdir(parents=True, exist_ok=True)
                 path.write_bytes(data)
             suffix = "toml" if client == "codex" else "json"
             (root / settings).write_bytes(files[f"settings/{client}.{suffix}"])
-        rule = Path(self.env["CLAUDE_CONFIG_DIR"]) / "rules/belevtsev-agents.md"
+        rule = Path(self.env["CLAUDE_CONFIG_DIR"]) / "rules/agent-crew.md"
         rule.parent.mkdir(exist_ok=True)
         rule.write_bytes(files["settings/claude-rules.md"])
 

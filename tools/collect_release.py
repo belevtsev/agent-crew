@@ -28,14 +28,14 @@ def main(argv=None):
     shared = [
         "--client", args.client, "--live", "--auth", args.auth, "--limit", args.limit,
         "--installer", str(args.candidate / "install.sh"),
-        "--bundle", str(args.candidate / "agents.tar.gz"),
+        "--bundle", str(args.candidate / "agent-crew.tar.gz"),
     ]
     if args.profile:
         shared.extend(("--profile", str(args.profile)))
     main_args = live_eval.args_for([
         *shared, "--suite", "full", "--timeout", args.main_timeout,
         "--baseline-installer", str(args.baseline / "install.sh"),
-        "--baseline-bundle", str(args.baseline / "agents.tar.gz"),
+        "--baseline-bundle", str(args.baseline / "agent-crew.tar.gz"),
         "--output", str(args.reports / f"{args.client}.json"),
     ])
     coverage_args = live_coverage.arguments([

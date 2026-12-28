@@ -176,15 +176,22 @@ def _check_mcp(client, home, root, data, report):
 
 
 def _check_claude_rule(root, expected, report):
+    old = "belevtsev-agents.md"  # The name before v2.0.0.
     try:
-        text = _read_profile_file(root / "rules/belevtsev-agents.md")
+        with _directory(root / "rules") as fd:
+            os.stat(old, dir_fd=fd, follow_symlinks=False)
+        report("WARN", "CLAUDE_RULE", f"The old rules/{old} is still active. Rerun the installer with --balanced to replace it.")
+    except OSError:
+        pass  # Absent, or unreadable along with the current rule below.
+    try:
+        text = _read_profile_file(root / "rules/agent-crew.md")
     except FileNotFoundError:
         report("WARN", "CLAUDE_RULE", "The balanced delegation rule is missing.")
     except (OSError, ValueError):
-        report("ERROR", "CLAUDE_RULE", "Cannot safely read rules/belevtsev-agents.md.")
+        report("ERROR", "CLAUDE_RULE", "Cannot safely read rules/agent-crew.md.")
     else:
         if hashlib.sha256(text.encode()).hexdigest() != expected:
-            report("WARN", "CLAUDE_RULE", "Review changes to rules/belevtsev-agents.md.")
+            report("WARN", "CLAUDE_RULE", "Review changes to rules/agent-crew.md.")
         else:
             report("PASS", "CLAUDE_RULE", "The delegation rule matches this release.")
 
@@ -208,9 +215,12 @@ def _frontmatter(source, name_only=False):
         match = re.fullmatch(r"""(['"]?)(name|model|effort)\1""", key.rstrip())
         if match and (not name_only or match[2] == "name"):
             key = match[2]
-            scalar = re.fullmatch(r"""(['"]?)([][a-zA-Z0-9_.:/-]+)\1(?:\s+#.*)?""", value.strip())
             if name_only:
-                return {"name": scalar[2]} if scalar else {}
+                # Read any spelling as the installer does, so both report the same duplicates.
+                declared = re.fullmatch(r"""(["'])(.*?)\1.*|([^"'#].*?)\s*(?:#.*)?""", value.strip())
+                name = (declared[2] or declared[3]) if declared else None
+                return {"name": name} if name else {}
+            scalar = re.fullmatch(r"""(['"]?)([][a-zA-Z0-9_.:/-]+)\1(?:\s+#.*)?""", value.strip())
             if not scalar or key in fields:
                 raise ValueError
             fields[key] = scalar[2]
@@ -249,33 +259,15 @@ def _entries(root, kind, client, expected):
             continue
 
 
-def _occupied_skill_root(root, expected):
-    # Match resolve_codex_skills in the installer. Let this directory's
-    # filesystem resolve each package name, including empty slots and links.
-    try:
-        with _directory(root) as fd:
-            for name in expected:
-                try:
-                    os.stat(name, dir_fd=fd, follow_symlinks=False)
-                except FileNotFoundError:
-                    continue
-                return True
-    except FileNotFoundError:
-        pass  # The discovery root itself is absent.
-    return False
-
-
-def _check_install(client, roots, kind, expected, report, legacy=False):
+def _check_install(client, roots, kind, expected, report):
+    """Check the managed first root. Scan any other root only for duplicate names."""
     declarations = Counter()
     present = set()
-    locations = set()
     clean = scanned = True
     for root in roots:
         try:
-            if kind == "SKILL" and client == "codex" and _occupied_skill_root(root, expected):
-                locations.add(root)
             for path, slot in _entries(root, kind, client, expected):
-                managed = slot in expected
+                managed = root == roots[0] and slot in expected
                 try:
                     # Personal definitions may be links. Read only their name, as the installer does.
                     source = _read_profile_file(path if managed else Path(os.path.realpath(path)))
@@ -284,6 +276,8 @@ def _check_install(client, roots, kind, expected, report, legacy=False):
                     else:
                         fields = _frontmatter(source, name_only=not managed)
                     name = _setting(fields, "name")
+                    if name is None and kind == "SKILL" and not managed:
+                        name = path.parent.name  # As in the installer's scan.
                 except FileNotFoundError:
                     continue
                 except (OSError, ValueError, RecursionError) as error:
@@ -297,14 +291,7 @@ def _check_install(client, roots, kind, expected, report, legacy=False):
                     name = None
                 if name in expected:
                     declarations[name] += 1
-                if (legacy and slot == "context-explorer" and name == "context_explorer"
-                        and not path.is_symlink()):
-                    with _directory(root) as fd:
-                        try:
-                            os.stat("context_explorer.toml", dir_fd=fd, follow_symlinks=False)
-                        except FileNotFoundError:
-                            slot = name
-                if slot not in expected:
+                if not managed:
                     continue
                 present.add(slot)
                 if name != slot:
@@ -320,9 +307,6 @@ def _check_install(client, roots, kind, expected, report, legacy=False):
             report("ERROR", "SCAN_INCOMPLETE",
                    f"Cannot safely scan a {kind.lower()} directory. Check permissions and symbolic links.")
             clean = scanned = False
-    if kind == "SKILL" and len(locations) > 1:
-        report("ERROR", "SKILL_ROOTS", "Managed skills span both discovery roots. Keep them together.")
-        clean = False
     for name in expected:
         if declarations[name] > 1:
             report("ERROR", kind + "_DUPLICATE", f"{name} is declared more than once.")
@@ -333,7 +317,6 @@ def _check_install(client, roots, kind, expected, report, legacy=False):
     elif clean:
         label = "role assignments match" if kind == "ROLE" else "skill entry points found"
         report("PASS", kind + "S", f"{len(expected)} {label}.")
-    return locations
 
 
 def diagnose(client, home, root, expected, balanced, report):
@@ -365,8 +348,7 @@ def diagnose(client, home, root, expected, balanced, report):
             emit("ERROR", "MCP_CONFIG", "Cannot safely read the user MCP configuration.")
     skills = [root / "skills"]
     if client == "codex" and home / ".agents/skills" not in skills:
-        skills.append(home / ".agents/skills")
-    locations = _check_install(client, skills, "SKILL", expected["skills"], emit)
-    legacy = client == "codex" and locations == {root / "skills"}
-    _check_install(client, [root / "agents"], "ROLE", expected["roles"], emit, legacy)
+        skills.insert(0, home / ".agents/skills")  # Codex also reads its own root.
+    _check_install(client, skills, "SKILL", expected["skills"], emit)
+    _check_install(client, [root / "agents"], "ROLE", expected["roles"], emit)
     return set() if failed else enabled

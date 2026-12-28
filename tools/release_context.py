@@ -14,16 +14,11 @@ else:
     from provenance import COMMIT
 
 ROOT = Path(__file__).resolve().parents[1]
-REPOSITORY = "belevtsev/agents-crew"
+REPOSITORY = "belevtsev/agent-crew"
 STABLE = re.compile(r"v(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)")
-FIRST_FULL = "v1.0.2"
-LAST_PLUGIN = "v1.0.1"
-LAST_PLUGIN_SHA = "99dc74b891148a5e491b1bebbd157ccc6ec9cfbb"
-LEGACY_INSTALLER = (
-    "belevtsev/agents@v1.2.2",
-    "794f7b1b89395ab8be293621428c67fa9d5b5147810137dc08e9d0a1be6e1b05",
-    "03b33ceeb92dc7ce1a107ce9917cd66bd5d8e2195656aa46a5614ae18259ed93",
-)
+# This release predates the project rename. Remove its archive name here, in
+# release.yml and in verify_public.sh after the next release.
+OLD_ARCHIVE_RELEASE = "v1.0.2"
 
 
 def require(condition):
@@ -67,31 +62,17 @@ def digests(release):
     for asset in assets:
         require(asset["state"] == "uploaded" and re.fullmatch("sha256:[0-9a-f]{64}", asset["digest"]))
         pins[asset["name"]] = asset["digest"][7:]
-    return pins["install.sh"], pins["agents.tar.gz"]
-
-
-def verify_last_plugin(release):
-    require(release["tag_name"] == LAST_PLUGIN and release["id"] == 501135988)
-    require(release["draft"] is False and release["prerelease"] is False)
-    require(isinstance(release["published_at"], str) and release["published_at"] and release["assets"] == [])
+    archive = "agents.tar.gz" if release["tag_name"] == OLD_ARCHIVE_RELEASE else "agent-crew.tar.gz"
+    return pins["install.sh"], pins[archive]
 
 
 def previous():
     candidate = (ROOT / "VERSION").read_text().strip()
     published = (ROOT / "PUBLISHED_VERSION").read_text().strip()
-    if candidate == FIRST_FULL:
-        # The initial full checkout documents the first standalone Crew installer.
-        # Pin the actual Crew release separately from the cross-repository upgrade.
-        require(published == FIRST_FULL)
-        verify_last_plugin(api(f"/releases/tags/{LAST_PLUGIN}"))
-        require(api(f"/git/ref/tags/{LAST_PLUGIN}")["object"]["sha"] == LAST_PLUGIN_SHA)
-        predecessor, script, archive = LEGACY_INSTALLER
-    else:
-        require(version(FIRST_FULL) <= version(published) < version(candidate))
-        predecessor = published
-        release = api(f"/releases/tags/{predecessor}")
-        require(release["tag_name"] == predecessor)
-        script, archive = digests(release)
+    require(version(published) < version(candidate))
+    release = api(f"/releases/tags/{published}")
+    require(release["tag_name"] == published)
+    script, archive = digests(release)
     latest = api("/releases/latest")
     if latest["tag_name"] == candidate:
         # A rerun after publication must recover the original pins from the
@@ -99,12 +80,10 @@ def previous():
         require(api(f"/git/ref/tags/{candidate}")["object"]["sha"] == os.environ["GITHUB_SHA"])
         digests(latest)
         notes = [line for line in latest["body"].splitlines() if line.startswith("Previous release ")]
-        require(notes == [f"Previous release {predecessor} {script} {archive}"])
-    elif candidate == FIRST_FULL:
-        verify_last_plugin(latest)
+        require(notes == [f"Previous release {published} {script} {archive}"])
     else:
-        require(latest["tag_name"] == predecessor and digests(latest) == (script, archive))
-    print(f"previous={predecessor}")
+        require(latest["tag_name"] == published and digests(latest) == (script, archive))
+    print(f"previous={published}")
     print(f"previous_script={script}")
     print(f"previous_archive={archive}")
 
@@ -113,7 +92,7 @@ def verify_published():
     tag = os.environ["VERSION"]
     commit = os.environ["GITHUB_SHA"]
     require(os.environ["GITHUB_REPOSITORY"] == REPOSITORY and os.environ["GITHUB_REF"] == "refs/heads/main")
-    require(version(tag) >= version(FIRST_FULL) and COMMIT.fullmatch(commit))
+    require(STABLE.fullmatch(tag) and COMMIT.fullmatch(commit))
     require(api("")["visibility"] == "public")
     release = api("/releases/latest")
     require(release["tag_name"] == tag and bool(release["published_at"]))

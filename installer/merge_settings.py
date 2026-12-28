@@ -240,7 +240,7 @@ def main(args: list[str]) -> int:
         )
         write_output(Path(output), contents.encode())
     except (OSError, ValueError, RecursionError):
-        print("agents installer: could not merge settings", file=sys.stderr)
+        print("agent-crew installer: could not merge settings", file=sys.stderr)
         return 1
     return 0
 

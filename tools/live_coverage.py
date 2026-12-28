@@ -854,7 +854,7 @@ def execute(args: argparse.Namespace, report: dict[str, Any]) -> int:
     installer = args.installer.resolve(strict=True)
     bundle = args.bundle.resolve(strict=True)
     selected = args.case or list(SUPPLEMENTAL)
-    with tempfile.TemporaryDirectory(prefix="agents-live-coverage-") as directory:
+    with tempfile.TemporaryDirectory(prefix="agent-crew-live-coverage-") as directory:
         root = Path(directory)
         roles = live_eval.preflight(
             args.client, live_eval.setup_environment(root / "preflight"), installer, bundle,

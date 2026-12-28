@@ -14,31 +14,26 @@ else
     expected_archive=${3:?expected bundle sha256}
 fi
 previous=${4:?expected previous version}
-base=https://github.com/belevtsev/agents-crew/releases
-previous_base=$base
-if [ "$version" = v1.0.2 ]; then
-    # Crew's earlier releases only shipped the Claude plugin. The last
-    # standalone installer follows a different version sequence.
-    [ "$previous" = belevtsev/agents@v1.2.2 ]
-    previous_base=https://github.com/belevtsev/agents/releases
-    previous=v1.2.2
-else
-    # Validate both stable tags and their order before constructing download URLs.
-    awk -v a="$version" -v b="$previous" 'BEGIN {
-        if (a !~ /^v[0-9]+[.][0-9]+[.][0-9]+$/ || b !~ /^v[0-9]+[.][0-9]+[.][0-9]+$/) exit 1
-        split(substr(a, 2), current, "[.]")
-        split(substr(b, 2), prior, "[.]")
-        for (i = 1; i <= 3; i++) {
-            if (current[i] + 0 > prior[i] + 0) exit 0
-            if (current[i] + 0 < prior[i] + 0) exit 1
-        }
-        exit 1
-    }'
-fi
+base=https://github.com/belevtsev/agent-crew/releases
+previous_archive=agent-crew.tar.gz
+# v1.0.2 predates the project rename. Remove its archive name and the rename
+# rehearsal below, in release_context.py and in release.yml after the next release.
+if [ "$previous" = v1.0.2 ]; then previous_archive=agents.tar.gz; fi
+# Validate both stable tags and their order before constructing download URLs.
+awk -v a="$version" -v b="$previous" 'BEGIN {
+    if (a !~ /^v[0-9]+[.][0-9]+[.][0-9]+$/ || b !~ /^v[0-9]+[.][0-9]+[.][0-9]+$/) exit 1
+    split(substr(a, 2), current, "[.]")
+    split(substr(b, 2), prior, "[.]")
+    for (i = 1; i <= 3; i++) {
+        if (current[i] + 0 > prior[i] + 0) exit 0
+        if (current[i] + 0 < prior[i] + 0) exit 1
+    }
+    exit 1
+}'
 # The installer records physical paths. Use the same spelling for the
 # injected commit failure even when TMPDIR points through /tmp on macOS.
 temp_root=$(CDPATH='' cd -P "${TMPDIR:-/tmp}" && pwd -P)
-root=$(mktemp -d "${temp_root%/}/verify-agents.XXXXXXXX")
+root=$(mktemp -d "${temp_root%/}/verify-agent-crew.XXXXXXXX")
 trap 'rm -rf "$root"' EXIT
 unset GH_TOKEN GITHUB_TOKEN GITHUB_PAT
 mkdir "$root/bin"
@@ -50,7 +45,7 @@ new_profile() {
     CLAUDE_CONFIG_DIR="$HOME/claude-profile"
     export HOME XDG_STATE_HOME CODEX_HOME CLAUDE_CONFIG_DIR
     mkdir "$HOME"
-    heads="$XDG_STATE_HOME/belevtsev-agents/heads.tsv"
+    heads="$XDG_STATE_HOME/agent-crew/heads.tsv"
 }
 
 digest() {
@@ -100,6 +95,7 @@ check_layout() {
 check_classic() {
     test ! -e "$CODEX_HOME/config.toml"
     test ! -e "$CLAUDE_CONFIG_DIR/settings.json"
+    test ! -e "$CLAUDE_CONFIG_DIR/rules/agent-crew.md"
     test ! -e "$CLAUDE_CONFIG_DIR/rules/belevtsev-agents.md"
 }
 
@@ -112,7 +108,8 @@ check_balanced() {
     ' "$CODEX_HOME/config.toml"
     jq -e '.model == "claude-sonnet-5-6" and
         .modelSettings["claude-sonnet-5-6"].effortLevel == "high"' "$CLAUDE_CONFIG_DIR/settings.json" >/dev/null
-    test -s "$CLAUDE_CONFIG_DIR/rules/belevtsev-agents.md"
+    test -s "$CLAUDE_CONFIG_DIR/rules/agent-crew.md"
+    test ! -e "$CLAUDE_CONFIG_DIR/rules/belevtsev-agents.md"
 }
 
 # Test client detection and ensure installation in disposable profiles uses no client or Python.
@@ -131,26 +128,43 @@ export PATH
 
 candidate() {
     if [ -n "$local_assets" ]; then
-        sh -c "$installer" install.sh --bundle "$root/agents.tar.gz" "$@"
+        sh -c "$installer" install.sh --bundle "$root/agent-crew.tar.gz" "$@"
     else
         sh -c "$installer" install.sh "$@"
     fi
 }
 
+profile_files() {
+    (cd "$HOME" && find . -type f -exec cksum {} + | sort)
+}
+
+# Releases before v2.0.0 kept their state under another name. The candidate must
+# refuse to touch that profile, then accept it after the command it printed.
+move_old_state() {
+    [ -d "$XDG_STATE_HOME/belevtsev-agents" ] || return 0
+    profile_files > "$root/before-move"
+    if candidate "$@" > "$root/refusal" 2>&1; then exit 1; fi
+    profile_files | cmp "$root/before-move" -
+    grep '^mv ' "$root/refusal" > "$root/move"
+    sh "$root/move"
+    test -s "$heads"
+    test ! -e "$XDG_STATE_HOME/belevtsev-agents"
+}
+
 new_profile classic
 if [ -n "$local_assets" ]; then
     cp "$local_assets/install.sh" "$root/latest.sh"
-    cp "$local_assets/agents.tar.gz" "$root/agents.tar.gz"
+    cp "$local_assets/agent-crew.tar.gz" "$root/agent-crew.tar.gz"
 else
     fetch "$base/latest/download/install.sh" "$root/latest.sh"
     fetch "$base/download/$version/install.sh" "$root/version.sh"
-    fetch "$base/download/$version/agents.tar.gz" "$root/agents.tar.gz"
+    fetch "$base/download/$version/agent-crew.tar.gz" "$root/agent-crew.tar.gz"
     cmp "$root/latest.sh" "$root/version.sh"
     [ "$(digest "$root/latest.sh")" = "$expected_script" ]
-    [ "$(digest "$root/agents.tar.gz")" = "$expected_archive" ]
+    [ "$(digest "$root/agent-crew.tar.gz")" = "$expected_archive" ]
 fi
-fetch "$previous_base/download/$previous/install.sh" "$root/previous.sh"
-fetch "$previous_base/download/$previous/agents.tar.gz" "$root/previous.tar.gz"
+fetch "$base/download/$previous/install.sh" "$root/previous.sh"
+fetch "$base/download/$previous/$previous_archive" "$root/previous.tar.gz"
 [ "$(digest "$root/previous.sh")" = "${5:?expected previous installer sha256}" ]
 [ "$(digest "$root/previous.tar.gz")" = "${6:?expected previous bundle sha256}" ]
 installer=$(cat "$root/latest.sh")
@@ -162,8 +176,8 @@ cp "$heads" "$root/classic-heads"
 candidate
 cmp "$root/classic-heads" "$heads"
 check_classic
-sh -c "$installer" install.sh --target both --check --bundle "$root/agents.tar.gz"
-sh -c "$installer" install.sh --list-roles --bundle "$root/agents.tar.gz" > "$root/roles"
+sh -c "$installer" install.sh --target both --check --bundle "$root/agent-crew.tar.gz"
+sh -c "$installer" install.sh --list-roles --bundle "$root/agent-crew.tar.gz" > "$root/roles"
 
 new_profile balanced
 candidate --target both --balanced
@@ -173,20 +187,17 @@ cp "$heads" "$root/balanced-heads"
 candidate --target both --balanced
 cmp "$root/balanced-heads" "$heads"
 check_balanced
-sh -c "$installer" install.sh --target both --check --balanced --bundle "$root/agents.tar.gz"
+sh -c "$installer" install.sh --target both --check --balanced --bundle "$root/agent-crew.tar.gz"
 
 new_profile upgrade
 [ "$(sh "$root/previous.sh" --version)" = "$previous" ]
 sh "$root/previous.sh" --target both --bundle "$root/previous.tar.gz"
 check_classic
+move_old_state --target both --balanced
 candidate --target both --balanced
 check_layout
 check_balanced
-for old in coding-agent-team multi-story-coding repo-health-audit; do
-    test ! -e "$HOME/.agents/skills/$old/SKILL.md"
-    test ! -e "$CLAUDE_CONFIG_DIR/skills/$old/SKILL.md"
-done
-sh -c "$installer" install.sh --target both --check --balanced --bundle "$root/agents.tar.gz"
+sh -c "$installer" install.sh --target both --check --balanced --bundle "$root/agent-crew.tar.gz"
 test ! -e "$AGENTS_PUBLIC_FORBIDDEN_EXEC"
 
 # Rehearse recovery and custom settings only before inference. The separate
@@ -195,13 +206,14 @@ check_restored() {
     cmp "$root/custom-heads" "$heads"
     cmp "$root/original.toml" "$CODEX_HOME/config.toml"
     cmp "$root/original.json" "$CLAUDE_CONFIG_DIR/settings.json"
-    test ! -e "$CLAUDE_CONFIG_DIR/rules/belevtsev-agents.md"
+    test ! -e "$CLAUDE_CONFIG_DIR/rules/agent-crew.md"
     sh "$root/previous.sh" --target both --check --bundle "$root/previous.tar.gz"
 }
 
 if [ -n "$local_assets" ]; then
     new_profile custom
     sh "$root/previous.sh" --target both --bundle "$root/previous.tar.gz"
+    move_old_state --target both
     cp "$heads" "$root/custom-heads"
     printf '%s\n' 'model = "custom"' 'approval_policy = "on-request"' > "$root/original.toml"
     printf '%s\n' '{"model":"custom","env":{"CUSTOM":"preserved"}}' > "$root/original.json"
@@ -254,6 +266,23 @@ STUB
     cmp "$root/retry-heads" "$heads"
     sh "$root/latest.sh" --target both --rollback
     check_restored
+
+    if [ "$previous" = v1.0.2 ]; then
+        new_profile renamed
+        sh "$root/previous.sh" --target both --balanced --bundle "$root/previous.tar.gz"
+        move_old_state --target both --balanced
+        cp "$heads" "$root/renamed-heads"
+        cp "$CLAUDE_CONFIG_DIR/rules/belevtsev-agents.md" "$root/old-rule"
+        candidate --target both --balanced
+        check_layout
+        check_balanced
+        sh "$root/latest.sh" --target both --rollback
+        cmp "$root/renamed-heads" "$heads"
+        cmp "$root/old-rule" "$CLAUDE_CONFIG_DIR/rules/belevtsev-agents.md"
+        test ! -e "$CLAUDE_CONFIG_DIR/rules/agent-crew.md"
+        sh "$root/previous.sh" --target both --check --balanced --bundle "$root/previous.tar.gz"
+        printf 'Verified the move from the old state directory and rule\n'
+    fi
 fi
 
 test ! -e "$AGENTS_PUBLIC_FORBIDDEN_EXEC"

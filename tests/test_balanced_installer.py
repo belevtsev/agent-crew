@@ -14,7 +14,10 @@ import time
 import tomllib
 import unittest
 
-from test_installer import BUILD, ROOT, SH, SYSTEM_PATH, digest, executable, kill_group, path_snapshot
+from test_installer import (
+    BUILD, ROOT, SH, SYSTEM_PATH, as_predecessor, digest, executable, kill_group, move_command, path_snapshot,
+    run_printed_move,
+)
 from tools import build
 
 
@@ -27,7 +30,7 @@ SECRET = "fake-credential-that-must-stay-in-settings"
 class BalancedInstallerTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
-        release = tempfile.TemporaryDirectory(prefix="agents balanced release ")
+        release = tempfile.TemporaryDirectory(prefix="agent-crew balanced release ")
         cls.addClassCleanup(release.cleanup)
         root = Path(release.name).resolve()
         cls.release = root / "current"
@@ -39,7 +42,7 @@ class BalancedInstallerTests(unittest.TestCase):
             )
 
     def setUp(self) -> None:
-        temp = tempfile.TemporaryDirectory(prefix="agents balanced profile ")
+        temp = tempfile.TemporaryDirectory(prefix="agent-crew balanced profile ")
         self.addCleanup(temp.cleanup)
         self.root = Path(temp.name).resolve()
         self.home = self.root / "home"
@@ -47,9 +50,10 @@ class BalancedInstallerTests(unittest.TestCase):
         self.claude_home = self.home / "custom claude"
         self.codex_config = self.codex_home / "config.toml"
         self.claude_settings = self.claude_home / "settings.json"
-        self.claude_rule = self.claude_home / "rules/belevtsev-agents.md"
+        self.claude_rule = self.claude_home / "rules/agent-crew.md"
+        self.old_rule = self.claude_home / "rules/belevtsev-agents.md"
         self.state = self.root / "state"
-        self.heads = self.state / "belevtsev-agents/heads.tsv"
+        self.heads = self.state / "agent-crew/heads.tsv"
         self.commands = self.root / "commands"
         for directory in (self.home, self.state, self.commands):
             directory.mkdir()
@@ -82,7 +86,7 @@ class BalancedInstallerTests(unittest.TestCase):
     def release_with_changed_rule(self) -> tuple[Path, bytes]:
         release = self.root / "changed rule release"
         release.mkdir()
-        with tarfile.open(self.upgrade / "agents.tar.gz") as bundle:
+        with tarfile.open(self.upgrade / "agent-crew.tar.gz") as bundle:
             files = {
                 member.name: bundle.extractfile(member).read()
                 for member in bundle if member.name != "manifest.tsv"
@@ -93,9 +97,20 @@ class BalancedInstallerTests(unittest.TestCase):
             f"{digest(data)}\t{path}\n" for path, data in sorted(files.items())
         ).encode()
         installer, archive = build.render("v1.2.0", files)
-        (release / "agents.tar.gz").write_bytes(archive)
+        (release / "agent-crew.tar.gz").write_bytes(archive)
         executable(release / "install.sh", installer.decode())
         return release, files[rule_path]
+
+    def predecessor(self) -> Path:
+        """Act as v1.0.2, whose rule and state directory used the old name."""
+        release = self.root / "predecessor"
+        release.mkdir()
+        shutil.copyfile(self.release / "agent-crew.tar.gz", release / "agent-crew.tar.gz")
+        executable(release / "install.sh", as_predecessor((self.release / "install.sh").read_text()))
+        return release
+
+    def move_state(self) -> None:
+        run_printed_move(move_command(self.state))
 
     def command(
         self, *args: str, target: str = "both", balanced: bool = True, release: Path | None = None,
@@ -105,7 +120,7 @@ class BalancedInstallerTests(unittest.TestCase):
         if balanced:
             command.append("--balanced")
         if "--rollback" not in args:
-            command.extend(("--bundle", str(release / "agents.tar.gz")))
+            command.extend(("--bundle", str(release / "agent-crew.tar.gz")))
         command.extend(args)
         return command
 
@@ -402,7 +417,7 @@ API_KEY = "{SECRET}"
     def test_balanced_install_refuses_a_rule_it_has_never_written(self) -> None:
         release, _ = self.release_with_changed_rule()
         self.install(target="claude", balanced=False)
-        with tarfile.open(self.release / "agents.tar.gz") as bundle:
+        with tarfile.open(self.release / "agent-crew.tar.gz") as bundle:
             original = bundle.extractfile("settings/claude-rules.md").read().decode()
         self.put(self.claude_rule, original)
         self.install(target="claude")
@@ -411,6 +426,132 @@ API_KEY = "{SECRET}"
         refusal = self.install(target="claude", release=release, success=False)
         self.assertIn(f"Claude delegation rule differs at {self.claude_rule}", refusal.stderr)
         self.assertEqual((path_snapshot(self.home), path_snapshot(self.state)), before)
+
+    def test_balanced_replaces_an_untouched_old_rule_and_plain_leaves_it(self) -> None:
+        release, rule = self.release_with_changed_rule()
+        self.install(release=self.predecessor())
+        self.assertTrue(self.old_rule.is_file())
+        self.assertFalse(self.claude_rule.exists())
+        self.move_state()
+        original = self.old_rule.read_bytes()
+
+        self.install(balanced=False, release=self.upgrade)
+        self.install("--check", balanced=False, release=self.upgrade)
+        self.assertEqual(self.old_rule.read_bytes(), original)
+        self.assertFalse(self.claude_rule.exists())
+
+        before, heads = path_snapshot(self.home), self.heads.read_bytes()
+        stale = self.install("--check", release=release, success=False)
+        self.assertIn(str(self.old_rule), stale.stderr)
+        preview = self.install("--dry-run", release=release).stdout.splitlines()
+        self.assertIn(f"remove\t{self.old_rule}", preview)
+        self.assertIn(f"install\t{self.claude_rule}", preview)
+        self.assertEqual(path_snapshot(self.home), before)
+
+        self.install(release=release)
+        self.assertEqual(self.claude_rule.read_bytes(), rule)
+        self.assertFalse(self.old_rule.exists())
+        self.install("--check", release=release)
+        applied = path_snapshot(self.home), path_snapshot(self.state)
+        self.install(release=release)
+        self.assertEqual((path_snapshot(self.home), path_snapshot(self.state)), applied)
+        self.install("--rollback", release=release)
+        self.assertEqual(path_snapshot(self.home), before)
+        self.assertEqual(self.heads.read_bytes(), heads)
+
+    def upgrade_past_inactive_state(self, aside: str) -> None:
+        """Follow the printed steps from an old installation whose rollback is no longer possible."""
+        old = self.predecessor()
+        self.use_python()
+        current, previous = self.state / "agent-crew", self.state / "belevtsev-agents"
+        self.install(release=old)
+        self.codex_config.write_text(self.codex_config.read_text() + '\napproval_policy = "never"\n')
+        blocked = self.install("--rollback", balanced=False, release=old, success=False)
+        self.assertIn("Preferences changed after installation", blocked.stderr)
+        home, history = path_snapshot(self.home), path_snapshot(previous)
+        inactive = path_snapshot(current)
+
+        first = self.install(release=self.upgrade, success=False).stderr
+        self.assertIn("holds no active installation", first)
+        self.assertNotIn("--rollback", first)
+        self.assertIn(move_command(self.state, "agent-crew", aside), first.splitlines())
+        run_printed_move(first)
+        self.assertEqual(path_snapshot(self.state / aside), inactive)
+        second = self.install(release=self.upgrade, success=False).stderr
+        self.assertIn(move_command(self.state), second.splitlines())
+        run_printed_move(second)
+        self.assertEqual(path_snapshot(current), history)
+        self.assertEqual(path_snapshot(self.home), home)
+
+        heads = self.heads.read_bytes()
+        self.install(release=self.upgrade)
+        self.install("--check", release=self.upgrade)
+        self.install("--rollback", release=self.upgrade)
+        self.assertEqual(path_snapshot(self.home), home)
+        self.assertEqual(self.heads.read_bytes(), heads)
+
+    def test_rolled_back_current_state_does_not_strand_an_old_installation(self) -> None:
+        self.install(release=self.upgrade)
+        self.install("--rollback", release=self.upgrade)
+        self.assertEqual(self.heads.read_bytes(), b"")
+        self.upgrade_past_inactive_state("agent-crew.inactive")
+
+    def test_locks_only_current_state_does_not_strand_an_old_installation(self) -> None:
+        self.put(self.codex_config, "[broken")
+        self.use_python()
+        self.install(release=self.upgrade, success=False)
+        self.codex_config.unlink()
+        self.assertEqual(set(path_snapshot(self.state / "agent-crew")), {"locks"})
+        # Earlier directories that were set aside must survive.
+        kept = [self.state / name for name in ("agent-crew.inactive", "agent-crew.inactive.1")]
+        for directory in kept:
+            self.put(directory / "backup", "Earlier private backup\n")
+        before = [path_snapshot(directory) for directory in kept]
+        self.upgrade_past_inactive_state("agent-crew.inactive.2")
+        self.assertEqual([path_snapshot(directory) for directory in kept], before)
+
+    def test_balanced_refuses_an_edited_or_unrecorded_old_rule(self) -> None:
+        old = self.predecessor()
+        for recorded in (True, False):
+            with self.subTest(recorded=recorded):
+                self.install(target="claude", balanced=recorded, release=old)
+                self.move_state()
+                personal = b"# Personal delegation notes\n"
+                self.old_rule.parent.mkdir(exist_ok=True)
+                self.old_rule.write_bytes(personal)
+                before = path_snapshot(self.home), path_snapshot(self.state)
+                refusal = self.install(target="claude", release=self.upgrade, success=False)
+                self.assertIn(f"Claude delegation rule differs at {self.old_rule}", refusal.stderr)
+                self.assertEqual((path_snapshot(self.home), path_snapshot(self.state)), before)
+
+                self.install("--replace", target="claude", release=self.upgrade)
+                self.assertFalse(self.old_rule.exists())
+                self.install("--rollback", target="claude", release=self.upgrade)
+                self.assertEqual(path_snapshot(self.home), before[0])
+                shutil.rmtree(self.claude_home)
+                shutil.rmtree(self.state / "agent-crew")
+
+    def test_old_rule_that_returns_after_its_recorded_removal_is_a_conflict(self) -> None:
+        self.install(target="claude", release=self.predecessor())
+        self.move_state()
+        original = self.old_rule.read_bytes()
+        self.install(target="claude", release=self.upgrade)
+        self.assertFalse(self.old_rule.exists())
+        self.old_rule.write_bytes(original)
+        before = path_snapshot(self.home), path_snapshot(self.state)
+        refusal = self.install(target="claude", release=self.upgrade, success=False)
+        self.assertIn(f"Claude delegation rule differs at {self.old_rule}", refusal.stderr)
+        self.assertNotIn("history", refusal.stderr)
+        self.assertEqual((path_snapshot(self.home), path_snapshot(self.state)), before)
+
+        # A different rule there is a later edit, which rollback must not overwrite.
+        self.old_rule.write_bytes(b"# Mine now\n")
+        message = self.refused_rollback("--replace", "--target", "claude")
+        self.assertIn(f"Preferences changed after installation: {self.old_rule}", message)
+        self.old_rule.write_bytes(original)
+        self.install("--replace", target="claude", release=self.upgrade)
+        self.assertFalse(self.old_rule.exists())
+        self.install("--check", target="claude", release=self.upgrade)
 
     def test_codex_only_does_not_access_unselected_claude_profile(self) -> None:
         self.env["CLAUDE_CONFIG_DIR"] = "unrelated relative Claude path"

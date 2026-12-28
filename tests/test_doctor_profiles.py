@@ -31,7 +31,7 @@ class DoctorProfiles(unittest.TestCase):
         self.skills = self.home / ".agents/skills"
         self.config = self.codex / "config.toml"
         self.settings = self.claude / "settings.json"
-        self.rule = self.claude / "rules/belevtsev-agents.md"
+        self.rule = self.claude / "rules/agent-crew.md"
         self.installer = self.home / "install.sh"
         self.installer.write_bytes(self.script)
         self.env = {
@@ -72,10 +72,7 @@ class DoctorProfiles(unittest.TestCase):
         self.assertEqual(result.returncode, int(issue), output)
         return output
 
-    def test_balanced_and_legacy_locations(self):
-        self.skills.rename(self.codex / "skills")
-        (self.codex / "agents/context_explorer.toml").rename(
-            self.codex / "agents/context-explorer.toml")
+    def test_balanced_locations(self):
         before = path_snapshot(self.home)
         output = self.doctor("both", "PASS [codex] MAIN_SETTINGS", "PASS [claude] MAIN_SETTINGS",
                              "PASS [codex] ROLES", "PASS [claude] ROLES",
@@ -86,92 +83,69 @@ class DoctorProfiles(unittest.TestCase):
         self.assertLess(len(self.script), 128 * 1024)
         self.assertEqual(before, path_snapshot(self.home))
 
-    def test_legacy_role_requires_legacy_skills_and_no_canonical_file(self):
+    def test_old_explorer_filename_is_not_the_managed_role(self):
         current = self.codex / "agents/context_explorer.toml"
-        legacy = current.with_name("context-explorer.toml")
-        current.rename(legacy)
-        with self.subTest(location="current"):
-            self.doctor("codex", "WARN [codex] ROLE_MISSING - context_explorer")
-        self.skills.rename(self.codex / "skills")
-        self.doctor("codex", "PASS [codex] ROLES")
-        with self.subTest(link=True):  # The installer never adopts a linked legacy role.
-            legacy.rename(self.home / "linked.toml")
-            legacy.symlink_to(self.home / "linked.toml")
-            output = self.doctor("codex", "WARN [codex] ROLE_MISSING - context_explorer")
-            self.assertNotIn("PASS [codex] ROLES", output)
-            (self.home / "linked.toml").replace(legacy)
-        shutil.copyfile(legacy, current)
+        old = current.with_name("context-explorer.toml")
+        current.rename(old)
+        for skills in ("current", "old root"):
+            with self.subTest(skills=skills):
+                self.doctor("codex", "WARN [codex] ROLE_MISSING - context_explorer")
+            if skills == "current":
+                self.skills.rename(self.codex / "skills")
+        shutil.copyfile(old, current)
         self.doctor("codex", "ERROR [codex] ROLE_DUPLICATE - context_explorer")
-        legacy.write_text(f'name = "{PRIVATE}"')
-        self.doctor("codex", "PASS [codex] ROLES")
 
-    def test_occupied_second_skill_root_blocks_a_clean_report_until_removed(self):
-        other = self.codex / "skills/clarify"
-        other.parent.mkdir()
-        for entry in ("empty", "file", "dangling"):
-            with self.subTest(entry=entry):
-                if entry == "empty":
-                    other.mkdir()
-                elif entry == "file":
-                    other.write_text(PRIVATE)
-                else:
-                    other.symlink_to(self.home / PRIVATE)
-                try:
-                    result = self.doctor("codex", "ERROR [codex] SKILL_ROOTS")
-                    self.assertNotIn("PASS [codex] SKILLS", result)
-                finally:
-                    other.rmdir() if entry == "empty" else other.unlink()
+    def test_skills_only_in_the_old_codex_root_are_missing(self):
+        old = self.codex / "skills"
+        self.skills.rename(old)
+        output = self.doctor("codex", "WARN [codex] SKILL_MISSING - archify, clarify, coding-team")
+        self.assertNotIn("PASS [codex] SKILLS", output)
+        shutil.copytree(old, self.skills)
+        self.doctor("codex", "ERROR [codex] SKILL_DUPLICATE - clarify")
+
+    def test_leftovers_in_the_old_codex_root_are_ignored(self):
+        old = self.codex / "skills"
+        (old / "clarify").mkdir(parents=True)  # Retirement removes files and leaves directories.
+        (old / "archify").write_text(PRIVATE)
+        (old / "team-audit").symlink_to(self.home / PRIVATE)
         self.doctor("codex", "PASS [codex] SKILLS")
 
-    def test_mixed_case_second_root_matches_installer_on_this_filesystem(self):
-        archive = self.home / "agents.tar.gz"
-        archive.write_bytes(self.bundle)
-        legacy = self.codex / "skills"
-        # Exercise both directions. Ask the fixture volume, not the OS name.
-        for other in (legacy, self.skills):
-            if other == self.skills:
-                self.skills.rename(legacy)
-            alias = other / "Clarify"
-            alias.mkdir(parents=True)
-            conflict = (other / "clarify").exists()
-            with self.subTest(other=other.name, legacy=other == legacy, conflict=conflict):
-                before = path_snapshot(self.home)
-                preview = subprocess.run(
-                    [SH, self.installer, "--target", "codex", "--bundle", archive, "--dry-run"],
-                    cwd=self.home, env=self.env, capture_output=True, text=True, timeout=30,
-                )
-                self.assertEqual(preview.returncode, int(conflict), preview.stderr)
-                self.assertEqual("duplicate discovery roots" in preview.stderr, conflict)
-                expected = "ERROR [codex] SKILL_ROOTS" if conflict else "PASS [codex] SKILLS"
-                output = self.doctor("codex", expected)
-                self.assertEqual("PASS [codex] SKILLS" in output, not conflict)
-                self.assertEqual(before, path_snapshot(self.home))
-            alias.rmdir()
-            if other == legacy:
-                other.rmdir()
-            self.doctor("codex", "PASS [codex] SKILLS")
+    def test_nameless_skill_counts_under_its_directory_name(self):
+        extra = self.codex / "skills/my-notes/SKILL.md"
+        extra.parent.mkdir(parents=True)
+        extra.write_text(PRIVATE)
+        self.doctor("codex", "PASS [codex] SKILLS")
+        copy = self.codex / "skills/clarify/SKILL.md"
+        copy.parent.mkdir()
+        for text in (PRIVATE, f"---\ndescription: {PRIVATE}\n---\n"):
+            with self.subTest(text=text):
+                copy.write_text(text)
+                output = self.doctor("codex", "ERROR [codex] SKILL_DUPLICATE - clarify is")
+                self.assertNotIn("PASS [codex] SKILLS", output)
 
-    def test_mixed_case_file_and_dangling_link_count_only_when_the_slot_resolves(self):
-        alias = self.codex / "skills/CLARIFY"
-        alias.parent.mkdir()
-        for link in (False, True):
-            with self.subTest(link=link):
-                if link:
-                    alias.symlink_to(self.home / PRIVATE)
-                else:
-                    alias.write_text(PRIVATE)
-                try:
-                    before = path_snapshot(self.home)
-                    conflict = os.path.lexists(alias.with_name("clarify"))
-                    if conflict:
-                        expected = "ERROR [codex] SKILL_ROOTS"
-                    else:
-                        expected = "PASS [codex] SKILLS"  # A dangling link declares nothing.
-                    output = self.doctor("codex", expected)
-                    self.assertEqual("SKILL_ROOTS" in output, conflict)
-                    self.assertEqual(before, path_snapshot(self.home))
-                finally:
-                    alias.unlink()
+    def test_other_declared_names_do_not_fall_back_to_the_directory(self):
+        other = self.codex / "skills/clarify/SKILL.md"
+        other.parent.mkdir(parents=True)
+        for value in ("My notes", '"My notes"', "'My notes' # clarify", "notes!"):
+            with self.subTest(value=value):
+                other.write_text(f"---\nname: {value}\n---\n")
+                self.doctor("codex", "PASS [codex] SKILLS")
+        for value in ("", '""', "# clarify", "'clarify"):
+            with self.subTest(value=value):
+                other.write_text(f"---\nname: {value}\n---\n")
+                self.doctor("codex", "ERROR [codex] SKILL_DUPLICATE - clarify is")
+
+    def test_old_claude_rule_needs_a_balanced_rerun(self):
+        old = self.rule.with_name("belevtsev-agents.md")
+        self.rule.rename(old)
+        self.assertNotIn("CLAUDE_RULE", self.doctor("claude", "PASS [claude] MAIN_SETTINGS"))
+        output = self.doctor("claude", "WARN [claude] CLAUDE_RULE - The balanced delegation rule is missing",
+                             balanced=True)
+        self.assertIn("rules/belevtsev-agents.md", output)
+        shutil.copyfile(old, self.rule)
+        self.doctor("claude", "PASS [claude] CLAUDE_RULE", "WARN [claude] CLAUDE_RULE", balanced=True)
+        old.unlink()
+        self.doctor("claude", "PASS [claude] CLAUDE_RULE", balanced=True)
 
     def test_ordinary_yaml_in_a_managed_role_reports_the_changed_field(self):
         role = self.claude / "agents/coder.md"
@@ -373,19 +347,17 @@ bearer_token_env_var = "UNSET"
         self.doctor("both", "ERROR [codex] ROLE_INVALID - github", "ERROR [claude] ROLE_INVALID - jira",
                     "WARN [codex] SKILL_MISSING - clarify", "ERROR [claude] SKILL_INVALID - team-audit")
 
-    def test_duplicate_declarations_and_split_roots(self):
+    def test_duplicate_declarations(self):
         (self.codex / f"agents/{PRIVATE}.toml").write_text("'name' = 'coder'")
         nested = self.claude / "agents/subdir"
         nested.mkdir()
         (nested / f"{PRIVATE}.md").write_text('---\n"name": "coder-pro" # quoted\n---\n')
-        (self.codex / "skills").mkdir()
-        (self.skills / "archify").rename(self.codex / "skills/archify")
         extra = self.skills / PRIVATE
         extra.mkdir()
         (extra / "SKILL.md").write_text("---\nname: 'coding-team'\n---\n")
         self.doctor("both", "ERROR [codex] ROLE_DUPLICATE - coder",
                     "ERROR [claude] ROLE_DUPLICATE - coder-pro",
-                    "ERROR [codex] SKILL_DUPLICATE - coding-team", "ERROR [codex] SKILL_ROOTS")
+                    "ERROR [codex] SKILL_DUPLICATE - coding-team")
 
     def test_refuses_symlinks_and_special_files(self):
         self.config.unlink()

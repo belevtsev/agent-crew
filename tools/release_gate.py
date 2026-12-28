@@ -318,7 +318,7 @@ def validate(reports: dict, arguments: argparse.Namespace) -> dict:
     provenance = check_evidence.release_producer(arguments.commit, arguments.candidate, arguments.baseline)
     coverage = coverage_module()
     policies = check_evidence.source_roles()
-    with TemporaryDirectory(prefix="agents-verified-evidence-") as temporary:
+    with TemporaryDirectory(prefix="agent-crew-verified-evidence-") as temporary:
         directory = Path(temporary)
         for client in check_evidence.CLIENTS:
             for suffix in ("", "-coverage"):

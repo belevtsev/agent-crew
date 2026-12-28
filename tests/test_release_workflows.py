@@ -27,16 +27,6 @@ import report_output
 import accounting
 
 
-PLUGIN_RELEASE = dict(id=501135988, tag_name="v1.0.1", draft=False, prerelease=False,
-                      published_at="2026-12-27T00:00:00Z", assets=[])
-PLUGIN_SHA = "99dc74b891148a5e491b1bebbd157ccc6ec9cfbb"
-LEGACY_PINS = (
-    "belevtsev/agents@v1.2.2",
-    "794f7b1b89395ab8be293621428c67fa9d5b5147810137dc08e9d0a1be6e1b05",
-    "03b33ceeb92dc7ce1a107ce9917cd66bd5d8e2195656aa46a5614ae18259ed93",
-)
-
-
 def workflow(name):
     return yaml.safe_load((ROOT / ".github/workflows" / f"{name}.yml").read_text())
 
@@ -168,7 +158,7 @@ class RunTests(ReleaseFixture):
         installer.write_bytes(built_assets("balanced")["install.sh"])
         files = gate.build.payload()
         files["manifest.tsv"] += b"extra"
-        (self.args.candidate / "agents.tar.gz").write_bytes(gate.build.archive(files))
+        (self.args.candidate / "agent-crew.tar.gz").write_bytes(gate.build.archive(files))
         self.rejected()
         with patch.object(collect_release.check_evidence, "ROOT", self.root):
             self.rejected()
@@ -274,7 +264,7 @@ class ContextTests(unittest.TestCase):
         self.root = Path(temp)
         self.enterContext(patch.object(self.context, "ROOT", self.root))
         self.environment = {
-            "GITHUB_REPOSITORY": "belevtsev/agents-crew", "GITHUB_REF": "refs/heads/main",
+            "GITHUB_REPOSITORY": "belevtsev/agent-crew", "GITHUB_REF": "refs/heads/main",
             "APPROVED": self.sha, "GITHUB_SHA": self.sha,
         }
         self.enterContext(patch.dict(os.environ, self.environment))
@@ -284,7 +274,7 @@ class ContextTests(unittest.TestCase):
                                status="completed", conclusion="success")
         self.prior = dict(tag_name="v1.9.0", draft=False, prerelease=False, immutable=True, assets=[
             dict(name="install.sh", state="uploaded", digest="sha256:" + "b" * 64),
-            dict(name="agents.tar.gz", state="uploaded", digest="sha256:" + "c" * 64),
+            dict(name="agent-crew.tar.gz", state="uploaded", digest="sha256:" + "c" * 64),
         ])
         self.responses = {
             "": {"visibility": "public"},
@@ -349,54 +339,21 @@ class ContextTests(unittest.TestCase):
             with self.subTest(key=key), patch.dict(source, {key: value}):
                 self.assertEqual(self.context.main(["previous"]), 2)
 
-    def test_only_first_full_release_uses_pinned_legacy_installer(self):
-        (self.root / "VERSION").write_text("v1.0.2\n")
-        (self.root / "PUBLISHED_VERSION").write_text("v1.0.2\n")
-        tag = self.responses["/git/ref/tags/v1.0.1"] = {"object": {"sha": PLUGIN_SHA}}
-        prior = self.responses["/releases/tags/v1.0.1"] = deepcopy(PLUGIN_RELEASE)
-        latest = self.responses["/releases/latest"] = deepcopy(PLUGIN_RELEASE)
-        expected = "previous={}\nprevious_script={}\nprevious_archive={}\n".format(*LEGACY_PINS)
-        with patch.object(sys, "stdout", io.StringIO()) as output:
-            self.assertEqual(self.context.main(["previous"]), 0)
-            self.assertEqual(output.getvalue(), expected)
-        for source, key, value in (
-            (tag["object"], "sha", "d" * 40),
-            (prior, "id", 42),
-            (prior, "published_at", None),
-            (prior, "assets", self.prior["assets"]),
-            (latest, "id", 42),
-            (latest, "tag_name", "v1.0.0"),
-            (latest, "draft", True),
-            (latest, "prerelease", True),
-            (latest, "assets", self.prior["assets"]),
-        ):
-            with self.subTest(key=key), patch.dict(source, {key: value}):
-                self.assertEqual(self.context.main(["previous"]), 2)
-
-        # Rechecking a publication still binds the original upgrade source and both digests.
-        ref = self.responses["/git/ref/tags/v1.0.2"] = {"object": {"sha": self.sha}}
-        latest.update(tag_name="v1.0.2", id=43, immutable=True, assets=self.prior["assets"],
-                      body="Previous release " + " ".join(LEGACY_PINS))
-        with patch.object(sys, "stdout", io.StringIO()) as output:
-            self.assertEqual(self.context.main(["previous"]), 0)
-            self.assertEqual(output.getvalue(), expected)
-        for source, key, value in (
-            (latest, "body", latest["body"].replace("belevtsev/agents@", "")),
-            (latest, "body", latest["body"][:-1]),
-            (latest, "immutable", False),
-            (ref["object"], "sha", "d" * 40),
-            (prior, "draft", True),
-        ):
-            with self.subTest(key=key), patch.dict(source, {key: value}):
-                self.assertEqual(self.context.main(["previous"]), 2)
-
-        (self.root / "VERSION").write_text("v1.0.3\n")
-        self.responses.clear()
-        self.responses.update({"/releases/tags/v1.0.2": latest, "/releases/latest": latest})
-        with patch.object(sys, "stdout", io.StringIO()) as output:
-            self.assertEqual(self.context.main(["previous"]), 0)
-            self.assertEqual(output.getvalue(), "previous=v1.0.2\nprevious_script=" + "b" * 64 +
-                             "\nprevious_archive=" + "c" * 64 + "\n")
+    def test_only_v1_0_2_may_keep_the_archive_name_from_before_the_rename(self):
+        for tag, archive, code in (("v1.0.2", "agents.tar.gz", 0), ("v1.0.2", "agent-crew.tar.gz", 2),
+                                   ("v2.0.0", "agent-crew.tar.gz", 0), ("v2.0.0", "agents.tar.gz", 2)):
+            with self.subTest(tag=tag, archive=archive):
+                (self.root / "VERSION").write_text("v2.1.0\n")
+                (self.root / "PUBLISHED_VERSION").write_text(tag + "\n")
+                prior = deepcopy(self.prior)
+                prior["tag_name"] = tag
+                prior["assets"][1]["name"] = archive
+                self.responses.update({f"/releases/tags/{tag}": prior, "/releases/latest": prior})
+                with patch.object(sys, "stdout", io.StringIO()) as output:
+                    self.assertEqual(self.context.main(["previous"]), code)
+                if code == 0:
+                    self.assertEqual(output.getvalue(), f"previous={tag}\nprevious_script=" + "b" * 64 +
+                                     "\nprevious_archive=" + "c" * 64 + "\n")
 
     def test_directory_publication_requires_exact_stable_release_and_assets(self):
         latest = self.responses["/releases/latest"]
@@ -428,7 +385,8 @@ class ContextTests(unittest.TestCase):
             (self.prior, "assets", []),
             (self.prior["assets"][1], "digest", "sha256:" + "d" * 64),
             (self.prior["assets"][0], "state", "new"),
-            (self.prior["assets"][0], "name", "agents.tar.gz"),
+            (self.prior["assets"][0], "name", "agent-crew.tar.gz"),
+            (self.prior["assets"][1], "name", "agents.tar.gz"),
         ):
             with self.subTest(key=key), patch.dict(source, {key: value}):
                 self.assertEqual(self.context.main(["previous"]), 2)
@@ -455,10 +413,10 @@ class PublicationTests(unittest.TestCase):
         self.version = "v1.10.0"
         self.previous = dict(id=41, tag_name="v1.9.0", draft=False, prerelease=False, immutable=True, assets=[])
         self.candidate = dict(id=42, tag_name=self.version, draft=True, prerelease=False, assets=[])
-        self.env = {"PATH": str(commands), "GH_REPO": "belevtsev/agents-crew", "GITHUB_SHA": "a" * 40,
+        self.env = {"PATH": str(commands), "GH_REPO": "belevtsev/agent-crew", "GITHUB_SHA": "a" * 40,
                     "VERSION": self.version, "PREVIOUS": self.previous["tag_name"]}
         for name, pin, old_pin in (("install.sh", "INSTALLER_SHA", "PREVIOUS_SCRIPT"),
-                                   ("agents.tar.gz", "ARCHIVE_SHA", "PREVIOUS_ARCHIVE")):
+                                   ("agent-crew.tar.gz", "ARCHIVE_SHA", "PREVIOUS_ARCHIVE")):
             payload = name.encode()
             (dist / name).write_bytes(payload)
             for release, key, content in ((self.candidate, pin, payload), (self.previous, old_pin, b"old " + payload)):
@@ -480,17 +438,16 @@ gh() {
     shift
     echo "$*" >>calls
     case "$*" in
-        '--method PATCH repos/belevtsev/agents-crew/releases/42 -F draft=false -f make_latest=true --jq .html_url')
+        '--method PATCH repos/belevtsev/agent-crew/releases/42 -F draft=false -f make_latest=true --jq .html_url')
             echo published >promoted ;;
         *'--jq .visibility') echo public ;;
-        'repos/belevtsev/agents-crew/git/ref/tags/v1.0.1 --jq .object.sha') echo "$PLUGIN_SHA" ;;
         *'/git/ref/heads/main --jq .object.sha'|*'/git/ref/tags/'*' --jq .object.sha') echo "$GITHUB_SHA" ;;
         *'/actions/workflows/ci.yml/runs?'*)
             jq -nc --arg sha "$GITHUB_SHA" '{workflow_runs:[{head_sha:$sha,status:"completed",conclusion:"success"}]}' ;;
         *'/git/matching-refs/tags/'*) jq -nc --arg ref "refs/tags/$VERSION" '[{ref:$ref}]' ;;
-        '--paginate repos/belevtsev/agents-crew/releases') jq -nc --argjson c "$CANDIDATE" '[$c]' ;;
-        'repos/belevtsev/agents-crew/releases/42') echo "$CANDIDATE" ;;
-        'repos/belevtsev/agents-crew/releases/latest')
+        '--paginate repos/belevtsev/agent-crew/releases') jq -nc --argjson c "$CANDIDATE" '[$c]' ;;
+        'repos/belevtsev/agent-crew/releases/42') echo "$CANDIDATE" ;;
+        'repos/belevtsev/agent-crew/releases/latest')
             if [ -e promoted ]; then echo "$PUBLISHED"; else echo "$LATEST"; fi ;;
         *) echo "unexpected GitHub command: $*" >&2; return 1 ;;
     esac
@@ -505,28 +462,24 @@ gh() {
         writes = [call for call in calls if call.startswith(("--method ", "upload"))]
         return result, calls, writes
 
-    def test_first_full_release_rechecks_the_exact_plugin_release_before_promotion(self):
-        self.env.update(VERSION="v1.0.2", PLUGIN_SHA=PLUGIN_SHA, PREVIOUS=LEGACY_PINS[0],
-                        PREVIOUS_SCRIPT=LEGACY_PINS[1], PREVIOUS_ARCHIVE=LEGACY_PINS[2])
-        self.candidate.update(tag_name="v1.0.2", body="Previous release " + " ".join(LEGACY_PINS))
-        for changes in ({"tag_name": "v1.0.0"}, {"id": 41}, {"draft": True}, {"prerelease": True},
-                        {"published_at": None}, {"assets": self.previous["assets"]}):
-            with self.subTest(key=next(iter(changes))):
-                result, _, writes = self.publish({**PLUGIN_RELEASE, **changes})
-                self.assertNotEqual(result.returncode, 0, result.stdout + result.stderr)
-                self.assertEqual(writes, [])
-        with patch.dict(self.env, PLUGIN_SHA="d" * 40):
-            result, _, writes = self.publish(PLUGIN_RELEASE)
-            self.assertNotEqual(result.returncode, 0, result.stdout + result.stderr)
-            self.assertEqual(writes, [])
-        result, calls, writes = self.publish(PLUGIN_RELEASE)
-        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-        self.assertEqual(len(writes), 1)
-        self.assertEqual(calls[calls.index(writes[0]) - 1], "repos/belevtsev/agents-crew/releases/latest")
-        self.candidate.update(draft=False, immutable=True)
-        result, _, writes = self.publish(self.candidate)
-        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-        self.assertEqual(writes, [])
+    def test_promotion_accepts_the_old_archive_name_only_from_v1_0_2(self):
+        for tag, archive, promoted in (("v1.0.2", "agents.tar.gz", True), ("v1.0.2", "agent-crew.tar.gz", False),
+                                       ("v1.9.0", "agents.tar.gz", False)):
+            with self.subTest(tag=tag, archive=archive):
+                self.env["PREVIOUS"] = tag
+                self.candidate["body"] = "Previous release {PREVIOUS} {PREVIOUS_SCRIPT} {PREVIOUS_ARCHIVE}".format(**self.env)
+                latest = deepcopy(self.previous)
+                latest["tag_name"] = tag
+                latest["assets"][1]["name"] = archive
+                result, _, writes = self.publish(latest)
+                self.assertEqual(result.returncode == 0, promoted, result.stdout + result.stderr)
+                self.assertEqual(len(writes), int(promoted))
+
+    def test_candidate_with_the_old_archive_name_is_never_promoted(self):
+        self.candidate["assets"][1]["name"] = "agents.tar.gz"
+        result, _, writes = self.publish(self.previous)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertNotIn("make_latest=true", str(writes))
 
     def test_new_latest_or_changed_predecessor_digest_blocks_promotion(self):
         for tag, asset in (("v1.11.0", None), ("v1.9.0", 0), ("v1.9.0", 1)):
@@ -538,7 +491,7 @@ gh() {
                 result, calls, writes = self.publish(latest)
                 self.assertEqual(writes, [])
                 self.assertNotEqual(result.returncode, 0, result.stdout + result.stderr)
-                self.assertEqual(calls[-1], "repos/belevtsev/agents-crew/releases/latest")
+                self.assertEqual(calls[-1], "repos/belevtsev/agent-crew/releases/latest")
 
     def test_mutable_or_unknown_standalone_release_blocks_promotion_or_readback(self):
         for fields in ({}, {"immutable": False}):
@@ -564,7 +517,7 @@ gh() {
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertEqual(len(writes), 1)
         self.assertIn("make_latest=true", writes[0])
-        self.assertEqual(calls[calls.index(writes[0]) - 1], "repos/belevtsev/agents-crew/releases/latest")
+        self.assertEqual(calls[calls.index(writes[0]) - 1], "repos/belevtsev/agent-crew/releases/latest")
         self.candidate.update(draft=False, immutable=True)
         result, _, writes = self.publish(self.candidate)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
@@ -577,12 +530,12 @@ class DirectoryPublicationTests(unittest.TestCase):
         self.remote = self.root / "remote.git"
         self.script = workflow("release")["jobs"]["directory-plugins"]["steps"][-1]["run"]
         self.env = {
-            "PATH": f"{self.root}:{os.environ['PATH']}", "GITHUB_REPOSITORY": "belevtsev/agents-crew",
+            "PATH": f"{self.root}:{os.environ['PATH']}", "GITHUB_REPOSITORY": "belevtsev/agent-crew",
             "GITHUB_REF": "refs/heads/main", "GITHUB_SHA": "a" * 40,
             "INSTALLER_SHA": "b" * 64, "ARCHIVE_SHA": "c" * 64, "GIT_ALLOW_PROTOCOL": "file",
             "GIT_CONFIG_NOSYSTEM": "1", "GIT_CONFIG_GLOBAL": os.devnull,
             "GIT_CONFIG_COUNT": "1", "GIT_CONFIG_KEY_0": f"url.{self.remote.as_uri()}.insteadOf",
-            "GIT_CONFIG_VALUE_0": "https://github.com/belevtsev/agents-crew.git",
+            "GIT_CONFIG_VALUE_0": "https://github.com/belevtsev/agent-crew.git",
         }
         self.git("init", "--bare", str(self.remote))
         self.git("init", str(self.root))
@@ -591,7 +544,7 @@ class DirectoryPublicationTests(unittest.TestCase):
         gh = self.root / "gh"
         gh.write_text(r'''#!/bin/sh
 case "$2" in
-    repos/belevtsev/agents-crew) echo '{"visibility":"public"}' ;;
+    repos/belevtsev/agent-crew) echo '{"visibility":"public"}' ;;
     */releases/latest)
         if [ -e "$RUNNER_TEMP/checked" ]; then
             echo "$FINAL_RELEASE"
@@ -618,7 +571,7 @@ esac
             target.write_text(version + "\n")
         release = dict(tag_name=version, draft=False, prerelease=False, immutable=True, published_at="2026-12-27", assets=[
             dict(name="install.sh", state="uploaded", digest="sha256:" + self.env["INSTALLER_SHA"]),
-            dict(name="agents.tar.gz", state="uploaded", digest="sha256:" + self.env["ARCHIVE_SHA"]),
+            dict(name="agent-crew.tar.gz", state="uploaded", digest="sha256:" + self.env["ARCHIVE_SHA"]),
         ])
         final = dict(release, prerelease=change_before_push, immutable=final_immutable)
         if final_immutable is None:
@@ -634,28 +587,28 @@ esac
     def test_new_and_existing_branches_advance_together_only_for_the_current_release(self):
         codex = "refs/heads/codex-marketplace"
         claude = "refs/heads/claude-directory"
-        self.assertEqual(self.stage("v1.0.1", success=False), {})
-        self.assertEqual(self.stage("v1.0.2", change_before_push=True, success=False), {})
-        self.assertEqual(self.stage("v1.0.2", final_immutable=False, success=False), {})
-        first = self.stage("v1.0.2")
+        self.assertEqual(self.stage("v2.0.0-rc1", success=False), {})
+        self.assertEqual(self.stage("v2.0.0", change_before_push=True, success=False), {})
+        self.assertEqual(self.stage("v2.0.0", final_immutable=False, success=False), {})
+        first = self.stage("v2.0.0")
         self.assertEqual(set(first), {codex, claude})
-        self.assertEqual(self.stage("v1.0.2"), first)
-        self.assertEqual(self.stage("v1.0.3", change_before_push=True, success=False), first)
-        self.assertEqual(self.stage("v1.0.3", final_immutable=None, success=False), first)
+        self.assertEqual(self.stage("v2.0.0"), first)
+        self.assertEqual(self.stage("v2.0.1", change_before_push=True, success=False), first)
+        self.assertEqual(self.stage("v2.0.1", final_immutable=None, success=False), first)
         hook = self.remote / "hooks/update"
         hook.write_text('#!/bin/sh\n[ "$1" != refs/heads/claude-directory ]\n')
         hook.chmod(0o755)
-        self.assertEqual(self.stage("v1.0.3", success=False), first)
+        self.assertEqual(self.stage("v2.0.1", success=False), first)
         hook.unlink()
-        updated = self.stage("v1.0.3")
+        updated = self.stage("v2.0.1")
         for ref, path in ((codex, ".agents/plugins/marketplace.json"), (claude, ".claude-plugin/plugin.json")):
             self.assertEqual(self.git("-C", str(self.remote), "rev-parse", updated[ref] + "^"), first[ref])
             self.assertEqual(self.git("-C", str(self.remote), "ls-tree", "-r", "--name-only", ref), path)
-            self.assertEqual(self.git("-C", str(self.remote), "show", f"{ref}:{path}"), "v1.0.3")
+            self.assertEqual(self.git("-C", str(self.remote), "show", f"{ref}:{path}"), "v2.0.1")
 
 
 class RehearsalTests(unittest.TestCase):
-    def test_only_first_full_rehearsals_use_legacy_downloads_and_reject_changed_bytes(self):
+    def test_rehearsals_download_the_archive_name_each_predecessor_published(self):
         import test_installer as installer
         root = Path(self.enterContext(TemporaryDirectory()))
         calls = root / "calls"
@@ -669,28 +622,27 @@ while [ "$#" -gt 0 ]; do
     shift
 done
 """)
-        for name in ("install.sh", "agents.tar.gz"):
+        for name in ("install.sh", "agent-crew.tar.gz"):
             (root / name).write_bytes(b"bad")
         env = {"PATH": f"{root}:{installer.SYSTEM_PATH}", "TMPDIR": str(root), "CALLS": str(calls)}
         check = [installer.SH, str(ROOT / "tools/verify_public.sh")]
-        digest = sha256(b"bad").hexdigest()
-        releases = installer.REPOSITORY + "/releases"
-        legacy = ["https://github.com/belevtsev/agents/releases/download/v1.2.2/" + name
-                  for name in ("install.sh", "agents.tar.gz")]
+        digest, wrong = sha256(b"bad").hexdigest(), "0" * 64
+        releases = "https://github.com/belevtsev/agent-crew/releases"
+        renamed = [releases + "/download/v1.0.2/" + name for name in ("install.sh", "agents.tar.gz")]
         for args, expected in (
-            (["--local", str(root), "v1.0.2", *LEGACY_PINS], legacy),
-            (["v1.0.2", digest, digest, *LEGACY_PINS], [
+            (["--local", str(root), "v2.0.0", "v1.0.2", wrong, wrong], renamed),
+            (["v2.0.0", digest, digest, "v1.0.2", wrong, wrong], [
                 releases + "/latest/download/install.sh",
-                releases + "/download/v1.0.2/install.sh",
-                releases + "/download/v1.0.2/agents.tar.gz",
-                *legacy,
+                releases + "/download/v2.0.0/install.sh",
+                releases + "/download/v2.0.0/agent-crew.tar.gz",
+                *renamed,
             ]),
-            (["--local", str(root), "v1.0.3", *LEGACY_PINS], []),
-            (["--local", str(root), "v1.0.2", "v1.0.1", digest, digest], []),
-            (["--local", str(root), "v1.0.3", "v1.0.2", *LEGACY_PINS[1:]], [
-                releases + "/download/v1.0.2/install.sh",
-                releases + "/download/v1.0.2/agents.tar.gz",
+            (["--local", str(root), "v2.1.0", "v2.0.0", wrong, wrong], [
+                releases + "/download/v2.0.0/install.sh",
+                releases + "/download/v2.0.0/agent-crew.tar.gz",
             ]),
+            (["--local", str(root), "v2.0.0", "v2.0.0", digest, digest], []),
+            (["--local", str(root), "v1.0.2", "belevtsev/agents@v1.2.2", digest, digest], []),
         ):
             with self.subTest(args=args[:4]):
                 calls.write_text("")
@@ -713,15 +665,18 @@ done
         alias.symlink_to(temporary, target_is_directory=True)
         fake.env["TMPDIR"] = str(alias)
         output = fake.root / "candidate"
-        gate.build.build(installer.SECOND, output, "balanced")
-        prior = fake.fixture(installer.FIRST, skills=("coding-agent-team", "multi-story-coding", "repo-health-audit"))
-        calls = fake.fake_curl((output / "install.sh", output / "agents.tar.gz", {}),
-                               version=installer.SECOND, previous=prior)
+        gate.build.build("v2.0.0", output, "balanced")
+        settings = {name: data for name, data in gate.build.payload().items() if name.startswith("settings/")}
+        settings["settings/claude-rules.md"] += b"Earlier wording.\n"
+        prior = fake.fixture("v1.0.2", skills=("coding-agent-team", "multi-story-coding", "repo-health-audit"),
+                             extra=settings, predecessor=True)
+        calls = fake.fake_curl((output / "install.sh", output / "agent-crew.tar.gz", {}), version="v2.0.0",
+                               previous=prior, previous_version="v1.0.2", previous_archive="agents.tar.gz")
         command = [
-            installer.SH, str(ROOT / "tools/verify_public.sh"), "--local", str(output), installer.SECOND,
-            installer.FIRST, *(installer.digest(path.read_bytes()) for path in prior[:2]),
+            installer.SH, str(ROOT / "tools/verify_public.sh"), "--local", str(output), "v2.0.0",
+            "v1.0.2", *(installer.digest(path.read_bytes()) for path in prior[:2]),
         ]
-        for index, value in ((-1, "f" * 64), (-2, "f" * 64), (-3, installer.SECOND)):
+        for index, value in ((-1, "f" * 64), (-2, "f" * 64), (-3, "v2.0.0")):
             altered = command[:]
             altered[index] = value
             run = fake.run_command(altered)
@@ -731,9 +686,10 @@ done
         # These installs take 69 to more than 120 seconds on hosted macOS runners.
         run = fake.run_command(command, timeout=300)
         self.assertEqual(run.returncode, 0, run.stdout + run.stderr)
-        self.assertIn("Verified upgrade", run.stdout)
+        self.assertIn("Verified upgrade from v1.0.2 to v2.0.0", run.stdout)
+        self.assertIn("Verified the move from the old state directory and rule", run.stdout)
         self.assertEqual(calls.read_text().splitlines(), [
-            f"{installer.REPOSITORY}/releases/download/{installer.FIRST}/{name}"
+            f"{installer.REPOSITORY}/releases/download/v1.0.2/{name}"
             for name in ("install.sh", "agents.tar.gz")
         ])
         self.assertEqual(installer.path_snapshot(fake.home), {})

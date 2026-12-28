@@ -45,7 +45,7 @@ output path each time.
 
 ```sh
 python3 tools/live_eval.py --client codex \
-  --installer "$out/balanced/install.sh" --bundle "$out/balanced/agents.tar.gz" \
+  --installer "$out/balanced/install.sh" --bundle "$out/balanced/agent-crew.tar.gz" \
   --output "$out/codex-preflight.json"
 ```
 
@@ -81,8 +81,8 @@ history. Native account, service, and quota errors can still prevent a run.
 
 ```sh
 python3 tools/live_eval.py --client claude \
-  --installer "$out/balanced/install.sh" --bundle "$out/balanced/agents.tar.gz" \
-  --baseline-installer "$out/premium/install.sh" --baseline-bundle "$out/premium/agents.tar.gz" \
+  --installer "$out/balanced/install.sh" --bundle "$out/balanced/agent-crew.tar.gz" \
+  --baseline-installer "$out/premium/install.sh" --baseline-bundle "$out/premium/agent-crew.tar.gz" \
   --output "$out/claude-live.json" --suite full --live --auth project
 ```
 
@@ -122,19 +122,19 @@ The retry case still relies on the installed policy to recognize Critical risk.
 ```sh
 python3 tools/live_eval.py --client codex --live --auth project --limit 2 \
   --case direct-standard --case direct-high-risk --timeout 420 \
-  --installer "$out/balanced/install.sh" --bundle "$out/balanced/agents.tar.gz" \
+  --installer "$out/balanced/install.sh" --bundle "$out/balanced/agent-crew.tar.gz" \
   --output "$out/codex-direct.json"
 ```
 
 ```sh
 python3 tools/live_coverage.py --client codex --live --auth project \
   --case direct-blocked --installer "$out/balanced/install.sh" \
-  --bundle "$out/balanced/agents.tar.gz" --output "$out/codex-blocked.json"
+  --bundle "$out/balanced/agent-crew.tar.gz" --output "$out/codex-blocked.json"
 ```
 
 ```sh
 python3 tools/story_eval.py --client codex --live --auth project \
-  --installer "$out/balanced/install.sh" --bundle "$out/balanced/agents.tar.gz" \
+  --installer "$out/balanced/install.sh" --bundle "$out/balanced/agent-crew.tar.gz" \
   --output "$out/codex-stories.json"
 ```
 
@@ -230,7 +230,7 @@ default groups 14 roles in seven sessions. Repeat the command with
 
 ```sh
 python3 tools/role_eval.py --client codex --live --auth project \
-  --installer "$out/balanced/install.sh" --bundle "$out/balanced/agents.tar.gz" \
+  --installer "$out/balanced/install.sh" --bundle "$out/balanced/agent-crew.tar.gz" \
   --output "$out/codex-roles.json"
 ```
 
@@ -278,7 +278,7 @@ without inference.
 
 ```sh
 python3 tools/live_coverage.py --client codex \
-  --installer "$out/balanced/install.sh" --bundle "$out/balanced/agents.tar.gz" \
+  --installer "$out/balanced/install.sh" --bundle "$out/balanced/agent-crew.tar.gz" \
   --output "$out/codex-coverage.json" --live --auth project --limit 2
 ```
 

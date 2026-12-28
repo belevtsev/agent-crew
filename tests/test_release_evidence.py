@@ -51,7 +51,7 @@ class ReleaseAssets(unittest.TestCase):
         self.root = Path(temp.name)
         self.settings = gate.source_roles()
         (self.root / "install.sh").write_bytes(built_assets("balanced")["install.sh"])
-        self.archive = self.root / "agents.tar.gz"
+        self.archive = self.root / "agent-crew.tar.gz"
 
     def test_both_real_builds_pass_release_asset_checks(self):
         for variant in ("balanced", "premium"):
@@ -66,7 +66,7 @@ class ReleaseAssets(unittest.TestCase):
                 self.assertEqual(self.archive.read_bytes(), build.archive(build.payload(variant)))
 
     def test_rejects_changed_installer_regular_members_and_recompression(self):
-        self.archive.write_bytes(built_assets("balanced")["agents.tar.gz"])
+        self.archive.write_bytes(built_assets("balanced")["agent-crew.tar.gz"])
         script = self.root / "install.sh"
         script.write_bytes(script.read_bytes() + b"\n# different installer")
         with self.assertRaisesRegex(gate.InvalidEvidence, "asset_installer_digest"):
@@ -80,7 +80,7 @@ class ReleaseAssets(unittest.TestCase):
             with self.subTest(member=member), self.assertRaisesRegex(gate.InvalidEvidence, "asset_member_digest"):
                 gate.read_assets(self.root, self.settings, "balanced")
         self.archive.write_bytes(gzip.compress(gzip.decompress(
-            built_assets("balanced")["agents.tar.gz"]), compresslevel=1))
+            built_assets("balanced")["agent-crew.tar.gz"]), compresslevel=1))
         with self.assertRaisesRegex(gate.InvalidEvidence, "asset_bundle_digest"):
             gate.read_assets(self.root, self.settings, "balanced")
 
@@ -124,7 +124,7 @@ class ReleaseAssets(unittest.TestCase):
 
     def test_expanded_archive_and_compressed_file_budgets(self):
         (self.root / "install.sh").write_bytes(b"x" * 1_000_001)
-        self.archive.write_bytes(built_assets("balanced")["agents.tar.gz"])
+        self.archive.write_bytes(built_assets("balanced")["agent-crew.tar.gz"])
         with self.assertRaisesRegex(gate.InvalidEvidence, "asset_file_size"):
             gate.read_assets(self.root, self.settings, "balanced")
         (self.root / "install.sh").write_bytes(built_assets("balanced")["install.sh"])
@@ -140,7 +140,7 @@ class ReleaseFixture(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         # Exercise real Git provenance, even from an exported or edited tree.
-        temp = TemporaryDirectory(prefix="agents-release-checkout-")
+        temp = TemporaryDirectory(prefix="agent-crew-release-checkout-")
         cls.addClassCleanup(temp.cleanup)
         cls.checkout = Path(temp.name)
         for name in ("LICENSE", "VERSION", "PUBLISHED_VERSION", ".gitignore"):
@@ -160,7 +160,7 @@ class ReleaseFixture(unittest.TestCase):
 
     def setUp(self):
         self.enterContext(patch.object(gate, "ROOT", self.checkout))
-        scratch = TemporaryDirectory(prefix="agents-release-evidence-")
+        scratch = TemporaryDirectory(prefix="agent-crew-release-evidence-")
         self.addCleanup(scratch.cleanup)
         self.root = Path(scratch.name)
         self.args = Namespace(
@@ -402,7 +402,7 @@ class ReleaseEvidence(ReleaseFixture):
         self.assertEqual(result["status"], "accepted")
         self.assertNotIn(SENSITIVE, json.dumps(result))
         self.assertEqual(result["candidate"]["bundle_sha256"],
-                         gate.digest(self.args.candidate / "agents.tar.gz"))
+                         gate.digest(self.args.candidate / "agent-crew.tar.gz"))
         for client in gate.CLIENTS:
             small = result["clients"][client]["comparison"]["balanced"]
             self.assertEqual(small["implementation_attempts"], 6)
@@ -637,7 +637,7 @@ class ReleaseEvidence(ReleaseFixture):
     def test_wrong_role_catalog_inside_bundle_fails(self):
         files = build.payload()
         files["roles.tsv"] += files["roles.tsv"].splitlines(keepends=True)[0]
-        (self.args.candidate / "agents.tar.gz").write_bytes(build.archive(files))
+        (self.args.candidate / "agent-crew.tar.gz").write_bytes(build.archive(files))
         self.require_failure("asset_roles_duplicate")
 
     def test_paired_inputs_must_match(self):

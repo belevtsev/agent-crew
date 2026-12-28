@@ -592,7 +592,7 @@ class BundleTests(unittest.TestCase):
 
     def assert_public_guide(self, tag, readme, guide):
         self.assertRegex(tag, rf"^{build.VERSION.pattern}$")
-        releases = "https://github.com/belevtsev/agents-crew/releases"
+        releases = "https://github.com/belevtsev/agent-crew/releases"
         self.assertIn(releases + "/latest/download/install.sh", readme)
         self.assertIn(f"published {tag} installer", guide)
         curl = next((line for line in guide.splitlines() if line.startswith("curl ")), "")
@@ -636,8 +636,7 @@ class BundleTests(unittest.TestCase):
     def test_install_guide_distinguishes_rollback_diagnostics_and_version_risks(self):
         guide = build.read(build.ROOT / "docs/install.md")
         recovery = guide.split("## Backups and recovery\n", 1)[1].split("\n### ", 1)[0]
-        self.assertIn("v1.1.0 names the affected file", recovery)
-        self.assertIn("v1.2.0 also identifies the verified pre-install backup", recovery)
+        self.assertIn("identifies the verified pre-install backup", recovery)
         self.assertIn("sensitive settings", recovery)
         self.assertIn("symlinked home directory", guide)
         self.assertIn("An older installer can downgrade", guide)
@@ -670,10 +669,10 @@ class BundleTests(unittest.TestCase):
     def test_publication_requires_a_coordinated_docs_update(self):
         tag = build.read(build.ROOT / "VERSION").strip()
         readme = ("\n".join(f"[{name}](skills/{name}/SKILL.md)" for name in build.SKILLS)
-                  + "\n## Install or update\nhttps://github.com/belevtsev/agents-crew/releases/latest/download/install.sh")
+                  + "\n## Install or update\nhttps://github.com/belevtsev/agent-crew/releases/latest/download/install.sh")
         names = ", ".join(f"`{name}`" for name in build.SKILLS)
         guide = (f"Download the published {tag} installer\n"
-                 f"curl -fsSL https://github.com/belevtsev/agents-crew/releases/download/{tag}/install.sh\n"
+                 f"curl -fsSL https://github.com/belevtsev/agent-crew/releases/download/{tag}/install.sh\n"
                  f"The public {tag} release installs {names} plus the native roles.")
         self.assert_public_guide(tag, readme, guide)
         for stale in (guide.replace("/download/" + tag, "/download/v0.0.1"),

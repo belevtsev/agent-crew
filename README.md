@@ -1,16 +1,16 @@
 <p align="center">
-  <img src="docs/brand/agents-workflow.png" width="620" alt="A coordinator uses the project configuration to assign work to an architect, a coder, and a reviewer.">
+  <img src="docs/brand/agent-crew-workflow.png" width="620" alt="A coordinator uses the project configuration to assign work to an architect, a coder, and a reviewer.">
 </p>
 
-# Agents Crew for Codex and Claude Code
+# Agent Crew for Codex and Claude Code
 
 **Build, verify, and review changes with a team of specialist agents.**
 
 Use the main session to coordinate a single change, run several Jira stories in separate worktrees, or audit a repository in read-only mode.
 
-[Install](#install-or-update) · [Try a command](#try-it-in-a-repository) · [How the team works](#how-the-team-works) · [Models and roles](#balanced-role-catalog) · [Latest release](https://github.com/belevtsev/agents-crew/releases/latest)
+[Install](#install-or-update) · [Try a command](#try-it-in-a-repository) · [How the team works](#how-the-team-works) · [Models and roles](#balanced-role-catalog) · [Latest release](https://github.com/belevtsev/agent-crew/releases/latest)
 
-[![Validate](https://github.com/belevtsev/agents-crew/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/belevtsev/agents-crew/actions/workflows/ci.yml)
+[![Validate](https://github.com/belevtsev/agent-crew/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/belevtsev/agent-crew/actions/workflows/ci.yml)
 
 ## Choose a workflow
 
@@ -22,23 +22,25 @@ Use the main session to coordinate a single change, run several Jira stories in 
 - **[Test-first development](skills/test-first/SKILL.md)** — Reproduce a behavior change with a failing test, then verify the fix.
 - **[Requirements clarification](skills/clarify/SKILL.md)** — Turn a request into acceptance criteria and identify decisions that need your input.
 
-[Release v1.0.2](https://github.com/belevtsev/agents-crew/releases/tag/v1.0.2) includes **6 skills and 14 roles** per client. The [lightweight Claude directory package](docs/install.md#lightweight-claude-directory-plugin) drafts diagrams in Mermaid and makes Archify rendering optional.
+[Release v1.0.2](https://github.com/belevtsev/agent-crew/releases/tag/v1.0.2) includes **6 skills and 14 roles** per client. The [lightweight Claude directory package](docs/install.md#lightweight-claude-directory-plugin) drafts diagrams in Mermaid and makes Archify rendering optional.
 
 ## Install or update
 
-On macOS or Linux, download the latest published installer from an empty directory. The first Agents Crew release with installer downloads is v1.0.2. If the release assets are still being verified, use the [checkout instructions](docs/install.md#try-a-checkout).
+On macOS or Linux, download the latest published installer from an empty directory. The first release with installer downloads is v1.0.2. If the release assets are still being verified, use the [checkout instructions](docs/install.md#try-a-checkout).
 
 ```sh
-curl -fsSL https://github.com/belevtsev/agents-crew/releases/latest/download/install.sh -o agents-install.sh
+curl -fsSL https://github.com/belevtsev/agent-crew/releases/latest/download/install.sh -o agent-crew-install.sh
 ```
 
 Run the installer to set up both clients with the balanced profile.
 
 ```sh
-sh agents-install.sh --target both --balanced
+sh agent-crew-install.sh --target both --balanced
 ```
 
 Use `--target codex` or `--target claude` to install one client. In the published v1.0.2 installer, `--balanced` sets the main session to **Terra 6.1 High** in Codex and **Sonnet 5.6 High** in Claude Code. Omit it to keep your current main session settings. It takes Python 3.11 or newer to merge existing custom settings.
+
+The project is now named Agent Crew. This checkout builds v2.0.0, which is not published yet, so the command above still installs v1.0.2 under its earlier names. If you have v1.0.2 installed, read [Upgrade from v1.0.2](docs/install.md#upgrade-from-v102) before installing a v2.0.0 build.
 
 Start a fresh session after installing. The [install guide](docs/install.md) covers pinned downloads, dry runs, verification, rollback, [installing from a checkout](docs/install.md#try-a-checkout), and how the [Codex marketplace](docs/install.md#codex-release-marketplace) tracks verified releases.
 

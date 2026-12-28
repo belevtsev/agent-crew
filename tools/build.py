@@ -182,7 +182,7 @@ def defaults(settings: dict, catalog: dict) -> dict[str, str]:
         "modelSettings": {claude: {"effortLevel": claude_effort}},
     }
     header = (
-        "# Delegation for belevtsev/agents-crew\n\n"
+        "# Delegation for belevtsev/agent-crew\n\n"
         "For the following installed roles, the role definition takes precedence over any "
         "general preference to run all subagents on one model. When calling `Agent`, omit "
         "`model` and `effort` so Claude Code uses each role’s declared settings. "
@@ -296,15 +296,15 @@ def render(version: str, files: dict[str, bytes]) -> tuple[bytes, bytes]:
 def plugin_content(path: str, data: bytes, names: set[str]) -> bytes:
     """Scope references, leaving the component names and relative file paths intact."""
     if path == "claude/skills/coding-team/references/roles.tsv":
-        return b"".join(row.replace(b"claude\t", b"claude\tagents:", 1)
+        return b"".join(row.replace(b"claude\t", b"claude\tagent-crew:", 1)
                         for row in data.splitlines(keepends=True))
     if not path.endswith(".md") or path.endswith("/UPSTREAM.md"):
         return data
     text = data.decode()
     for name in names:
-        text = text.replace(f"`{name}`", f"`agents:{name}`")
+        text = text.replace(f"`{name}`", f"`agent-crew:{name}`")
     if path == "claude/skills/coding-team/references/assignments.md":
-        text += ("\nWhen calling `Agent`, use the full `agents:` role name and omit `model` and `effort` "
+        text += ("\nWhen calling `Agent`, use the full `agent-crew:` role name and omit `model` and `effort` "
                  "so the role’s declared settings apply.\n")
     return text.encode()
 
@@ -312,18 +312,18 @@ def plugin_content(path: str, data: bytes, names: set[str]) -> bytes:
 def plugin_archive(version: str, files: dict[str, bytes]) -> bytes:
     """Build one local marketplace with a separate component root for each host."""
     owner = {"name": "Pavlo Belevtsev", "url": "https://github.com/belevtsev"}
-    repository = owner["url"] + "/agents-crew"
+    repository = owner["url"] + "/agent-crew"
     description = "Coordinate coding, verification and independent review with specialist agents."
     manifest = {
-        "name": "agents", "version": version.removeprefix("v"), "description": description,
+        "name": "agent-crew", "version": version.removeprefix("v"), "description": description,
         "author": owner, "repository": repository, "license": "MIT",
     }
-    marketplace = "belevtsev-agents"
+    marketplace = "agent-crew"
     metadata = {
         ".agents/plugins/marketplace.json": {
-            "name": marketplace, "interface": {"displayName": "Agents"},
+            "name": marketplace, "interface": {"displayName": "Agent Crew"},
             "plugins": [{
-                "name": "agents", "source": {"source": "local", "path": "./plugins/codex"},
+                "name": "agent-crew", "source": {"source": "local", "path": "./plugins/codex"},
                 "policy": {"installation": "AVAILABLE", "authentication": "ON_INSTALL"},
                 "category": "Developer Tools",
             }],
@@ -331,7 +331,7 @@ def plugin_archive(version: str, files: dict[str, bytes]) -> bytes:
         ".claude-plugin/marketplace.json": {
             "name": marketplace, "owner": owner,
             "metadata": {"description": description, "version": manifest["version"]},
-            "plugins": [{"name": "agents", "source": "./plugins/claude", "description": description}],
+            "plugins": [{"name": "agent-crew", "source": "./plugins/claude", "description": description}],
         },
         "plugins/codex/.codex-plugin/plugin.json": {**manifest, "skills": "./skills/"},
         "plugins/claude/.claude-plugin/plugin.json": manifest,
@@ -340,16 +340,16 @@ def plugin_archive(version: str, files: dict[str, bytes]) -> bytes:
     setup = {
         "codex": "Use the matching installer and archive for the native roles. Preview the change with "
                  "`--dry-run` first, especially when replacing a standalone installation.\n\n"
-                 "```sh\nsh install.sh --target codex --roles-only --bundle agents.tar.gz\n```\n\n"
-                 "Start a new Codex session and choose the `agents:coding-team` skill.",
-        "claude": "Start a new Claude Code session and run `/agents:coding-team` with a request. "
-                  "The plugin supplies the specialist roles, including `agents:reviewer`.",
+                 "```sh\nsh install.sh --target codex --roles-only --bundle agent-crew.tar.gz\n```\n\n"
+                 "Start a new Codex session and choose the `agent-crew:coding-team` skill.",
+        "claude": "Start a new Claude Code session and run `/agent-crew:coding-team` with a request. "
+                  "The plugin supplies the specialist roles, including `agent-crew:reviewer`.",
     }
     for client, instructions in setup.items():
         root = "plugins/" + client
         members[f"{root}/LICENSE"] = files["LICENSE"]
         members[f"{root}/README.md"] = (
-            f"# Agents\n\n{description} Use one workflow for a feature or fix, coordinate several "
+            f"# Agent Crew\n\n{description} Use one workflow for a feature or fix, coordinate several "
             f"stories, or run a read-only audit.\n\n{instructions}\n\n"
             f"[Installation and verification]({repository}/blob/main/docs/install.md#install-from-a-local-marketplace)\n"
         ).encode()
@@ -364,7 +364,7 @@ def plugin_archive(version: str, files: dict[str, bytes]) -> bytes:
     output = io.BytesIO()
     with ZipFile(output, "w") as package:
         for name, data in sorted(members.items()):
-            member = ZipInfo("agents-marketplace/" + name)
+            member = ZipInfo("agent-crew-marketplace/" + name)
             member.create_system = 3
             member.external_attr = 0o100644 << 16
             package.writestr(member, data, compress_type=ZIP_DEFLATED)
@@ -374,9 +374,9 @@ def plugin_archive(version: str, files: dict[str, bytes]) -> bytes:
 def build(version: str, output: Path, profile: str) -> None:
     files = payload(profile)
     script, bundle = render(version, files)
-    assets = [("agents.tar.gz", bundle, 0o644), ("install.sh", script, 0o755)]
+    assets = [("agent-crew.tar.gz", bundle, 0o644), ("install.sh", script, 0o755)]
     if profile == "balanced":
-        assets.append(("agents-plugins.zip", plugin_archive(version, files), 0o644))
+        assets.append(("agent-crew-plugins.zip", plugin_archive(version, files), 0o644))
     output.mkdir(parents=True, exist_ok=True)
     for filename, _, _ in assets:
         path = output / filename

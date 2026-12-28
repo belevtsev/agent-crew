@@ -17,7 +17,7 @@ async function run(args) {
     throw new Error('Archify runtime checksum mismatch. Check the installation before retrying.');
   }
 
-  const dir = mkdtempSync(join(tmpdir(), 'agents-archify-'));
+  const dir = mkdtempSync(join(tmpdir(), 'agent-crew-archify-'));
   const signals = ['SIGHUP', 'SIGINT', 'SIGTERM'];
   let interruption;
   let child;

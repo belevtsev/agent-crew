@@ -95,7 +95,8 @@ class DoctorMcpTests(unittest.TestCase):
     def install_profile(self, client):
         for member, data in build.payload().items():
             if member.startswith(client + "/"):
-                path = self.home / ("." + client) / member.split("/", 1)[1]
+                root = ".agents" if member.startswith("codex/skills/") else "." + client
+                path = self.home / root / member.split("/", 1)[1]
                 path.parent.mkdir(parents=True, exist_ok=True)
                 path.write_bytes(data)
 
