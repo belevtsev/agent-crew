@@ -354,7 +354,7 @@ sh install.sh --target both --rollback
 
 Rollback includes the settings changed by that transaction. If you later edited Codex’s `config.toml`, Claude Code’s `settings.json` or its managed delegation rule, rollback stops before changing either selected client. Even `--replace` cannot override this protection.
 
-For this conflict, the installer names the affected file and identifies the verified pre-install backup under the transaction’s `backup/` directory when one exists. The backup contains the preferences from **before installation**. The **installed state** is how the file looked immediately after installation. If the installer created the file, there is no prior copy and rollback removes it. If the backup is missing or damaged, preserve your edits and recover the original backup before retrying.
+For this conflict, the installer names the affected file and identifies the verified pre-install backup under the transaction’s `backup/` directory when one exists. In the original Agents release series, v1.1.0 names the affected file and v1.2.0 also identifies the verified pre-install backup. The backup contains the preferences from **before installation**. The **installed state** is how the file looked immediately after installation. If the installer created the file, there is no prior copy and rollback removes it. If the backup is missing or damaged, preserve your edits and recover the original backup before retrying.
 
 1. Save a separate, private copy of the edited file.
 2. Undo only your later edits in place so the file matches its installed state. Keep the pre-install backup untouched. If you cannot reconstruct the installed state, stop and keep both copies.

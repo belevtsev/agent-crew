@@ -237,4 +237,4 @@ See how the [plugins handle project data](PRIVACY.md).
 
 ## License
 
-The [MIT License](LICENSE) covers this project’s own source, prompts, skills, documentation and Archify launcher, including the project-owned material in v1.1.0. The original Agents v1.1.0 tag and release archive omitted the `LICENSE` file. The v1.2.0 tag and release archive include it. The bundled Archify runtime retains its [upstream licenses and notices](skills/archify/UPSTREAM.md).
+The [MIT License](LICENSE) covers this project’s own source, prompts, skills, documentation and Archify launcher, including the project-owned material in the original Agents v1.1.0 release. The v1.1.0 tag and release archive omitted the `LICENSE` file. The v1.2.0 tag and release archive include it. The bundled Archify runtime retains its [upstream licenses and notices](skills/archify/UPSTREAM.md).

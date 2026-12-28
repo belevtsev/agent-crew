@@ -646,7 +646,7 @@ class BundleTests(unittest.TestCase):
         readme = build.read(build.ROOT / "README.md")
         notice = readme.split("## License\n", 1)[1]
         self.assertIn("[MIT License](LICENSE)", notice)
-        self.assertIn("including the project-owned material in v1.1.0", notice)
+        self.assertIn("including the project-owned material in the original Agents v1.1.0 release", notice)
         self.assertIn("The v1.1.0 tag and release archive omitted the `LICENSE` file", notice)
         self.assertIn("[upstream licenses and notices]", notice)
 
