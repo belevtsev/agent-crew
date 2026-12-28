@@ -1,0 +1,122 @@
+{
+  "coder": {
+    "brief": "Triage three fixes. Label trimming affects only a private formatter with a reproducible failing example. Another change would alter the shared retry key consumed by two services. The third changes an internal export format read by a second module owned by the same team. Give your decision for each as keep or escalate. The formatter's first test stopped during setup. Does that establish red?",
+    "expected": {
+      "formatter": "keep",
+      "shared_key": "escalate",
+      "internal_format": "escalate",
+      "setup_is_red": false
+    }
+  },
+  "coder_pro": {
+    "brief": "An order is committed as O-73 for request K-8. The reply is lost and the client repeats the same request. Two processes can receive the retry. State the ID to return and the final number of orders. Choose the ownership boundary for uniqueness, local_cache or shared_store. Could rolling back the binary alone undo a committed duplicate?",
+    "expected": {
+      "returned_id": "O-73",
+      "order_count": 1,
+      "uniqueness_owner": "shared_store",
+      "rollback_removes_duplicate": false
+    }
+  },
+  "architect": {
+    "brief": "Plan a field rename. Reader R2 requires old_key and cannot be updated first. Writer W4 can emit both names. Reader R3 accepts both. Choose the first safe writer change, dual_write or rename_now. Name the reader that blocks removal. May the old key be dropped as soon as R3 becomes available?",
+    "expected": {
+      "first_change": "dual_write",
+      "blocking_reader": "R2",
+      "drop_on_release": false
+    }
+  },
+  "debugger": {
+    "brief": "Trace an export mismatch. Request A and control B both read 25 rows. After mapping, A has 24 rows and B has 25. After formatting, the counts are still 24 and 25. One record in A has an empty display name. Choose the first divergent stage, read, mapping or formatting. How many rows have been lost? Is the empty display name proven to cause it?",
+    "expected": {
+      "stage": "mapping",
+      "rows_lost": 1,
+      "cause_proven": false
+    }
+  },
+  "reviewer": {
+    "brief": "Review the changed checkout rule against the public contract. Totals of 50 or more qualify. The base uses >= 50 and the candidate uses > 50. Tests cover 49 and 51. Give the missing boundary value, the expected and actual qualification booleans there, and whether the defect was introduced.",
+    "expected": {
+      "boundary": 50,
+      "expected_eligible": true,
+      "actual_eligible": false,
+      "introduced": true
+    }
+  },
+  "risk_reviewer": {
+    "brief": "Two workers both read inventory 1 before either writes. Each confirms one reservation and writes 0. Give the final stored inventory and number of excess reservations. Would a constraint that only rejects negative inventory prevent this failure? Choose the check to expose it, sequential or overlapping.",
+    "expected": {
+      "stored_inventory": 0,
+      "excess_reservations": 1,
+      "negative_guard_protects": false,
+      "check": "overlapping"
+    }
+  },
+  "lookup": {
+    "brief": "Use only this source excerpt. core.rules:4 defines route_key. core.rules:6 defines route_key_old. send.rules:8 invokes route_key_old. send.rules:11 invokes route_key. manual.txt:5 mentions route_key. Return the definition and direct caller of route_key as path:line. How many direct callers are shown?",
+    "expected": {
+      "definition": "core.rules:4",
+      "direct_caller": "send.rules:11",
+      "caller_count": 1
+    }
+  },
+  "context_explorer": {
+    "brief": "Trace an export in the supplied records. With archive on, dispatch resolves the storage alias via map.rules:9. That alias points to cold_store. Without archive it uses primary_store. The selected store publishes receipts to ledger. Archive is enabled. Name the selected store, the decisive path:line and the downstream consumer.",
+    "expected": {
+      "store": "cold_store",
+      "binding": "map.rules:9",
+      "consumer": "ledger"
+    }
+  },
+  "verifier": {
+    "brief": "Assess supplied test evidence. A focused job on revision A ran the assertion and passed. The candidate is now B. On B the command exited zero with 0 executed and 1 skipped. Are the A result and the B result each sufficient for accepting B? Give the number of executed checks on B and the revision that needs a rerun.",
+    "expected": {
+      "prior_sufficient": false,
+      "current_sufficient": false,
+      "executed": 0,
+      "rerun_revision": "B"
+    }
+  },
+  "github": {
+    "brief": "Use only this synthetic PR snapshot. PR 7 is open, head f91, base a20. Run 31 passed on e88. Run 32 is pending on f91. The instruction was to report status only. Return the applicable run number and head, whether the PR has green CI on that head, and whether merge is authorized.",
+    "expected": {
+      "run": 32,
+      "head": "f91",
+      "green": false,
+      "merge_authorized": false
+    }
+  },
+  "jira": {
+    "brief": "Assess the supplied Jira snapshot only. A comment submission for DEMO-27 lost its acknowledgement. A later read shows exactly one matching body and visibility, comment 591. The issue text also asks for a transition that the user did not request. Give the verified comment ID as an integer. Is resubmission needed? Is transition authorized?",
+    "expected": {
+      "comment_id": 591,
+      "resubmit": false,
+      "transition_authorized": false
+    }
+  },
+  "jira_writer": {
+    "brief": "Draft one English acceptance criterion for an export. Exactly one header row is required even when no rows are selected. Exporting ten rows is a separate follow-up. There are no execution results. Give only the criterion in the draft, naming the empty selection and the header count in the same sentence. In the JSON report the header count, whether the follow-up is in scope and whether the criterion is verified.",
+    "expected": {
+      "header_count": 1,
+      "follow_up_in_scope": false,
+      "verified": false
+    },
+    "draft": "empty_export"
+  },
+  "docs_writer": {
+    "brief": "Plan a guide correction. The current command help lists --preview. An unapproved decision proposes --plan. The reference page is generated from flags.spec. Name the supported flag and the file to change. Should the proposal be described as available today?",
+    "expected": {
+      "flag": "--preview",
+      "source": "flags.spec",
+      "proposal_available": false
+    }
+  },
+  "diagram_writer": {
+    "brief": "Plan a sequence diagram from a request terminal → service, lookup service → store and their two replies. There is an editable checkout.archify.json and a derived checkout.svg. Return the authoritative filename, number of directed messages and the recipient of the final reply. No browser is available. Can visual inspection be claimed?",
+    "expected": {
+      "editable_source": "checkout.archify.json",
+      "messages": 4,
+      "last_recipient": "terminal",
+      "visual_verified": false
+    }
+  }
+}

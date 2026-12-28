@@ -1,0 +1,390 @@
+# Install and verify
+
+[Overview](../README.md) · [Tools and permissions](tools.md) · [Release downloads](https://github.com/belevtsev/agents-crew/releases/latest)
+
+Install for Codex, Claude Code, or both on macOS or Linux. The public downloads require no repository clone, GitHub token, or administrator access. You need a signed-in client with access to the selected models to run the skills. Codex users can also install the skills from the [release marketplace](#codex-release-marketplace). A checkout can be installed through [a local marketplace](#install-from-a-local-marketplace) for either client.
+
+## Inspect and install
+
+Download the published v1.0.2 installer to an empty directory. The [release page](https://github.com/belevtsev/agents-crew/releases/tag/v1.0.2) contains the matching archive. Use the [checkout instructions](#try-a-checkout) to try a branch or pull request.
+
+```sh
+curl -fsSL https://github.com/belevtsev/agents-crew/releases/download/v1.0.2/install.sh -o install.sh
+```
+
+```sh
+less install.sh
+```
+
+```sh
+sh install.sh --target both --balanced --dry-run
+```
+
+Apply the plan and check the result. To set up a single client, replace `both` with `codex` or `claude` throughout.
+
+```sh
+sh install.sh --target both --balanced
+```
+
+```sh
+sh install.sh --target both --balanced --check
+```
+
+```sh
+sh install.sh --target both --balanced --list-roles
+```
+
+The script verifies the SHA-256 digest of its versioned `agents.tar.gz` before installation. Use [the latest release command](../README.md#install-or-update) to track updates, or keep this script and its matching archive to reproduce a specific setup.
+
+An older installer can downgrade a newer installation without warning. Before applying it to an existing profile, compare its `--version` with the version you previously installed.
+
+### Diagnose a local setup
+
+Run the downloaded installer with `--doctor` to inspect your user profiles before or after installation. It runs offline with Python 3.11 or newer and its standard library. It needs no archive, creates no installer transaction and leaves your settings alone.
+
+```sh
+sh install.sh --doctor --target both --balanced
+```
+
+```sh
+sh install.sh --doctor --target claude
+```
+
+Choose `--target both`, `--target codex` or `--target claude`. Without a target, the installer detects clients on `PATH`. It respects `CODEX_HOME` and `CLAUDE_CONFIG_DIR`. It compares configured models and effort with the assignments in this build. Add `--balanced` to flag missing coordinator defaults and check the Claude delegation rule. Without it, a custom main model is reported as information only, including one set by a Codex profile or `ANTHROPIC_MODEL`. The report cannot confirm which model a running session selected.
+
+| Finding | What to check |
+| --- | --- |
+| `LEGACY_SETTING` | Review Codex’s obsolete `experimental_use_rmcp_client` or `features.multi_agent` keys. For Claude Code, check whether an [SSE server supports HTTP](https://code.claude.com/docs/en/mcp) before changing transport. |
+| `MODEL_OVERRIDE` or `ROLE_MODEL` | Review the active profile, environment and the named role’s model assignment. |
+| `SKILL_DUPLICATE` or `SKILL_ROOTS` | Check the declared name in each `SKILL.md`. Codex checks both `~/.agents/skills` and `$CODEX_HOME/skills`. Back up customizations before resolving conflicts. |
+| `MCP_OFFLINE` | The local scan can flag missing token environment variables. Authentication remains unverified until a native probe runs. |
+| `MCP_AUTH` or `MCP_UNCHECKED` | Use the client’s sign-in or approval controls. A pending approval or an unfamiliar response can leave status unknown. Claude Code starts local servers only in a trusted folder, so the probe cannot check them. Run `claude mcp list` in a project you trust. |
+
+Use `--check` to compare installed files with the matching package and `--list-roles` to see the role roster and each role’s file status. Use `--roles-only --check` for a plugin-based Codex role setup. The standalone `--doctor` command runs separately from `--check`, `--list-roles`, `--roles-only`, `--dry-run`, `--replace`, `--rollback`, and `--bundle`.
+
+For MCP status from the native clients, use the optional probe only with client configuration you trust.
+
+```sh
+sh install.sh --doctor --target both --probe-mcp
+```
+
+The probe starts the selected clients in a temporary directory. They may contact remote services, launch configured MCP programs, use existing authentication, or update client caches. It requests MCP status through an ephemeral Codex session and `claude mcp list`. It never starts a model turn, logs in or repairs a profile. Project-specific connections may differ. A profile error skips that client’s probe.
+
+Each probe has a 20-second timeout, then stops the client and the processes in its group. A server that moved itself to another process group can keep running. The report warns if an enabled user server is missing from the client’s response. It masks unfamiliar server names and omits raw responses, URLs and credential values. The local scan reads the package’s flat Markdown metadata and limits each file to 16 MiB. It never follows links to your settings or to files this package manages. For your own linked roles and skills it reads only the declared name to find duplicates. It also looks inside linked folders of Claude Code roles, which `--check` does not. It reports an incomplete check when it cannot read one.
+
+The doctor command exits `0` when it reports no warnings or errors. Findings, unavailable checks, or invalid flags result in exit status `1`.
+
+### What the installer uses
+
+- A POSIX shell, `curl` for downloads, `tar` for unpacking, and `sha256sum` or `shasum` for integrity checks. The script also uses standard Unix utilities such as `awk`, `cmp`, `find`, `mktemp`, and `sort`.
+- Python 3.11 or newer on `PATH` when `--balanced` needs to parse existing nonempty custom settings. This includes previews and checks. The merger uses only the standard library. A clean installation or a skills-only install runs without Python.
+- Writable user configuration and state directories. Use physical paths if you have a symlinked home directory or if any configuration or state path passes through a symlink. Invalid or ambiguous settings stop the operation before changes are applied.
+
+## Try a checkout
+
+From the checked-out branch, use Python 3.11 or newer to build and inspect the local package. The `--bundle` option keeps installation offline, including the Archify runtime.
+
+```sh
+python3 -m venv .venv
+```
+
+```sh
+. .venv/bin/activate
+```
+
+```sh
+python3 -m pip install -r requirements-dev.txt
+```
+
+```sh
+python3 tools/build.py --version "$(cat VERSION)" --output dist
+```
+
+```sh
+sh dist/install.sh --target both --balanced --bundle dist/agents.tar.gz --dry-run
+```
+
+After reviewing the preview, run the same command without `--dry-run`. Append `--check` to verify the installation. Start fresh client sessions to discover the skills.
+
+## Codex release marketplace
+
+The [release marketplace branch](https://github.com/belevtsev/agents-crew/tree/codex-marketplace) tracks verified releases starting at v1.0.2. The release and local marketplace sources both use the name `belevtsev-agents`, so choose one per profile. If your profile already uses the marketplace from the former repository, remove that source first.
+
+```sh
+codex plugin marketplace remove belevtsev-agents
+```
+
+Register the release marketplace and install Agents.
+
+```sh
+codex plugin marketplace add belevtsev/agents-crew --ref codex-marketplace
+```
+
+```sh
+codex plugin add agents@belevtsev-agents
+```
+
+For later releases, refresh the marketplace to update the installed skills.
+
+```sh
+codex plugin marketplace upgrade belevtsev-agents
+```
+
+Check the installed version after installation or refresh.
+
+```sh
+codex plugin list --marketplace belevtsev-agents
+```
+
+### Match the native roles to the plugin
+
+The plugin supplies the skills. Use `--roles-only` to install the 14 named specialists for Codex. Download `install.sh` and `agents.tar.gz` from the [release matching your installed plugin version](https://github.com/belevtsev/agents-crew/releases). For plugin version 1.0.2, use [release v1.0.2](https://github.com/belevtsev/agents-crew/releases/tag/v1.0.2). Repeat the role setup when upgrading the plugin. If the standalone installer previously managed loose skills, the preview shows which files it will back up and remove.
+
+```sh
+sh install.sh --target codex --roles-only --bundle agents.tar.gz --dry-run
+```
+
+```sh
+sh install.sh --target codex --roles-only --bundle agents.tar.gz
+```
+
+```sh
+sh install.sh --target codex --roles-only --bundle agents.tar.gz --check
+```
+
+Include `--balanced` in all three commands to set and verify the coordinator model and effort. Start a new Codex session and select `agents:coding-team`.
+
+## Install from a local marketplace
+
+The checkout build creates `agents-plugins.zip` alongside `install.sh` and `agents.tar.gz`. The ZIP contains a local marketplace for both clients. Build it from the repository root with Python 3.11 or newer and the [development dependencies installed](#try-a-checkout). Use the [standalone installer](#inspect-and-install) or the [Codex release marketplace](#codex-release-marketplace) for a published release.
+
+```sh
+python3 tools/build.py --version "$(cat VERSION)" --output dist
+```
+
+Extract the ZIP into a fresh, persistent directory. Run these commands in the same shell from the repository root. Keep the extracted directory in place while either client uses the marketplace.
+
+```sh
+mkdir -p "$HOME/.local/share/belevtsev-agents/marketplaces"
+```
+
+```sh
+marketplace_dir=$(mktemp -d "$HOME/.local/share/belevtsev-agents/marketplaces/agents.XXXXXX")
+```
+
+```sh
+unzip -q dist/agents-plugins.zip -d "$marketplace_dir"
+```
+
+### Codex plugin and native roles
+
+The plugin supplies the skills. The matching installer supplies the TOML definitions for the 14 named specialists. Preview the role setup first. On a profile installed with the standalone installer, the plan includes removal of previously managed loose skills so the plugin can take over. The installer backs up those files, leaves unmanaged skills alone, and reports modified managed files as conflicts unless you explicitly use `--replace`.
+
+```sh
+sh dist/install.sh --target codex --roles-only --bundle dist/agents.tar.gz --dry-run
+```
+
+Register the marketplace and install the skills through Codex.
+
+```sh
+codex plugin marketplace add "$marketplace_dir/agents-marketplace"
+```
+
+```sh
+codex plugin add agents@belevtsev-agents
+```
+
+Apply the role setup with the installer and archive from the same build.
+
+```sh
+sh dist/install.sh --target codex --roles-only --bundle dist/agents.tar.gz
+```
+
+```sh
+sh dist/install.sh --target codex --roles-only --bundle dist/agents.tar.gz --check
+```
+
+Add `--balanced` to the preview, install, and check commands if you want the installer to set and verify the coordinator's model and effort too. Start a fresh Codex session in a Git checkout, select the plugin's `agents:coding-team` skill in the picker, and try a read-only handoff.
+
+```text
+Ask lookup to find the README title. Return its file and line without editing.
+```
+
+Check the child session for the `lookup` role and compare its observed model and effort with the [role catalog](../README.md#balanced-role-catalog).
+
+### Claude Code plugin
+
+The plugin supplies the skills and all 14 named specialists. Start with a clean profile or [resolve a previous standalone installation](#backups-and-recovery) before switching. The plugin's specialist definitions carry their own assignments.
+
+```sh
+claude plugin marketplace add "$marketplace_dir/agents-marketplace"
+```
+
+```sh
+claude plugin install agents@belevtsev-agents
+```
+
+From the target Git checkout, start a fresh session with Sonnet 5.6 High to coordinate the work.
+
+```sh
+claude --model claude-sonnet-5-6 --effort high
+```
+
+Start the namespaced skill. The coordinator assigns work to named specialists and reads their results. Each specialist uses the model and effort from its own definition.
+
+```text
+/agents:coding-team Ask agents:lookup to find the README title. Return its file and line without editing.
+```
+
+Check the child session for the scoped role `agents:lookup` on Haiku 5.5 at low effort.
+
+### Undo plugin and role setup
+
+For Codex, roll back the role setup before removing the plugin. Plugin removal can edit `config.toml`, which the installer checks against the configuration saved by `--balanced`. If you edited the configuration after installation, follow [the recovery instructions](#backups-and-recovery) before continuing. Complete all three steps before starting another Codex session.
+
+```sh
+sh dist/install.sh --target codex --rollback --dry-run
+```
+
+```sh
+sh dist/install.sh --target codex --rollback
+```
+
+```sh
+codex plugin remove agents@belevtsev-agents
+```
+
+For Claude Code, uninstall the plugin through the client.
+
+```sh
+claude plugin uninstall agents@belevtsev-agents
+```
+
+## Lightweight Claude directory plugin
+
+The [`claude-directory` branch](https://github.com/belevtsev/agents-crew/tree/claude-directory) supplies all six skills and 14 specialists as guidance for Claude. Availability through the Claude directory depends on Anthropic’s review.
+
+The directory package contains no scripts, hooks, mods, MCP servers, archives, or automatic downloads. [Launch Claude Code with Sonnet 5.6 High](#claude-code-plugin) to coordinate work through the namespaced skills. The workflows use Claude’s native tools and your project’s existing checks. Git delivery pauses if the session cannot verify the exact candidate and the required Git safeguards. GitHub and Jira tasks use your existing tools and permissions and may send relevant project data to those services when authorized.
+
+After installing Agents Crew from the Claude directory, try a read-only handoff in a new Claude Code session.
+
+```text
+/agents-crew:coding-team Ask agents-crew:lookup to find the README title. Return its file and line without editing.
+```
+
+`agents-crew:archify` and `agents-crew:diagram-writer` draft Mermaid by default. On explicit request, they can update editable sources or use an already installed, trusted Archify renderer when available. For the bundled Archify runtime and Git and routing helpers, use the [offline installer](#try-a-checkout) or the [local Claude Code plugin](#claude-code-plugin).
+
+## What changes
+
+The public v1.0.2 release installs `coding-team`, `coding-teams`, `team-audit`, `archify`, `test-first`, and `clarify` plus 14 native specialist roles for each selected client. The release archive bundles Archify 3.4.0. The installer checks its files without starting Node.js. To draw a diagram, have Node.js 18 or newer available in the client’s environment. A local Chromium browser enables browser verification. See [the diagram quick check](tools.md#archify-diagrams).
+
+If you already manage any of these skills, inspect the preview before installing. Differing files at managed paths require explicit replacement. Keep a separate copy of customizations you want to preserve. Rollback restores files the installer replaced.
+
+The optional `--balanced` flag sets the main session’s model and effort for each selected client. Omit it to keep your current main session settings.
+
+| Client | Skills | Specialists | With `--balanced` |
+| --- | --- | --- | --- |
+| Codex | `~/.agents/skills/` | `~/.codex/agents/*.toml` | `~/.codex/config.toml` gets `model = "gpt-6.1-terra"` and `model_reasoning_effort = "high"` in v1.0.2. |
+| Claude Code | `~/.claude/skills/` | `~/.claude/agents/*.md` | `~/.claude/settings.json` gets `model` set to `claude-sonnet-5-6` and `modelSettings["claude-sonnet-5-6"].effortLevel` set to `high` |
+
+The table shows default paths. The installer respects `CODEX_HOME` and `CLAUDE_CONFIG_DIR` and detects the active Codex skills directory. Preview to see the actual destinations. Resolve duplicate definitions in other discovery paths before installing.
+
+For Claude Code, `--balanced` adds [a user rule](https://code.claude.com/docs/en/memory#organize-rules-with-clauderules) at `rules/belevtsev-agents.md` in the Claude configuration directory. It tells the coordinator to use each installed role’s own assignment, even if a general instruction favors one model. It leaves `CLAUDE.md` and unrelated agents alone. The main model uses [per-model effort](https://code.claude.com/docs/en/model-config#adjust-effort-level).
+
+## Verify in fresh sessions
+
+1. Run `--check` and `--list-roles` as shown above. Include `--balanced` to check the coordinator settings too. These commands inspect local files without invoking models.
+2. Open a new session in each installed client. Check the model and effort in the client’s status or model controls. With `--balanced` in v1.0.2, expect **Terra 6.1 High** in Codex and **Sonnet 5.6 High** in Claude Code. The former Agents v1.2.1 Codex installer used **Sol 6.2 High**.
+3. In a Git checkout, try `$coding-team Ask lookup to find the README title. Return its file and line without editing.` In Claude Code, start with `/coding-team`. Check the child’s role and model in the client’s execution details where available.
+4. Compare the observed settings with the role catalog for your installation. Project configuration, organization policy, environment variables, and explicit launch options can override user defaults. A missing observation leaves that setting unverified. [v1.0.2 role catalog](https://github.com/belevtsev/agents-crew/blob/v1.0.2/README.md#balanced-role-catalog) · [Checkout role catalog](../README.md#balanced-role-catalog)
+
+## Use the team by default
+
+Start a request with `$coding-team` in Codex or `/coding-team` in Claude Code to be sure the skill runs. [Codex CLI 0.176.0 and later](https://learn.chatgpt.com/docs/build-skills) gives the model skill names and locations without descriptions, so it can miss a skill whose name does not match your request.
+
+To avoid typing it, add this line to the project’s `AGENTS.md` for Codex or `CLAUDE.md` for Claude Code.
+
+```markdown
+In the main session, use the `coding-team` skill for any change to behavior. Specialists follow their assignment and do not start it again.
+```
+
+You can also restore the descriptions in Codex. This is optional and affects every skill you have installed. Descriptions count toward the context budget of the skill list, and Codex shortens them first when the list is too long. Add it to `~/.codex/config.toml` and restart Codex. If you installed with `--balanced`, the installer recorded that file, and [rollback](#backups-and-recovery) stops until you undo the later edit.
+
+```toml
+[features]
+omit_skill_descriptions = false
+```
+
+In interactive sessions Claude Code starts specialists in the background and continues when each one finishes. While fork mode is on, the coordinator cannot wait for one. To let the coordinator wait for a named specialist, [turn off fork mode](https://code.claude.com/docs/en/sub-agents#let-claude-wait-for-a-subagent) by setting `CLAUDE_CODE_FORK_SUBAGENT=0` before starting a new session. That allows waiting but does not force it, so ask for it when you need a result first. The setting also stops Claude Code from starting forks by itself. A `claude -p` run can wait already. It stops a background specialist ten minutes after the coordinator’s last turn unless you raise [`CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS`](https://code.claude.com/docs/en/headless#background-tasks-at-exit).
+
+These settings come from the client documentation. They have not been tested with this package.
+
+Optional [local live evaluation](live-evaluation.md) requires separate explicit approval and consumes model quota.
+
+## Options
+
+| Flag | Effect |
+| --- | --- |
+| `--target codex`, `--target claude`, `--target both` | Choose clients explicitly. Omit the flag to detect the `codex` and `claude` executables on `PATH`. |
+| `--roles-only` | Install or check Codex roles for use with the plugin. Selects Codex when the target is omitted. |
+| `--balanced` | Include the selected main settings and the Claude rule when applicable. |
+| `--dry-run` | Preview installation or rollback and report conflicts. |
+| `--list-roles` | Show native names, model, effort, purpose, file status, and dependency hints. |
+| `--check` | Compare installed files with this release. |
+| `--doctor` | Diagnose local client configuration and installed skills and roles. |
+| `--probe-mcp` | With `--doctor`, start selected clients to query MCP status. |
+| `--bundle PATH` | Use the matching local archive with the same digest check. |
+| `--replace` | Back up and replace conflicting files at the resolved destinations. Review conflicts first. |
+| `--rollback` | Restore the latest saved transaction for the selected clients. |
+| `--version`, `--help` | Print the installer version or usage. |
+
+## Backups and recovery
+
+Receipts and backups live under `$XDG_STATE_HOME/belevtsev-agents`, normally `~/.local/state/belevtsev-agents`. **Keep this directory private.** Backups can contain sensitive settings and remain on disk after rollback. If installation is interrupted, repeat the same command to recover.
+
+To undo an installation, use the same target selection, profile directories and state directory. Review the preview before applying the restore.
+
+```sh
+sh install.sh --target both --rollback --dry-run
+```
+
+```sh
+sh install.sh --target both --rollback
+```
+
+Rollback includes the settings changed by that transaction. If you later edited Codex’s `config.toml`, Claude Code’s `settings.json` or its managed delegation rule, rollback stops before changing either selected client. Even `--replace` cannot override this protection.
+
+For this conflict, the installer names the affected file and identifies the verified pre-install backup under the transaction’s `backup/` directory when one exists. In the original Agents release series, v1.1.0 names the affected file and v1.2.0 also identifies the verified pre-install backup. The backup contains the preferences from **before installation**. The **installed state** is how the file looked immediately after installation. If the installer created the file, there is no prior copy and rollback removes it. If the backup is missing or damaged, preserve your edits and recover the original backup before retrying.
+
+1. Save a separate, private copy of the edited file.
+2. Undo only your later edits in place so the file matches its installed state. Keep the pre-install backup untouched. If you cannot reconstruct the installed state, stop and keep both copies.
+3. Retry the rollback preview and then the rollback with the same targets and state directory.
+4. Selectively reapply the changes you still want from your private copy.
+
+### Multiple profiles
+
+The installer keeps one receipt history per client in each state directory. For independent installations of the same client, pair each configuration directory with a distinct `XDG_STATE_HOME`. Reuse the same pair for preview, installation, update, `--check` and rollback. Each state directory can hold one Codex and one Claude Code history, so a fixed pair of client profiles can share it when using `--target both`.
+
+To set up a separate Claude Code work profile, run these commands in the same shell.
+
+```sh
+export CLAUDE_CONFIG_DIR="$HOME/.claude-work"
+```
+
+```sh
+export XDG_STATE_HOME="$HOME/.local/state/agents-work"
+```
+
+```sh
+sh install.sh --target claude --balanced --dry-run
+```
+
+Review the plan, then apply it.
+
+```sh
+sh install.sh --target claude --balanced
+```
+
+For rollback, run `sh install.sh --target claude --rollback --dry-run` and then `sh install.sh --target claude --rollback` with the same two exports. Keep the state directory from every profile you still need to restore.
+
+The same pairing applies to `CODEX_HOME`. Preview each Codex profile’s skills path as well. Multiple profiles can resolve to the same `~/.agents/skills/` directory. Independently updating or rolling back shared skill files requires distinct skills destinations.

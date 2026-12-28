@@ -1,0 +1,1353 @@
+#!/bin/sh
+# Rendered release installer. The archive digest belongs to this release only.
+set -eu
+umask 077
+LC_ALL=C
+export LC_ALL
+
+release_version='@VERSION@'
+release_digest='@SHA256@'
+release_url="https://github.com/belevtsev/agents-crew/releases/download/$release_version/agents.tar.gz"
+tab=$(printf '\t')
+newline='
+'
+target_arg=
+bundle_arg=
+mode=install
+probe_mcp=no
+dry_run=no
+replace=no
+balanced=no
+roles_only=no
+workspace=
+lock_file=
+pending_owned=no
+state_dir=
+
+usage() {
+    cat <<'USAGE'
+Install or update belevtsev/agents-crew for Codex and Claude Code.
+
+  --target codex|claude|both  Select clients. Defaults to detected executables.
+  --roles-only               Install Codex roles for use with the skills plugin.
+  --balanced                 Also configure the selected orchestrators and Claude role rule.
+  --bundle PATH              Use a local archive with the release's pinned digest.
+  --list-roles               List packaged roles, settings and local status.
+  --check                    Compare the installed files with this release.
+  --doctor                   Diagnose local profiles offline (Python 3.11+, no bundle).
+  --probe-mcp                With --doctor, start clients to check MCP connections.
+                             May run configured programs and contact remote services.
+  --dry-run                  Preview files to change and detect conflicts.
+  --rollback                 Restore the previous installation for each target.
+  --replace                  Back up and replace explicitly matching local files.
+  --version                  Display the installer release version.
+  --help                     Display this message.
+
+`--replace` applies only to files at the installation's resolved destinations.
+Duplicate declarations at other paths must be resolved before installing.
+Without --balanced, installation and checks leave orchestrator settings alone.
+Merging existing custom settings requires Python 3.11 or newer.
+Rollback includes the settings changed in the selected installation.
+--roles-only retires previously managed Codex skills. Preview with --dry-run.
+Use --target codex --rollback to restore the previous Codex installation.
+USAGE
+}
+
+die() {
+    printf 'agents installer: %s\n' "$*" >&2
+    exit 1
+}
+
+note() {
+    printf '%s\n' "$*" >&2
+}
+
+# Environment paths are explicit input. Keep record delimiters and dot segments
+# out of them. Normalize the standard macOS temporary directories before
+# checking descendants for symlinks.
+normalize_path() (
+    case $1 in
+        *"$tab"*|*"$newline"*|*\\*|*//*|*/../*|*/./*|*/..|*/.) die "Invalid path: $1" ;;
+        /*) ;;
+        *) die "Expected an absolute path: $1" ;;
+    esac
+    case $1 in
+        /) die "A filesystem root cannot hold managed files" ;;
+        */) norm=${1%/} ;;
+        *) norm=$1 ;;
+    esac
+    if [ "$(uname -s)" = Darwin ]; then
+        case $norm in
+            /var/*|/tmp/*|/etc/*) norm="/private$norm" ;;
+        esac
+    fi
+    printf '%s\n' "$norm"
+)
+
+safe_dir() (
+    check_dir=$1
+    while [ "$check_dir" != / ] && [ -n "$check_dir" ]; do
+        [ ! -L "$check_dir" ] || die "Directory is a symlink: $check_dir"
+        if [ -e "$check_dir" ] && [ ! -d "$check_dir" ]; then
+            die "Expected a directory: $check_dir"
+        fi
+        check_dir=${check_dir%/*}
+    done
+)
+
+safe_file() (
+    safe_dir "${1%/*}" || exit 1
+    [ ! -L "$1" ] || die "File is a symlink: $1"
+    if [ -e "$1" ] && [ ! -f "$1" ]; then die "Expected a regular file: $1"; fi
+)
+
+sha256() (
+    if command -v sha256sum >/dev/null 2>&1; then
+        digest_line=$(sha256sum < "$1") || die "Cannot read $1"
+    else
+        digest_line=$(shasum -a 256 < "$1") || die "Cannot read $1"
+    fi
+    printf '%s\n' "${digest_line%% *}"
+)
+
+file_hash() {
+    safe_file "$1" || return 1
+    if [ -f "$1" ]; then sha256 "$1"; else printf '%s\n' '-'; fi
+}
+
+require_file_hash() {
+    checked_digest=$(file_hash "$1") || return 1
+    if [ "$checked_digest" != "$2" ]; then
+        note "$3: $1"
+        return 1
+    fi
+    safe_file "$1"
+}
+
+check_hash() {
+    [ "${#1}" -eq 64 ] || return 1
+    case $1 in *[!0-9a-f]*) return 1 ;; esac
+}
+
+select_mode() {
+    [ "$mode" = install ] || die "Choose only one of --list-roles, --check, --doctor and --rollback"
+    mode=$1
+}
+
+find_python() {
+    for python in python3 python3.15 python3.14 python3.13 python3.12 python3.11; do
+        if command -v "$python" >/dev/null 2>&1 &&
+            "$python" -I -S -B -c 'import sys; sys.exit(sys.version_info < (3, 11))' >/dev/null 2>&1; then
+            printf '%s\n' "$python"
+            return 0
+        fi
+    done
+    return 1
+}
+
+while [ "$#" -gt 0 ]; do
+    case $1 in
+        --target)
+            [ "$#" -ge 2 ] || die "--target needs codex, claude or both"
+            case $2 in codex|claude|both) target_arg=$2 ;; *) die "Unknown target: $2" ;; esac
+            shift
+            ;;
+        --bundle)
+            [ "$#" -ge 2 ] && [ -n "$2" ] || die "--bundle needs a path"
+            bundle_arg=$2
+            shift
+            ;;
+        --list-roles) select_mode list ;;
+        --check) select_mode check ;;
+        --doctor) select_mode doctor ;;
+        --probe-mcp) probe_mcp=yes ;;
+        --rollback) select_mode rollback ;;
+        --dry-run) dry_run=yes ;;
+        --balanced) balanced=yes ;;
+        --roles-only) roles_only=yes ;;
+        --replace) replace=yes ;;
+        --version) printf '%s\n' "$release_version"; exit 0 ;;
+        -h|--help) usage; exit 0 ;;
+        *) die "Unknown argument: $1. Run with --help for options." ;;
+    esac
+    shift
+done
+[ "$probe_mcp" = no ] || [ "$mode" = doctor ] || die "--probe-mcp requires --doctor"
+if [ "$roles_only" = yes ]; then
+    case $target_arg in
+        ''|codex) target_arg=codex ;;
+        *) die "--roles-only requires Codex. Use --target codex or omit --target." ;;
+    esac
+    [ "$mode" != rollback ] || die "Use --target codex --rollback to restore the previous installation."
+    [ "$mode" != doctor ] || die "Use --roles-only --check to verify a plugin-based Codex role setup."
+fi
+case $mode in
+    doctor)
+        [ "$dry_run" = no ] && [ "$replace" = no ] && [ -z "$bundle_arg" ] ||
+            die "--doctor does not accept --dry-run, --replace or --bundle"
+        # Ignore relative entries before resolving Python or any client from a checkout.
+        search=${PATH-}:
+        doctor_path=
+        while [ -n "$search" ]; do
+            directory=${search%%:*}
+            search=${search#*:}
+            case $directory in
+                /*) doctor_path="${doctor_path:+$doctor_path:}$directory" ;;
+            esac
+        done
+        [ -n "$doctor_path" ] || die "--doctor needs absolute directories on PATH"
+        export PATH="$doctor_path"
+        ;;
+    list|check)
+        [ "$dry_run" = no ] && [ "$replace" = no ] ||
+            die "--dry-run and --replace apply to installation and rollback"
+        ;;
+    rollback)
+        [ -z "$bundle_arg" ] || die "--rollback uses local backups and does not take --bundle"
+        ;;
+esac
+[ -n "${HOME:-}" ] || die "HOME is required"
+home_dir=$(normalize_path "$HOME")
+safe_dir "$home_dir"
+
+case $target_arg in
+    codex|claude) targets=$target_arg ;;
+    both) targets='codex claude' ;;
+    *)
+        targets=
+        if command -v codex >/dev/null 2>&1; then targets=codex; fi
+        if command -v claude >/dev/null 2>&1; then targets="${targets:+$targets }claude"; fi
+        [ -n "$targets" ] || die "No Codex or Claude executable found. Select --target codex, claude or both."
+        ;;
+esac
+
+load_target_root() {
+    case $1 in
+        codex)
+            codex_home=$(normalize_path "${CODEX_HOME:-$home_dir/.codex}") || return 1
+            codex_current="$home_dir/.agents/skills"
+            codex_legacy="$codex_home/skills"
+            ;;
+        claude)
+            claude_home=$(normalize_path "${CLAUDE_CONFIG_DIR:-$home_dir/.claude}") || return 1
+            ;;
+        *) die "Invalid client in the installation state" ;;
+    esac
+}
+
+for selected_target in $targets; do load_target_root "$selected_target"; done
+
+# Standalone diagnostics exit before downloads, temporary staging or transaction recovery.
+if [ "$mode" = doctor ]; then
+    python=$(find_python) || die "--doctor requires Python 3.11+ on PATH."
+    exec "$python" -I -S -B -X utf8 - "$targets" "$home_dir" "${codex_home:-}" "${claude_home:-}" \
+        "$balanced" "$probe_mcp" <<'AGENTS_DOCTOR'
+@DOCTOR@
+
+import sys
+from pathlib import Path
+
+def run_doctor(targets, home, codex, claude, balanced, probe):
+    expected = @DOCTOR_CATALOG@
+    roots = {"codex": codex, "claude": claude}
+    counts = {"WARN": 0, "ERROR": 0}
+
+    def report(level, code, message):
+        if level in counts:
+            counts[level] += 1
+        print(f"{level} [{client}] {code} - {message}")
+
+    for client in targets.split():
+        previous_errors = counts["ERROR"]
+        try:
+            enabled_servers = diagnose(client, Path(home), Path(roots[client]),
+                                       expected[client], balanced == "yes", report)
+        except Exception:
+            # Native parsers can include private input in exceptions.
+            report("ERROR", "PROFILE", "Cannot finish diagnostics. Check profile syntax and permissions.")
+            continue
+        if probe == "yes" and counts["ERROR"] > previous_errors:
+            report("INFO", "MCP_SKIPPED", "Resolve this profile's errors before starting the client.")
+        elif probe == "yes":
+            try:
+                probe_mcp(client, report, enabled_servers)
+            except Exception:
+                report("WARN", "MCP_UNCHECKED", "Native status unavailable. Check the client directly.")
+        else:
+            report("INFO", "MCP_OFFLINE", "Login status not tested. Use --probe-mcp to start client checks.")
+    print(f"Warnings {counts['WARN']} | Errors {counts['ERROR']}")
+    return int(any(counts.values()))
+
+sys.exit(run_doctor(*sys.argv[1:]))
+AGENTS_DOCTOR
+fi
+
+state_home=$(normalize_path "${XDG_STATE_HOME:-$home_dir/.local/state}")
+state_dir=$(normalize_path "$state_home/belevtsev-agents")
+safe_dir "$state_dir"
+
+for required in awk cmp find mktemp sort tar; do
+    command -v "$required" >/dev/null 2>&1 || die "$required is required"
+done
+if ! command -v sha256sum >/dev/null 2>&1 && ! command -v shasum >/dev/null 2>&1; then
+    die "sha256sum or shasum is required"
+fi
+
+# Work under a private temp root so read-only modes leave the user profile alone.
+temp_root=${TMPDIR:-/tmp}
+workspace=$(mktemp -d "${temp_root%/}/belevtsev-agents.XXXXXXXX") || die "Cannot create a temporary directory"
+workspace=$(cd -P "$workspace" && pwd -P) || die "Cannot resolve the temporary directory"
+
+cleanup() {
+    result=$?
+    trap - 0
+    if [ "$result" -ne 0 ] && [ "$pending_owned" = yes ]; then
+        note "Installation interrupted. Checking the transaction journal."
+        recover_pending || note "Automatic recovery did not finish. Resolve the reported conflict and rerun the installer."
+    fi
+    if [ -n "$lock_file" ]; then rm -f "$lock_file" || :; fi
+    if [ -n "$workspace" ]; then rm -rf "$workspace" || :; fi
+    exit "$result"
+}
+trap cleanup 0
+trap 'exit 129' HUP
+trap 'exit 130' INT
+trap 'exit 143' TERM
+
+read_bundle() {
+    printf '%s\n' "$release_version" | awk '!/^v[0-9]+\.[0-9]+\.[0-9]+$/ {exit 1}' ||
+        die "This installer has no valid release version"
+    check_hash "$release_digest" || die "This installer has no pinned archive digest"
+    archive="$workspace/agents.tar.gz"
+    if [ -n "$bundle_arg" ]; then
+        case $bundle_arg in /*) ;; *) bundle_arg="./$bundle_arg" ;; esac
+        [ -f "$bundle_arg" ] || die "Cannot find bundle: $bundle_arg"
+        cp "$bundle_arg" "$archive" || die "Cannot copy bundle: $bundle_arg"
+    else
+        command -v curl >/dev/null 2>&1 || die "curl is required to download the release"
+        curl -fsSL --retry 2 --proto '=https' --proto-redir '=https' -o "$archive" "$release_url" ||
+            die "Could not download release $release_version"
+    fi
+    [ "$(sha256 "$archive")" = "$release_digest" ] || die "Archive SHA-256 does not match this release"
+
+    tar -tzf "$archive" > "$workspace/members" || die "Cannot list the release archive"
+    tar -tvzf "$archive" > "$workspace/types" || die "Cannot inspect archive entry types"
+    awk '
+        substr($0, 1, 1) != "-" || / link to / || / -> / {bad=1}
+        END {exit (bad || NR == 0)}
+    ' "$workspace/types" || die "The archive must contain only regular files"
+    awk '
+        function payload(path) {
+            return path == "roles.tsv" || path == "LICENSE" ||
+                path ~ /^settings\/(main\.tsv|codex\.toml|claude\.json|claude-rules\.md|merge_settings\.py)$/ ||
+                path ~ /^codex\/agents\/[a-z][a-z0-9_-]*\.toml$/ ||
+                path ~ /^claude\/agents\/[a-z][a-z0-9_-]*\.md$/ ||
+                path ~ /^(codex|claude)\/skills\/[a-z][a-z0-9-]*\/[A-Za-z0-9_][A-Za-z0-9_.-]*(\/[A-Za-z0-9_][A-Za-z0-9_.-]*)*$/
+        }
+        !($0 == "manifest.tsv" || payload($0)) || seen[$0]++ {bad=1}
+        END {exit (bad || !seen["manifest.tsv"] || !seen["roles.tsv"] || !seen["LICENSE"])}
+    ' "$workspace/members" || die "The archive has missing metadata, an unsupported path or a duplicate member"
+
+    extracted="$workspace/extracted"
+    mkdir "$extracted"
+    tar -xzf "$archive" --no-same-owner --no-same-permissions -C "$extracted" ||
+        die "Cannot extract the release archive"
+    manifest="$extracted/manifest.tsv"
+    roles="$extracted/roles.tsv"
+    awk -F "$tab" '
+        FNR == NR {members[$0]=1; next}
+        NF != 2 || length($1) != 64 || $1 ~ /[^a-f0-9]/ ||
+            $2 == "manifest.tsv" || !members[$2] || seen[$2]++ {bad=1}
+        END {
+            for (name in members) if (name != "manifest.tsv" && !seen[name]) bad=1
+            exit bad
+        }
+    ' "$workspace/members" "$manifest" || die "Manifest does not match the archive"
+    while IFS="$tab" read -r expected member; do
+        safe_file "$extracted/$member"
+        [ -f "$extracted/$member" ] && [ "$(sha256 "$extracted/$member")" = "$expected" ] ||
+            die "Invalid payload checksum: $member"
+    done < "$manifest"
+    awk -F "$tab" '
+        NF != 5 || $1 !~ /^(codex|claude)$/ || $2 !~ /^[a-z][a-z0-9_-]*$/ ||
+            $3 !~ /^[A-Za-z0-9._-]+$/ || $4 !~ /^[a-z]+$/ || $5 == "" ||
+            $5 ~ /[[:cntrl:]]/ || names[$1 SUBSEP $2]++ {bad=1}
+        END {exit (bad || NR == 0)}
+    ' "$roles" || die "Invalid role catalog"
+    # Every bundled file other than metadata is tied to a native role or skill
+    # entry point. Empty or truncated target releases are rejected.
+    while IFS="$tab" read -r target_id role_id _model _effort _purpose; do
+        case $target_id in codex) ext=toml ;; claude) ext=md ;; esac
+        [ -f "$extracted/$target_id/agents/$role_id.$ext" ] ||
+            die "The role catalog references a missing agent: $target_id/$role_id"
+    done < "$roles"
+    awk -F "$tab" '
+        FNR == NR {names[$1 SUBSEP $2]=1; next}
+        $2 ~ /^(codex|claude)\/agents\// {
+            split($2, part, "/")
+            sub(/\.[^.]+$/, "", part[3])
+            if (!names[part[1] SUBSEP part[3]]) bad=1
+        }
+        END {exit bad}
+    ' "$roles" "$manifest" || die "An agent is absent from the role catalog"
+    if [ "$balanced" = yes ]; then
+        for asset in main.tsv codex.toml claude.json claude-rules.md merge_settings.py; do
+            [ -s "$extracted/settings/$asset" ] || die "Missing orchestrator input: $asset"
+        done
+        awk -F "$tab" '
+            NF != 3 || $1 !~ /^(codex|claude)$/ || seen[$1]++ ||
+                $2 !~ /^[a-z][a-z0-9.-]+$/ || $3 !~ /^(low|medium|high|xhigh|max)$/ {bad=1}
+            END {exit (bad || NR != 2)}
+        ' "$extracted/settings/main.tsv" || die "Invalid orchestrator catalog"
+    fi
+}
+
+acquire_lock() {
+    safe_dir "$state_dir/locks"
+    mkdir -p "$state_dir/locks"
+    lock_file=$(mktemp "$state_dir/locks/pid.$$.XXXXXXXX") || die "Cannot lock $state_dir"
+    # Each process publishes its marker before scanning. An overlapping owner
+    # either observes this marker or was already visible to this process.
+    for owner_marker in "$state_dir"/locks/pid.*; do
+        [ -e "$owner_marker" ] || continue
+        [ "$owner_marker" != "$lock_file" ] || continue
+        safe_file "$owner_marker"
+        owner_name=${owner_marker##*/}
+        owner_pid=${owner_name#pid.}
+        owner_pid=${owner_pid%%.*}
+        case $owner_pid in ''|*[!0-9]*|0|1) die "Invalid lock marker: $owner_name" ;; esac
+        if kill -0 "$owner_pid" 2>/dev/null; then
+            die "Another installer is running (PID $owner_pid)"
+        fi
+        rm -f "$owner_marker"
+    done
+}
+
+valid_txn() {
+    case $1 in txn.????????) ;; *) return 1 ;; esac
+    case $1 in *[!A-Za-z0-9.]*) return 1 ;; esac
+}
+
+txn_path() {
+    valid_txn "$1" || die "Invalid transaction reference: $1"
+    safe_dir "$state_dir/$1" || return 1
+    [ -d "$state_dir/$1" ] || die "Cannot find transaction: $1"
+    printf '%s\n' "$state_dir/$1"
+}
+
+read_heads() (
+    safe_file "$state_dir/heads.tsv" || exit 1
+    if [ -f "$state_dir/heads.tsv" ]; then cat "$state_dir/heads.tsv"; fi
+)
+
+head_for() {
+    awk -F "$tab" -v selected="$1" '$1 == selected {print $2}' "$2"
+}
+
+receipt_for() (
+    head_ref=$(head_for "$1" "$2") || exit 1
+    if [ -n "$head_ref" ]; then
+        old_txn=$(txn_path "$head_ref") || exit 1
+        safe_file "$old_txn/managed.tsv" || exit 1
+        [ -f "$old_txn/managed.tsv" ] || die "Missing managed file list: $head_ref"
+        awk -F "$tab" -v selected="$1" '$1 == selected' "$old_txn/managed.tsv"
+    fi
+)
+
+is_preference() {
+    case $1 in
+        codex) [ "$2" = "$codex_home/config.toml" ] ;;
+        claude) [ "$2" = "$claude_home/settings.json" ] ||
+                [ "$2" = "$claude_home/rules/belevtsev-agents.md" ] ;;
+        *) return 1 ;;
+    esac
+}
+
+validate_destination() (
+    if is_preference "$1" "$2"; then
+        safe_file "$2" || exit 1
+        exit 0
+    fi
+    case $1 in
+        codex)
+            case $2 in
+                "$codex_home"/agents/*.toml|"$codex_current"/*/*|"$codex_legacy"/*/*) ;;
+                *) die "Managed path is outside the current Codex profile: $2" ;;
+            esac
+            ;;
+        claude)
+            case $2 in
+                "$claude_home"/agents/*.md|"$claude_home"/skills/*/*) ;;
+                *) die "Managed path is outside the current Claude profile: $2" ;;
+            esac
+            ;;
+        *) die "Unknown target in the installation records: $1" ;;
+    esac
+    checked_dest=$(normalize_path "$2") || exit 1
+    [ "$checked_dest" = "$2" ] || die "Invalid managed path: $2"
+    safe_file "$2"
+)
+
+resolve_codex_skills() (
+    current_found=no
+    legacy_found=no
+    safe_dir "$codex_current" || exit 1
+    safe_dir "$codex_legacy" || exit 1
+    # A release can rename every skill. Keep the discovery root recorded by
+    # the previous installation, including the legacy agent filename there.
+    while IFS="$tab" read -r _target prior_dest prior_member _hash; do
+        case $prior_member in codex/skills/*/SKILL.md) ;; *) continue ;; esac
+        case $prior_dest in
+            "$codex_current"/*) current_found=yes ;;
+            "$codex_legacy"/*) legacy_found=yes ;;
+        esac
+    done < "$workspace/codex.managed" || exit 1
+    for entry in "$extracted"/codex/skills/*; do
+        [ -d "$entry" ] || continue
+        skill_id=${entry##*/}
+        if [ -e "$codex_current/$skill_id" ] || [ -L "$codex_current/$skill_id" ]; then current_found=yes; fi
+        if [ -e "$codex_legacy/$skill_id" ] || [ -L "$codex_legacy/$skill_id" ]; then legacy_found=yes; fi
+    done
+    # An unmanaged pre-1.1 installation has neither receipts nor the new
+    # names. Use the old directories only as a location hint, never as
+    # permission to remove them.
+    if [ "$current_found" = no ] && [ "$legacy_found" = no ]; then
+        for skill_id in coding-agent-team multi-story-coding repo-health-audit; do
+            if [ -d "$codex_current/$skill_id" ]; then current_found=yes; fi
+            if [ -d "$codex_legacy/$skill_id" ]; then legacy_found=yes; fi
+        done
+    fi
+    if [ "$current_found" = yes ] && [ "$legacy_found" = yes ] && [ "$codex_legacy" != "$codex_current" ]; then
+        die "Codex skills span duplicate discovery roots: $codex_current and $codex_legacy. Keep one installation together."
+    fi
+    if [ "$legacy_found" = yes ]; then printf '%s\n' "$codex_legacy"; else printf '%s\n' "$codex_current"; fi
+)
+
+declared_name() (
+    case $1 in
+        *.toml) variant=toml ;;
+        *) variant=markdown ;;
+    esac
+    awk -v variant="$variant" -v single="'" '
+        BEGIN {
+            key="(name|\"name\"|" single "name" single ")"
+            if (variant == "toml") prefix="^[[:space:]]*" key "[[:blank:]]*=[[:blank:]]*"
+            else prefix="^" key "[[:blank:]]*:[[:blank:]]*"
+        }
+        variant == "toml" && /^[[:space:]]*\[/ {exit}
+        variant == "markdown" && FNR == 1 {yaml=($0 ~ /^---[[:space:]]*$/); next}
+        variant == "markdown" && (!yaml || $0 ~ /^---[[:space:]]*$/) {exit}
+        $0 ~ prefix {
+            sub(prefix, "")
+            quote=substr($0, 1, 1)
+            if (quote == "\"" || quote == single) {
+                $0=substr($0, 2)
+                end=index($0, quote)
+                if (end) print substr($0, 1, end-1)
+            } else {
+                sub(/[[:space:]]*(#.*)?$/, "")
+                print
+            }
+            exit
+        }
+    ' "$1"
+)
+
+scan_names() (
+    scan_dir=$1
+    scan_kind=$2
+    safe_dir "$scan_dir" || exit 1
+    [ -d "$scan_dir" ] || exit 0
+    case $scan_kind in
+        skills)
+            for item in "$scan_dir"/*/SKILL.md; do
+                [ -f "$item" ] || continue
+                scan_name=$(declared_name "$item")
+                [ -n "$scan_name" ] || continue
+                printf '%s\t%s\t%s\n' "$scan_kind" "$scan_name" "$item"
+            done
+            ;;
+        codex)
+            for item in "$scan_dir"/*.toml; do
+                [ -f "$item" ] || continue
+                scan_name=$(declared_name "$item")
+                [ -n "$scan_name" ] || continue
+                printf 'agents\t%s\t%s\n' "$scan_name" "$item"
+            done
+            ;;
+        claude)
+            find "$scan_dir" \( -type f -o -type l \) -name '*.md' -print > "$workspace/claude-paths"
+            while IFS= read -r item; do
+                [ -f "$item" ] || continue
+                scan_name=$(declared_name "$item")
+                [ -n "$scan_name" ] || continue
+                printf 'agents\t%s\t%s\n' "$scan_name" "$item"
+            done < "$workspace/claude-paths"
+            ;;
+    esac
+)
+
+use_legacy_explorer() {
+    [ -f "$1" ] && [ ! -L "$1" ] && [ "$(declared_name "$1")" = context_explorer ] || return 1
+    if [ "$roles_only" = yes ] || [ "$skills_dir" = "$codex_legacy" ]; then return 0; fi
+    # A roles-only receipt has no skills root to identify the legacy
+    # filename when switching back to a full installation.
+    awk -F "$tab" -v path="$1" '$2 == path {found=1} END {exit !found}' "$workspace/codex.managed"
+}
+
+build_wanted() {
+    : > "$workspace/wanted"
+    : > "$workspace/conflicts"
+    for target_id in $targets; do
+        scan_skills="$workspace/$target_id.existing"
+        case $target_id in
+            codex)
+                agents_dir="$codex_home/agents"
+                scan_names "$agents_dir" codex > "$scan_skills"
+                skills_dir=$codex_current
+                if [ "$roles_only" = no ]; then
+                    skills_dir=$(resolve_codex_skills) || return 1
+                    scan_names "$codex_current" skills >> "$scan_skills"
+                    if [ "$codex_legacy" != "$codex_current" ]; then
+                        scan_names "$codex_legacy" skills >> "$scan_skills"
+                    fi
+                fi
+                ;;
+            claude)
+                skills_dir="$claude_home/skills"
+                agents_dir="$claude_home/agents"
+                scan_names "$skills_dir" skills > "$scan_skills"
+                scan_names "$agents_dir" claude >> "$scan_skills"
+                ;;
+        esac
+        : > "$workspace/$target_id.has-skills"
+        : > "$workspace/$target_id.has-agents"
+        while IFS="$tab" read -r expected member; do
+            case $member in
+                "$target_id"/skills/*)
+                    suffix=${member#"$target_id"/skills/}
+                    skill_id=${suffix%%/*}
+                    [ -f "$extracted/$target_id/skills/$skill_id/SKILL.md" ] ||
+                        die "Missing skill entry point: $target_id/$skill_id"
+                    dest="$skills_dir/$suffix"
+                    case $suffix in
+                        */SKILL.md)
+                            if [ "$suffix" = "$skill_id/SKILL.md" ]; then
+                                [ "$(declared_name "$extracted/$member")" = "$skill_id" ] ||
+                                    die "Skill declares the wrong name: $member"
+                                printf '%s\t%s\t%s\n' skills "$skill_id" "$dest" >> "$workspace/$target_id.has-skills"
+                            fi
+                            ;;
+                    esac
+                    # Verify the complete bundle, but leave loose skills out of
+                    # the desired receipt so normal retirement and rollback apply.
+                    if [ "$roles_only" = yes ]; then continue; fi
+                    ;;
+                "$target_id"/agents/*)
+                    suffix=${member#"$target_id"/agents/}
+                    role_id=${suffix%.*}
+                    [ "$(declared_name "$extracted/$member")" = "$role_id" ] ||
+                        die "Agent declares the wrong name: $member"
+                    dest="$agents_dir/$suffix"
+                    if [ "$target_id" = codex ] && [ "$role_id" = context_explorer ] &&
+                        [ ! -e "$dest" ] && [ ! -L "$dest" ]; then
+                        legacy_agent="$agents_dir/context-explorer.toml"
+                        if use_legacy_explorer "$legacy_agent"; then dest=$legacy_agent; fi
+                    fi
+                    printf '%s\t%s\t%s\n' agents "$role_id" "$dest" >> "$workspace/$target_id.has-agents"
+                    ;;
+                *) continue ;;
+            esac
+            validate_destination "$target_id" "$dest"
+            printf '%s\t%s\t%s\t%s\n' "$target_id" "$dest" "$member" "$expected" >> "$workspace/wanted"
+        done < "$manifest"
+        [ -s "$workspace/$target_id.has-skills" ] && [ -s "$workspace/$target_id.has-agents" ] ||
+            die "The bundle is missing skills or agents for $target_id"
+        for declarations in "$workspace/$target_id.has-skills" "$workspace/$target_id.has-agents"; do
+            awk -F "$tab" '
+                FNR == NR {wanted[$1 SUBSEP $2]=$3; next}
+                ($1 SUBSEP $2) in wanted && wanted[$1 SUBSEP $2] != $3 {
+                    print "Duplicate " $1 " name " $2 " at " $3 " (expected " wanted[$1 SUBSEP $2] ")"
+                }
+            ' "$declarations" "$scan_skills" >> "$workspace/conflicts"
+        done
+    done
+    awk -F "$tab" 'paths[$2]++ {print "Several files target the same destination: " $2}' "$workspace/wanted" >> "$workspace/conflicts"
+}
+
+load_existing() {
+    read_heads > "$workspace/heads"
+    awk -F "$tab" '
+        NF != 2 || $1 !~ /^(codex|claude)$/ || seen[$1]++ {bad=1}
+        END {exit bad}
+    ' "$workspace/heads" || die "Invalid installation state"
+    for old_target in codex claude; do
+        receipt_for "$old_target" "$workspace/heads" > "$workspace/$old_target.managed"
+    done
+}
+
+planned_file() {
+    printf '%s\t%s\t%s\t%s\t%s\n' "$1" "$2" "$3" "$4" "$5" >> "$workspace/plan"
+}
+
+target_changed() {
+    awk -v name="$1" '$0 == name {found=1} END {print found ? "yes" : "no"}' "$workspace/changed"
+}
+
+check_replace() {
+    if [ "$replace" = no ]; then
+        printf '%s at %s. Use --replace to back up and replace this file.\n' "$1" "$2" >> "$workspace/conflicts"
+    fi
+}
+
+merge_settings() (
+    python=$(find_python) || die "Merging existing $1 settings requires Python 3.11+ on PATH. No changes applied."
+    "$python" -I -S -B "$extracted/settings/merge_settings.py" "$@" ||
+        die "Cannot safely merge the existing $1 settings. No changes applied."
+)
+
+# The rule is recorded only when written. Plain installs and balanced no-ops
+# can advance a client's head without recording a new rule digest.
+installed_rule_digest() (
+    rule_head=$(head_for claude "$workspace/heads") || exit 1
+    visited=' '
+    while [ -n "$rule_head" ]; do
+        rule_txn=$(txn_path "$rule_head") || exit 1
+        case $visited in *" $rule_head "*) die "Cyclic Claude installation history: $rule_head" ;; esac
+        visited="$visited$rule_head "
+        safe_file "$rule_txn/operations.tsv" || exit 1
+        installed_digest=$(awk -F "$tab" -v path="$1" '
+            $2 == "claude" && $3 == path {
+                if (seen++ || NF != 5 || length($5) != 64 || $5 ~ /[^a-f0-9]/) bad=1
+                digest=$5
+            }
+            END {if (bad) exit 1; if (seen) print digest}
+        ' "$rule_txn/operations.tsv") || die "Cannot read Claude rule history: $rule_head"
+        if [ -n "$installed_digest" ]; then
+            printf '%s\n' "$installed_digest"
+            exit 0
+        fi
+        safe_file "$rule_txn/before.tsv" || exit 1
+        rule_head=$(head_for claude "$rule_txn/before.tsv") || exit 1
+    done
+)
+
+# Shared settings are individual transaction operations, never owned package
+# files. A later plain upgrade must neither overwrite nor retire these paths.
+stage_preference() (
+    client=$1
+    item=$2
+    destination=$3
+    template="$extracted/settings/$item"
+    original="$workspace/before-$item"
+    result="$workspace/after-$item"
+    is_preference "$client" "$destination" || die "Unexpected preference path"
+    validate_destination "$client" "$destination" || exit 1
+    prior=$(file_hash "$destination") || exit 1
+    if [ "$prior" != - ]; then
+        cp "$destination" "$original" || die "Cannot snapshot $client preferences"
+        require_file_hash "$original" "$prior" "Preference changed during planning" || exit 1
+    fi
+    if [ "$prior" = - ] || cmp -s "$template" "$original"; then
+        cp "$template" "$result"
+    elif [ "$item" = claude-rules.md ]; then
+        if [ "$mode" = install ] && [ "$replace" = no ]; then
+            installed_digest=$(installed_rule_digest "$destination") || exit 1
+            if [ "$prior" != "$installed_digest" ]; then
+                check_replace "Claude delegation rule differs" "$destination"
+            fi
+        fi
+        cp "$template" "$result"
+    elif [ ! -s "$original" ]; then
+        cp "$template" "$result"
+    else
+        merge_settings "$client" "$template" "$original" "$result" || exit 1
+    fi
+    chmod 600 "$result" || exit 1
+    desired=$(sha256 "$result") || exit 1
+    require_file_hash "$destination" "$prior" "Preference changed during planning" || exit 1
+    printf '%s\t%s\t%s\t%s\t%s\n' "$client" "$destination" "$prior" "$desired" "$result" >> "$workspace/preferences"
+)
+
+prepare_preferences() {
+    : > "$workspace/preferences"
+    [ "$balanced" = yes ] || return 0
+    for client in $targets; do
+        case $client in
+            codex) stage_preference codex codex.toml "$codex_home/config.toml" ;;
+            claude)
+                stage_preference claude claude.json "$claude_home/settings.json"
+                stage_preference claude claude-rules.md "$claude_home/rules/belevtsev-agents.md"
+                ;;
+        esac
+    done
+}
+
+mark_changed() {
+    changed_flag=$(target_changed "$1") || die "Cannot determine whether $1 changed"
+    case $changed_flag in
+        no) printf '%s\n' "$1" >> "$workspace/changed" ;;
+        yes) ;;
+        *) die "Invalid change record for $1" ;;
+    esac
+}
+
+plan_install() {
+    : > "$workspace/plan"
+    : > "$workspace/changed"
+    : > "$workspace/retired"
+    # A destination already managed by one target cannot become another
+    # target's destination, even with explicit replacement.
+    awk -F "$tab" '
+        FILENAME != ARGV[3] {owner[$2]=$1; next}
+        $2 in owner && owner[$2] != $1 {
+            print "Destination is managed by " owner[$2] ": " $2
+        }
+    ' "$workspace/codex.managed" "$workspace/claude.managed" "$workspace/wanted" > "$workspace/cross-target"
+    cat "$workspace/cross-target" >> "$workspace/conflicts"
+    for plan_target in $targets; do
+        awk -F "$tab" -v selected="$plan_target" '$1 == selected' "$workspace/wanted" > "$workspace/active-target" ||
+            die "Cannot select the desired files for $plan_target"
+        [ -s "$workspace/active-target" ] || die "No desired files found for $plan_target"
+        sort "$workspace/active-target" > "$workspace/$plan_target.wanted" ||
+            die "Cannot sort the desired files for $plan_target"
+        sort "$workspace/$plan_target.managed" > "$workspace/old-target"
+        prev_head=$(head_for "$plan_target" "$workspace/heads")
+        prev_release=
+        if [ -n "$prev_head" ]; then
+            history=$(txn_path "$prev_head")
+            safe_file "$history/version"
+            prev_release=$(cat "$history/version")
+        fi
+        if [ "$prev_release" != "$release_version" ] ||
+            ! cmp -s "$workspace/old-target" "$workspace/$plan_target.wanted"; then
+            printf '%s\n' "$plan_target" >> "$workspace/changed"
+        fi
+        # Generate one operation input per path, including retired managed files.
+        awk -F "$tab" -v selected="$plan_target" '
+            FILENAME == ARGV[1] { old[$2]=$4; next }
+            {
+                print $2 "\t" ($2 in old ? old[$2] : "-") "\t" $4 "\t" $3
+                delete old[$2]
+            }
+            END { for (path in old) print path "\t" old[path] "\t-\t-" }
+        ' "$workspace/$plan_target.managed" "$workspace/$plan_target.wanted" > "$workspace/unsorted-plan" ||
+            die "Cannot compare the installed and desired files for $plan_target"
+        [ -s "$workspace/unsorted-plan" ] || die "The update plan has no files for $plan_target"
+        sort "$workspace/unsorted-plan" > "$workspace/current-plan" ||
+            die "Cannot sort the file changes for $plan_target"
+        while IFS="$tab" read -r dest old_digest new_digest member; do
+            if is_preference "$plan_target" "$dest"; then die "Settings cannot be managed as package files"; fi
+            validate_destination "$plan_target" "$dest"
+            actual=$(file_hash "$dest")
+            if [ "$new_digest" = - ]; then
+                printf '%s\t%s\t-\n' "$plan_target" "$dest" >> "$workspace/retired"
+            fi
+            src=-
+            if [ "$member" != - ]; then src="$extracted/$member"; fi
+            if [ "$actual" = "$new_digest" ]; then
+                if [ "$old_digest" != - ] && [ "$actual" != "$old_digest" ]; then
+                    # The changed receipt adopts bytes or an absence already
+                    # present. Keep this pre-upgrade state for rollback.
+                    planned_file "$plan_target" "$dest" "$actual" "$new_digest" "$src"
+                fi
+                continue
+            fi
+            if [ "$old_digest" = - ]; then
+                if [ "$actual" != - ]; then check_replace "Unmanaged file differs" "$dest"; fi
+            elif [ "$actual" != "$old_digest" ] && [ "$actual" != - ]; then
+                check_replace "Managed file was changed locally" "$dest"
+            fi
+            planned_file "$plan_target" "$dest" "$actual" "$new_digest" "$src"
+            mark_changed "$plan_target"
+        done < "$workspace/current-plan"
+    done
+    while IFS="$tab" read -r plan_target dest prior desired src; do
+        [ "$prior" != "$desired" ] || continue
+        planned_file "$plan_target" "$dest" "$prior" "$desired" "$src"
+        mark_changed "$plan_target"
+    done < "$workspace/preferences"
+    # Checkpoint both selected profiles together, even for a plain repair
+    # that changed only one client. Otherwise a rollback can rewind an older
+    # installation on the untouched client. Leave true no-ops alone.
+    if [ "$targets" = 'codex claude' ] && [ -s "$workspace/changed" ]; then
+        mark_changed codex
+        mark_changed claude
+    fi
+}
+
+plan_rollback() {
+    : > "$workspace/conflicts"
+    : > "$workspace/plan"
+    : > "$workspace/rollback-heads"
+    : > "$workspace/rollback-dirs"
+    : > "$workspace/rollback-results"
+    : > "$workspace/changed"
+    for plan_target in $targets; do
+        prev_head=$(head_for "$plan_target" "$workspace/heads")
+        [ -n "$prev_head" ] || die "There is no managed $plan_target installation to roll back"
+        history=$(txn_path "$prev_head")
+        safe_file "$history/before.tsv"
+        safe_file "$history/operations.tsv"
+        safe_file "$history/created-dirs"
+        awk -F "$tab" -v selected="$plan_target" '$1 == selected' "$history/created-dirs" >> "$workspace/rollback-dirs"
+        before_ref=$(head_for "$plan_target" "$history/before.tsv")
+        if [ -n "$before_ref" ]; then
+            txn_path "$before_ref" >/dev/null
+            printf '%s\t%s\n' "$plan_target" "$before_ref" >> "$workspace/rollback-heads"
+        fi
+        printf '%s\n' "$plan_target" >> "$workspace/changed"
+        awk -F "$tab" -v selected="$plan_target" '$2 == selected' "$history/operations.tsv" > "$workspace/restore-lines"
+        while IFS="$tab" read -r idx _target dest restore_digest current_digest; do
+            validate_destination "$plan_target" "$dest"
+            actual=$(file_hash "$dest")
+            printf '%s\t%s\t%s\n' "$plan_target" "$dest" "$restore_digest" >> "$workspace/rollback-results"
+            if [ "$actual" = "$restore_digest" ]; then continue; fi
+            src=-
+            if [ "$restore_digest" != - ]; then
+                case $idx in ''|*[!0-9]*) die "Invalid backup index for $dest" ;; esac
+                src="$history/backup/$idx"
+            fi
+            if is_preference "$plan_target" "$dest"; then
+                # Verify before recommending a backup or creating a rollback transaction.
+                if [ "$src" != - ]; then
+                    if ! backup_digest=$(file_hash "$src") || [ "$backup_digest" != "$restore_digest" ]; then
+                        die "Cannot verify pre-install backup for $dest at $src. Preserve your edits and recover the original backup before retrying."
+                    fi
+                fi
+                if [ "$actual" != "$current_digest" ]; then
+                    note "Preferences changed after installation: $dest"
+                    if [ "$src" = - ]; then
+                        note "This file did not exist before installation. No prior file was saved."
+                    else
+                        note "Verified pre-install backup: $src"
+                        note "This backup contains the old preferences. It cannot reconstruct the installed state."
+                    fi
+                    die "Save a separate copy of the edited file. Undo only your later edits in place to match its installed state. Retry --rollback, then selectively reapply those edits."
+                fi
+            fi
+            if [ "$actual" != "$current_digest" ] && [ "$actual" != - ]; then
+                check_replace "Managed file was changed locally" "$dest"
+            fi
+            planned_file "$plan_target" "$dest" "$actual" "$restore_digest" "$src"
+        done < "$workspace/restore-lines"
+        # An upgrade did not save backups of paths it left alone. Keep their
+        # current bytes or absence and verify that snapshot before commit.
+        receipt_for "$plan_target" "$history/before.tsv" > "$workspace/prior-receipt"
+        awk -F "$tab" '
+            FILENAME == ARGV[1] {touched[$2 SUBSEP $3]=1; next}
+            !(($1 SUBSEP $2) in touched)
+        ' "$workspace/restore-lines" "$workspace/prior-receipt" > "$workspace/preserved-lines" ||
+            die "Cannot determine which $plan_target files rollback should preserve"
+        while IFS="$tab" read -r _target dest _member _digest; do
+            validate_destination "$plan_target" "$dest"
+            actual=$(file_hash "$dest")
+            printf '%s\t%s\t%s\n' "$plan_target" "$dest" "$actual" >> "$workspace/rollback-results"
+        done < "$workspace/preserved-lines"
+    done
+}
+
+report_conflicts() {
+    if [ -s "$workspace/conflicts" ]; then
+        while IFS= read -r conflict; do note "$conflict"; done < "$workspace/conflicts"
+        return 1
+    fi
+}
+
+report_check() {
+    check_failed=no
+    if ! report_conflicts; then check_failed=yes; fi
+    for check_target in $targets; do
+        native_client=$check_target
+        if ! command -v "$native_client" >/dev/null 2>&1; then
+            note "$check_target: client executable unavailable. File checks can still run."
+        fi
+    done
+    while IFS="$tab" read -r chk_target chk_dest _member chk_digest; do
+        observed=$(file_hash "$chk_dest")
+        if [ "$observed" = - ]; then note "$chk_target: missing $chk_dest"; check_failed=yes
+        elif [ "$observed" != "$chk_digest" ]; then note "$chk_target: differs from release $chk_dest"; check_failed=yes
+        fi
+    done < "$workspace/wanted"
+    while IFS="$tab" read -r chk_target chk_dest _prior chk_digest _src; do
+        if ! require_file_hash "$chk_dest" "$chk_digest" "$chk_target: balanced setting differs"; then
+            check_failed=yes
+        fi
+    done < "$workspace/preferences"
+    for check_target in $targets; do
+        while IFS="$tab" read -r _target chk_dest _member _digest; do
+            if ! awk -F "$tab" -v path="$chk_dest" '$2 == path {found=1} END {exit !found}' "$workspace/wanted"; then
+                note "$check_target: retired managed file $chk_dest"
+                check_failed=yes
+            fi
+        done < "$workspace/$check_target.managed"
+    done
+    return 0 # The caller also lists dependency information before returning status.
+}
+
+role_dependency() {
+    case $1 in
+        jira|jira-operations|jira_operations)
+            if ! command -v acli >/dev/null 2>&1; then printf '%s\n' 'acli unavailable'; fi ;;
+        github|github-operations|github_operations)
+            if ! command -v gh >/dev/null 2>&1; then printf '%s\n' 'gh unavailable'; fi ;;
+        context-explorer|context_explorer)
+            if ! command -v jbcontext >/dev/null 2>&1; then printf '%s\n' 'jbcontext unavailable (optional)'; fi ;;
+        diagram-writer|diagram_writer)
+            if ! command -v node >/dev/null 2>&1; then printf '%s\n' 'node unavailable for bundled Archify'; fi ;;
+    esac
+}
+
+list_roles() {
+    printf 'target\trole\tmodel\teffort\tfile status\tdependency\tpurpose\n'
+    if [ "$balanced" = yes ]; then
+        while IFS="$tab" read -r listed model effort; do
+            case " $targets " in *" $listed "*) ;; *) continue ;; esac
+            status=$(awk -F "$tab" -v client="$listed" '
+                $1 == client {seen=1; if ($3 == "-") missing=1; if ($3 != $4) differs=1}
+                END {if (!seen) exit 1; print (missing ? "missing" : (differs ? "differs" : "matches-release"))}
+            ' "$workspace/preferences") || die "Cannot check orchestrator settings"
+            printf '%s\tmain\t%s\t%s\t%s\t-\tMain session defaults\n' "$listed" "$model" "$effort" "$status"
+        done < "$extracted/settings/main.tsv"
+    fi
+    while IFS="$tab" read -r listed role model effort purpose; do
+        case " $targets " in *" $listed "*) ;; *) continue ;; esac
+        case $listed in codex) native_ext=toml ;; claude) native_ext=md ;; esac
+        role_member="$listed/agents/$role.$native_ext"
+        # Native role files can be independently checked. A file status does
+        # not establish model entitlement, active model or tool credentials.
+        role_record=$(awk -F "$tab" -v member="$role_member" '$3 == member {print $2 "\t" $4}' "$workspace/wanted")
+        [ -n "$role_record" ] || die "Role is missing from the install plan: $role_member"
+        role_path=${role_record%%"$tab"*}
+        role_digest=${role_record#*"$tab"}
+        seen_digest=$(file_hash "$role_path")
+        if [ "$seen_digest" = "$role_digest" ]; then status=matches-release
+        elif [ "$seen_digest" = - ]; then status=missing
+        else status=differs
+        fi
+        dependency=$(role_dependency "$role")
+        printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$listed" "$role" "$model" "$effort" "$status" "${dependency:--}" "$purpose"
+    done < "$roles"
+}
+
+record_missing_dirs() (
+    parent_dir=${2%/*}
+    while [ -n "$parent_dir" ] && [ "$parent_dir" != / ] && [ ! -d "$parent_dir" ]; do
+        printf '%s\t%s\n' "$1" "$parent_dir"
+        parent_dir=${parent_dir%/*}
+    done
+)
+
+publish_state_file() (
+    state_tmp=$(mktemp "$state_dir/write.XXXXXXXX") || exit 1
+    if ! cat "$1" > "$state_tmp" || ! safe_file "$2"; then
+        rm -f "$state_tmp"
+        die "Cannot prepare state file: $2"
+    fi
+    if [ "$#" -eq 3 ] && ! validate_final_files "$3"; then
+        rm -f "$state_tmp"
+        exit 1
+    fi
+    if ! safe_file "$2" || ! mv -f "$state_tmp" "$2"; then
+        rm -f "$state_tmp"
+        die "Cannot publish state file: $2"
+    fi
+)
+
+prepare_transaction() {
+    active_txn=$(mktemp -d "$state_dir/txn.XXXXXXXX") || die "Cannot create transaction"
+    active_id=${active_txn##*/}
+    # Crash recovery uses only the previous bytes. Keep staged settings
+    # (which can contain private client data) out of durable receipts.
+    mkdir "$active_txn/backup" "$workspace/deliver"
+    cp "$workspace/heads" "$active_txn/before.tsv"
+    printf '%s\n' "$release_version" > "$active_txn/version"
+    printf '%s\t%s\n' "$mode" "$targets" > "$active_txn/request.tsv"
+    : > "$active_txn/operations.tsv"
+    : > "$active_txn/managed.tsv"
+    : > "$active_txn/new-dirs"
+    op_index=0
+    while IFS="$tab" read -r op_target op_dest op_before op_after op_source; do
+        op_index=$((op_index + 1))
+        observed=$(file_hash "$op_dest")
+        [ "$observed" = "$op_before" ] || die "File changed while planning: $op_dest"
+        if [ "$op_before" != - ]; then
+            cp -p "$op_dest" "$active_txn/backup/$op_index"
+            [ "$(sha256 "$active_txn/backup/$op_index")" = "$op_before" ] ||
+                die "File changed while making a backup: $op_dest"
+        fi
+        if [ "$op_after" != - ]; then
+            safe_file "$op_source"
+            [ -f "$op_source" ] || die "Cannot find file to install: $op_dest"
+            cp -p "$op_source" "$workspace/deliver/$op_index"
+            [ "$(sha256 "$workspace/deliver/$op_index")" = "$op_after" ] ||
+                die "File to install has a different checksum: $op_dest"
+            record_missing_dirs "$op_target" "$op_dest" >> "$active_txn/new-dirs"
+        fi
+        printf '%s\t%s\t%s\t%s\t%s\n' "$op_index" "$op_target" "$op_dest" "$op_before" "$op_after" >> "$active_txn/operations.tsv"
+    done < "$workspace/plan"
+    sort -ru "$active_txn/new-dirs" > "$active_txn/created-dirs"
+    if [ "$mode" = rollback ]; then
+        sort -ru "$workspace/rollback-dirs" > "$active_txn/rollback-dirs"
+    else
+        : > "$active_txn/rollback-dirs"
+    fi
+    for txn_target in codex claude; do
+        changed_flag=$(target_changed "$txn_target") || die "Cannot determine whether $txn_target changed"
+        case $changed_flag in yes|no) ;; *) die "Invalid change record for $txn_target" ;; esac
+        if [ "$changed_flag" = yes ]; then
+            if [ "$mode" = rollback ]; then txn_ref=$(head_for "$txn_target" "$workspace/rollback-heads")
+            else
+                txn_ref=$active_id
+                cat "$workspace/$txn_target.wanted" >> "$active_txn/managed.tsv"
+            fi
+        else
+            txn_ref=$(head_for "$txn_target" "$workspace/heads")
+        fi
+        if [ -n "$txn_ref" ]; then printf '%s\t%s\n' "$txn_target" "$txn_ref"; fi
+    done > "$active_txn/after.tsv"
+    if [ "$mode" = install ]; then
+        while IFS= read -r changed_target; do
+            txn_ref=$(head_for "$changed_target" "$active_txn/after.tsv") ||
+                die "Cannot read the new transaction reference for $changed_target"
+            [ "$txn_ref" = "$active_id" ] ||
+                die "The new transaction does not include the changed $changed_target target"
+        done < "$workspace/changed"
+    fi
+    printf '%s\n' "$active_id" > "$active_txn/id"
+    pending_owned=yes
+    publish_state_file "$active_txn/id" "$state_dir/pending"
+}
+
+staging_name() {
+    printf '%s/.belevtsev-agents.%s.%s\n' "${1%/*}" "$2" "$3"
+}
+
+write_managed() (
+    write_dest=$1
+    write_source=$2
+    write_hash=$3
+    write_tmp=$4
+    write_before=$5
+    safe_file "$write_dest" || exit 1
+    if [ "$write_hash" = - ]; then
+        require_file_hash "$write_dest" "$write_before" "File changed before removal" || exit 1
+        rm -f "$write_dest"
+        exit $?
+    fi
+    safe_file "$write_source" || exit 1
+    safe_file "$write_tmp" || exit 1
+    [ ! -e "$write_tmp" ] || die "Staging path already exists: $write_tmp"
+    mkdir -p "${write_dest%/*}" || exit 1
+    # Reserve the name without overwriting a file created after preflight.
+    (set -C; : > "$write_tmp") || die "Cannot reserve staging file: $write_tmp"
+    cp -p "$write_source" "$write_tmp" || die "Cannot stage $write_dest"
+    require_file_hash "$write_tmp" "$write_hash" "Checksum mismatch in staging file" || exit 1
+    require_file_hash "$write_dest" "$write_before" "File changed while staging" || exit 1
+    mv -f "$write_tmp" "$write_dest" || die "Cannot replace $write_dest"
+)
+
+validate_final_files() (
+    commit_txn=$1
+    for commit_target in $targets; do
+        receipt_for "$commit_target" "$commit_txn/after.tsv" > "$workspace/commit-receipt" || exit 1
+        final_receipt="$workspace/commit-receipt"
+        if [ "$mode" = rollback ]; then
+            # Check rollback paths against the saved prior or preserved
+            # current state rather than the pristine release receipt.
+            awk -F "$tab" '
+                FILENAME == ARGV[1] {restored[$1 SUBSEP $2]=1; next}
+                !(($1 SUBSEP $2) in restored)
+            ' "$workspace/rollback-results" "$final_receipt" > "$workspace/unchanged-receipt" || exit 1
+            final_receipt="$workspace/unchanged-receipt"
+        fi
+        while IFS="$tab" read -r receipt_target receipt_dest _member receipt_digest; do
+            validate_destination "$receipt_target" "$receipt_dest" || exit 1
+            require_file_hash "$receipt_dest" "$receipt_digest" "Managed file changed before commit" || exit 1
+        done < "$final_receipt" || exit 1
+    done
+    # In addition to the new receipts, check removals and restored unmanaged
+    # files. They will no longer be recorded as managed after commit.
+    while IFS="$tab" read -r _idx commit_target commit_dest _old commit_digest; do
+        validate_destination "$commit_target" "$commit_dest" || exit 1
+        require_file_hash "$commit_dest" "$commit_digest" "File changed before commit" || exit 1
+    done < "$commit_txn/operations.tsv" || exit 1
+    case $mode in
+        rollback) extra_results="$workspace/rollback-results" ;;
+        install) extra_results="$workspace/retired" ;;
+    esac
+    while IFS="$tab" read -r commit_target commit_dest commit_digest; do
+        validate_destination "$commit_target" "$commit_dest" || exit 1
+        require_file_hash "$commit_dest" "$commit_digest" "File changed before commit" || exit 1
+    done < "$extra_results"
+    if [ "$mode" = install ]; then
+        while IFS="$tab" read -r commit_target commit_dest _prior commit_digest _src; do
+            validate_destination "$commit_target" "$commit_dest" || exit 1
+            require_file_hash "$commit_dest" "$commit_digest" "Preferences changed before commit" || exit 1
+        done < "$workspace/preferences" || exit 1
+    fi
+)
+
+apply_transaction() {
+    while IFS="$tab" read -r op_index op_target op_dest op_before op_after; do
+        validate_destination "$op_target" "$op_dest"
+        observed=$(file_hash "$op_dest")
+        [ "$observed" = "$op_before" ] || die "File changed while installing: $op_dest"
+        if [ "$op_before" = "$op_after" ]; then continue; fi
+        stage_file=$(staging_name "$op_dest" "$active_id" "$op_index")
+        write_managed "$op_dest" "$workspace/deliver/$op_index" "$op_after" "$stage_file" "$op_before"
+    done < "$active_txn/operations.tsv"
+    # The head is the commit point. Until it changes, a subsequent invocation
+    # can undo a partially applied transaction using its journal and backups.
+    publish_state_file "$active_txn/after.tsv" "$state_dir/heads.tsv" "$active_txn"
+    # Finish the committed transaction without signalling a retry after the
+    # journal disappears. A hard stop before removal still leaves the journal.
+    trap '' HUP INT TERM
+    remove_empty_dirs "$active_txn/rollback-dirs"
+    rm -f "$state_dir/pending"
+    pending_owned=no
+}
+
+remove_empty_dirs() (
+    safe_file "$1" || exit 1
+    while IFS="$tab" read -r _target created_dir; do
+        checked_dir=$(normalize_path "$created_dir") || exit 1
+        [ "$checked_dir" = "$created_dir" ] || die "Invalid managed directory"
+        safe_dir "$created_dir" || exit 1
+        if [ -d "$created_dir" ]; then rmdir "$created_dir" 2>/dev/null || :; fi
+    done < "$1"
+)
+
+recover_pending() (
+    trap - 0
+    safe_file "$state_dir/pending" || exit 1
+    [ -f "$state_dir/pending" ] || exit 0
+    pending_id=$(cat "$state_dir/pending") || exit 1
+    pending_txn=$(txn_path "$pending_id") || exit 1
+    safe_file "$pending_txn/before.tsv" || exit 1
+    safe_file "$pending_txn/after.tsv" || exit 1
+    safe_file "$pending_txn/operations.tsv" || exit 1
+    safe_file "$pending_txn/request.tsv" || exit 1
+    [ -f "$pending_txn/before.tsv" ] && [ -f "$pending_txn/after.tsv" ] &&
+        [ -f "$pending_txn/operations.tsv" ] || die "The pending transaction has incomplete records"
+    IFS="$tab" read -r pending_mode pending_targets < "$pending_txn/request.tsv" ||
+        die "Cannot read the pending installation request: $pending_id"
+    case $pending_mode in install|rollback) ;; *) die "Invalid pending installation mode" ;; esac
+    case $pending_targets in codex|claude|'codex claude') ;; *) die "Invalid pending installation targets" ;; esac
+    # Recovery may need a client the current invocation did not select.
+    for pending_target in $pending_targets; do load_target_root "$pending_target" || exit 1; done
+    read_heads > "$workspace/recovery-heads" || exit 1
+    if cmp -s "$workspace/recovery-heads" "$pending_txn/after.tsv"; then
+        # Cleanup on a handled signal has to leave the same evidence as a hard
+        # stop. Otherwise a retry could roll the next version back as well.
+        if [ "${1:-}" != retry ] && [ "$pending_mode" = rollback ]; then
+            note "Rollback already committed. Repeat the same command to finish recovery."
+            exit 0
+        fi
+        remove_empty_dirs "$pending_txn/rollback-dirs" || exit 1
+        if [ "${1:-}" = retry ] && [ "$mode" = rollback ] &&
+            [ "$pending_mode" = rollback ] && [ "$targets" = "$pending_targets" ]; then
+            : > "$workspace/recovered-rollback" || exit 1
+        fi
+        rm -f "$state_dir/pending" || exit 1
+        exit 0
+    fi
+    cmp -s "$workspace/recovery-heads" "$pending_txn/before.tsv" ||
+        die "The managed state changed during a pending transaction: $pending_id"
+    recovery_failed=no
+    while IFS="$tab" read -r op_index op_target op_dest op_before op_after; do
+        case $op_index in ''|*[!0-9]*) die "Invalid operation in pending transaction" ;; esac
+        if [ "$op_before" = "$op_after" ]; then continue; fi
+        if ! validate_destination "$op_target" "$op_dest" || ! observed=$(file_hash "$op_dest"); then
+            recovery_failed=yes
+            continue
+        fi
+        stage_file=$(staging_name "$op_dest" "$pending_id" "$op_index") || exit 1
+        if ! safe_file "$stage_file" || ! rm -f "$stage_file"; then
+            recovery_failed=yes
+            continue
+        fi
+        if [ "$observed" = "$op_before" ]; then continue; fi
+        if [ "$observed" != "$op_after" ]; then
+            note "File changed during recovery: $op_dest. Preserve this edit before retrying."
+            recovery_failed=yes
+            continue
+        fi
+        backup="$pending_txn/backup/$op_index"
+        if [ "$op_before" != - ]; then
+            if ! require_file_hash "$backup" "$op_before" "Backup differs from its recorded checksum"; then
+                recovery_failed=yes
+                continue
+            fi
+        fi
+        if ! write_managed "$op_dest" "$backup" "$op_before" "$stage_file" "$op_after"; then
+            recovery_failed=yes
+        fi
+    done < "$pending_txn/operations.tsv"
+    [ "$recovery_failed" = no ] || exit 1
+    remove_empty_dirs "$pending_txn/created-dirs" || exit 1
+    rm -f "$state_dir/pending" || exit 1
+    note "Recovered pending installation $pending_id."
+)
+
+if [ "$mode" != rollback ]; then read_bundle; fi
+
+safe_file "$state_dir/pending"
+if [ "$dry_run" = yes ] || [ "$mode" = check ] || [ "$mode" = list ]; then
+    [ ! -f "$state_dir/pending" ] ||
+        die "A transaction is pending. Rerun an installation or rollback to recover before checking."
+else
+    acquire_lock
+    recover_pending retry
+    if [ -f "$workspace/recovered-rollback" ]; then
+        note "Previous rollback already committed for: $targets"
+        exit 0
+    fi
+fi
+
+load_existing
+if [ "$mode" != rollback ]; then
+    build_wanted
+    prepare_preferences
+fi
+case $mode in
+    list)
+        list_roles
+        report_conflicts
+        exit $?
+        ;;
+    check)
+        report_check
+        list_roles
+        if [ "$check_failed" = yes ]; then exit 1; fi
+        note "Installed files match $release_version for: $targets"
+        exit 0
+        ;;
+    rollback) plan_rollback ;;
+    install) plan_install ;;
+esac
+report_conflicts || die "Resolve the reported conflicts before continuing."
+
+if [ ! -s "$workspace/changed" ]; then
+    note "Already up to date for: $targets"
+    exit 0
+fi
+if [ "$dry_run" = yes ]; then
+    note "Dry run for $mode ($release_version): $targets"
+    while IFS="$tab" read -r _target preview_path before after _src; do
+        if [ "$before" = "$after" ]; then continue; fi
+        if [ "$after" = - ]; then preview_action=remove
+        elif [ "$before" = - ]; then preview_action=install
+        else preview_action=replace
+        fi
+        printf '%s\t%s\n' "$preview_action" "$preview_path"
+    done < "$workspace/plan"
+    note "No files updated."
+    exit 0
+fi
+
+prepare_transaction
+apply_transaction
+if [ "$mode" = rollback ]; then note "Previous installation restored for: $targets"
+else note "Installed $release_version for: $targets"
+fi

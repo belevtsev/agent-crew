@@ -1,0 +1,55 @@
+{
+  "schema_version": 1,
+  "diagram_type": "sequence",
+  "meta": {
+    "title": "Packing slips on demand",
+    "output": "docs/diagrams/slip-lookup.html"
+  },
+  "participants": [
+    {
+      "id": "terminal",
+      "type": "external",
+      "label": "Warehouse terminal"
+    },
+    {
+      "id": "dispatch",
+      "type": "backend",
+      "label": "Dispatch service"
+    },
+    {
+      "id": "slips",
+      "type": "database",
+      "label": "Slip store"
+    }
+  ],
+  "messages": [
+    {
+      "from": "terminal",
+      "to": "dispatch",
+      "label": "Request packing slip",
+      "variant": "default",
+      "y": 170
+    },
+    {
+      "from": "dispatch",
+      "to": "slips",
+      "label": "Read slip",
+      "variant": "default",
+      "y": 235
+    },
+    {
+      "from": "slips",
+      "to": "dispatch",
+      "label": "Slip record",
+      "variant": "return",
+      "y": 300
+    },
+    {
+      "from": "dispatch",
+      "to": "terminal",
+      "label": "Packing slip",
+      "variant": "return",
+      "y": 365
+    }
+  ]
+}

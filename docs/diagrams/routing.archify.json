@@ -1,0 +1,36 @@
+{
+  "schema_version": 2,
+  "diagram_type": "workflow",
+  "meta": {
+    "title": "Which guidance applies to this step?",
+    "locale": "en",
+    "quality_profile": "showcase",
+    "output": "routing.html",
+    "legend": { "mode": "hidden" }
+  },
+  "layout": { "mode": "auto" },
+  "lanes": [
+    { "id": "match", "label": "Project skill" },
+    { "id": "step", "label": "Every stage and module" },
+    { "id": "wait", "label": "Missing requirement", "variant": "exception" }
+  ],
+  "mainPath": ["scope", "guides", "select", "handoff", "proof"],
+  "nodes": [
+    { "id": "scope", "lane": "step", "type": "frontend", "icon": "person", "label": "Coordinator", "sublabel": "Task, module, stage" },
+    { "id": "guides", "lane": "step", "type": "backend", "icon": "briefcase", "label": "Find guidelines", "sublabel": "CONTRIBUTING, READMEs, docs and ADRs" },
+    { "id": "select", "lane": "step", "type": "cloud", "icon": "decision", "label": "Match skills", "sublabel": "Check scope and rules" },
+    { "id": "handoff", "lane": "match", "type": "backend", "icon": "briefcase", "label": "Apply guidance", "sublabel": "Pass relevant checks" },
+    { "id": "default", "lane": "step", "type": "cloud", "icon": "active", "label": "Use defaults", "sublabel": "Follow project practice" },
+    { "id": "proof", "lane": "step", "type": "frontend", "icon": "flag", "label": "Check results", "sublabel": "Cite sources and gaps" },
+    { "id": "hold", "lane": "wait", "type": "security", "icon": "waiting", "label": "Hold this step", "sublabel": "Report the blocker" }
+  ],
+  "edges": [
+    { "from": "scope", "to": "guides", "label": "Root to module", "variant": "emphasis" },
+    { "from": "guides", "to": "select", "label": "Current rules", "variant": "emphasis" },
+    { "from": "select", "to": "handoff", "label": "Match", "variant": "emphasis" },
+    { "from": "handoff", "to": "proof", "label": "Evidence", "variant": "emphasis" },
+    { "from": "select", "to": "default", "label": "No match", "role": "branch" },
+    { "from": "default", "to": "proof", "label": "Checks" },
+    { "from": "select", "to": "hold", "label": "Required skill missing", "variant": "security", "role": "error" }
+  ]
+}

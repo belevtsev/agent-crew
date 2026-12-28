@@ -1,0 +1,23 @@
+main = ["claude-sonnet-5-6", "high"]
+
+[assignments]
+architect = ["claude-opus-5-6", "xhigh"]
+coder = ["claude-opus-5-6", "medium"]
+coder_pro = ["claude-opus-5-6", "medium"]
+debugger = ["claude-opus-5-6", "high"]
+reviewer = ["claude-opus-5-6", "xhigh"]
+risk_reviewer = ["claude-opus-5-6", "xhigh"]
+lookup = ["claude-haiku-5-5", "low"]
+context_explorer = ["claude-haiku-5-5", "medium"]
+verifier = ["claude-haiku-5-5", "medium"]
+jira = ["claude-haiku-5-5", "medium"]
+jira_writer = ["claude-sonnet-5-6", "high"]
+github = ["claude-haiku-5-5", "low"]
+docs_writer = ["claude-sonnet-5-6", "medium"]
+diagram_writer = ["claude-sonnet-5-6", "high"]
+
+[tools]
+inspect = "Read, Glob, Grep"
+execute = "Read, Glob, Grep, Bash"
+edit = "Read, Glob, Grep, Bash, Write, Edit"
+draft = "Read"

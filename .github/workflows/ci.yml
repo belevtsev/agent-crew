@@ -1,0 +1,76 @@
+name: Validate
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: validate-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+        part: [installer, git, rest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.11'
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22'
+          package-manager-cache: false
+      - run: python -m pip install -r requirements-dev.txt
+      - name: Check coordinator instruction budget
+        if: runner.os == 'Linux' && matrix.part == 'rest'
+        run: |
+          python -m pip install 'tiktoken==0.14.0'
+          python tools/measure_prompts.py --check
+      - name: Run portable shell checks
+        if: matrix.part == 'rest'
+        shell: bash
+        run: |
+          python -m pip install 'shellcheck-py==0.11.0.1'
+          sh -n installer/install.sh.in
+          sh -n tools/verify_public.sh
+          shellcheck -s sh installer/install.sh.in tools/verify_public.sh skills/coding-team/scripts/*.sh
+      - name: Check native packages, installer recovery, and offline behavior
+        shell: bash
+        env:
+          PART: ${{ matrix.part }}
+          PYTHONPATH: tests
+          # The slowest modules, balanced by time. A module not named here runs in "rest".
+          INSTALLER: test_balanced_installer test_doctor test_doctor_mcp test_doctor_profiles
+          GIT: test_direct_git test_installer test_isolated_git
+        run: |
+          # shellcheck disable=SC2086 # The lists are split into module names.
+          case "$PART" in
+            installer) modules=$INSTALLER ;;
+            git) modules=$GIT ;;
+            rest) modules=$(basename -s .py tests/test_*.py | grep -vxF "$(printf '%s\n' $INSTALLER $GIT)") ;;
+          esac
+          # shellcheck disable=SC2086
+          python -m unittest -v $modules
+      - name: Check reproducible release assets
+        if: matrix.part == 'rest'
+        shell: bash
+        run: |
+          python tools/build.py --version "$(cat VERSION)" --output "$RUNNER_TEMP/dist"
+          python tools/build.py --version "$(cat VERSION)" --output "$RUNNER_TEMP/control" --profile premium
+          python tools/release_gate.py preflight --commit "$GITHUB_SHA" \
+            --candidate "$RUNNER_TEMP/dist" --baseline "$RUNNER_TEMP/control"
+          python tools/build.py --version "$(cat VERSION)" --output "$RUNNER_TEMP/repeat"
+          cmp "$RUNNER_TEMP/dist/agents.tar.gz" "$RUNNER_TEMP/repeat/agents.tar.gz"
+          cmp "$RUNNER_TEMP/dist/install.sh" "$RUNNER_TEMP/repeat/install.sh"
+          sh -n "$RUNNER_TEMP/dist/install.sh"

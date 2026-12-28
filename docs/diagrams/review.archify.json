@@ -1,0 +1,42 @@
+{
+  "schema_version": 1,
+  "diagram_type": "sequence",
+  "meta": {
+    "title": "Why a retry fix needs fresh reviews",
+    "locale": "en",
+    "quality_profile": "showcase",
+    "output": "review.html",
+    "legend": { "mode": "hidden" }
+  },
+  "participants": [
+    { "id": "main", "type": "frontend", "icon": "person", "label": "Coordinator", "sublabel": "coding-team" },
+    { "id": "code", "type": "backend", "icon": "backend", "label": "coder_pro", "sublabel": "test-first" },
+    { "id": "check", "type": "messagebus", "icon": "active", "label": "verifier", "sublabel": "retry-tests" },
+    { "id": "review", "type": "cloud", "icon": "decision", "label": "reviewer", "sublabel": "service-review" },
+    { "id": "risk", "type": "security", "icon": "security", "label": "risk_reviewer", "sublabel": "Failure modes" }
+  ],
+  "messages": [
+    { "from": "main", "to": "code", "y": 170, "label": "Red on retry", "variant": "emphasis" },
+    { "from": "code", "to": "main", "y": 201, "label": "Green on A", "variant": "return" },
+    { "from": "main", "to": "check", "y": 232, "label": "Verify A independently" },
+    { "from": "check", "to": "main", "y": 263, "label": "Same test passes on A", "variant": "return" },
+    { "from": "main", "to": "review", "y": 299, "label": "Apply service-review to A", "variant": "dashed" },
+    { "from": "main", "to": "risk", "y": 330, "label": "Challenge revision A independently", "variant": "dashed" },
+    { "from": "review", "to": "main", "y": 361, "label": "No findings", "variant": "return" },
+    { "from": "risk", "to": "main", "y": 392, "label": "A lost reply can still duplicate the order", "variant": "security" },
+    { "from": "main", "to": "code", "y": 440, "label": "Red on lost reply", "variant": "emphasis" },
+    { "from": "code", "to": "main", "y": 471, "label": "Green on B", "variant": "return" },
+    { "from": "main", "to": "check", "y": 502, "label": "Fresh verifier runs on B" },
+    { "from": "check", "to": "main", "y": 533, "label": "Same test passes on B", "variant": "return" },
+    { "from": "main", "to": "review", "y": 569, "label": "Fresh service-review of B", "variant": "dashed" },
+    { "from": "main", "to": "risk", "y": 600, "label": "Fresh failure analysis of B", "variant": "dashed" },
+    { "from": "review", "to": "main", "y": 631, "label": "Behavior meets the criteria", "variant": "return" },
+    { "from": "risk", "to": "main", "y": 662, "label": "Retry after a lost reply is covered", "variant": "return" }
+  ],
+  "activations": [
+    { "participant": "code", "from": 170, "to": 201, "type": "backend" },
+    { "participant": "check", "from": 232, "to": 263, "type": "messagebus" },
+    { "participant": "code", "from": 440, "to": 471, "type": "backend" },
+    { "participant": "check", "from": 502, "to": 533, "type": "messagebus" }
+  ]
+}
