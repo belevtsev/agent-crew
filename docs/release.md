@@ -66,6 +66,8 @@ The workflow matches the approved SHA to the dispatch SHA and current `main` tip
 
 The publishing job checks the tag and uses the draft's release ID for uploads and readback. It allows time for GitHub to expose that ID, both server digests and the latest release. A rerun can finish an incomplete draft or recheck a matching release. The workflow preserves existing assets and requires both uploaded digests before publication. Immediately before making a draft public it rereads the latest stable release and checks its tag and both digests against the pinned predecessor, using the plugin release check above for `v1.0.2`. Resolve any drift before retrying. Use a single release path because GitHub reads and promotion are separate calls. Rerun all jobs together so each attempt uses its own validated artifact.
 
+After promotion, GitHub must report `immutable: true` on the published release before the public checks can start. The workflow also requires this flag on standalone predecessors. The historical plugin-only `v1.0.1` release is exempt.
+
 Separate macOS and Linux jobs check the latest and versioned URLs and both SHA-256 digests. In disposable profiles, they install both clients with and without `--balanced` and repeat both installs to verify idempotence. The balanced check verifies the native Codex and Claude Code model and reasoning settings, including the rule under `$CLAUDE_CONFIG_DIR/rules/belevtsev-agents.md`. The jobs use stubs for client detection and fail if the installer starts a client or Python. [Public installation check](../tools/verify_public.sh)
 
 Confirm both public jobs, the tag commit, release URL and download links before announcing a verified release. [Publication workflow](../.github/workflows/release.yml)
@@ -80,7 +82,7 @@ Run `python3 -m unittest discover -s tests -p test_build.py -v` and check the pu
 
 ## 5. Update the plugin directories
 
-The `directory-plugins` job rebuilds the balanced packages after publication and both public installer checks pass. Before exposing the Codex ZIP and again before pushing the plugin branches, it verifies public visibility, the latest published stable version, the tag commit and both installer asset digests.
+The `directory-plugins` job rebuilds the balanced packages after publication and both public installer checks pass. Before exposing the Codex ZIP and again before pushing the plugin branches, it verifies public visibility, the latest published stable version, its immutable status, the tag commit and both installer asset digests.
 
 The job transforms only the Claude directory package into the [guidance-only variant](install.md#lightweight-claude-directory-plugin) named `agents-crew`. Keep text files below 256 KiB each and the PNG icon below 5 MiB. Review the package against Anthropic’s submission checklist and pass Claude Code’s `plugin validate --strict --profile directory` before pushing. Portal acceptance depends on Anthropic’s review. [Anthropic pre-submission checklist](https://claude.com/docs/plugins/pre-submission-checklist)
 
