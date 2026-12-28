@@ -60,6 +60,7 @@ def version(tag):
 
 def digests(release):
     require(release["draft"] is False and release["prerelease"] is False)
+    require(release["immutable"] is True)
     assets = release["assets"]
     require(len(assets) == 2)
     pins = {}

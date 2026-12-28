@@ -282,7 +282,7 @@ class ContextTests(unittest.TestCase):
         (self.root / "PUBLISHED_VERSION").write_text("v1.9.0\n")
         self.run_record = dict(event="push", head_branch="main", head_sha=self.sha,
                                status="completed", conclusion="success")
-        self.prior = dict(tag_name="v1.9.0", draft=False, prerelease=False, assets=[
+        self.prior = dict(tag_name="v1.9.0", draft=False, prerelease=False, immutable=True, assets=[
             dict(name="install.sh", state="uploaded", digest="sha256:" + "b" * 64),
             dict(name="agents.tar.gz", state="uploaded", digest="sha256:" + "c" * 64),
         ])
@@ -375,7 +375,7 @@ class ContextTests(unittest.TestCase):
 
         # Rechecking a publication still binds the original upgrade source and both digests.
         ref = self.responses["/git/ref/tags/v1.0.2"] = {"object": {"sha": self.sha}}
-        latest.update(tag_name="v1.0.2", id=43, assets=self.prior["assets"],
+        latest.update(tag_name="v1.0.2", id=43, immutable=True, assets=self.prior["assets"],
                       body="Previous release " + " ".join(LEGACY_PINS))
         with patch.object(sys, "stdout", io.StringIO()) as output:
             self.assertEqual(self.context.main(["previous"]), 0)
@@ -383,6 +383,7 @@ class ContextTests(unittest.TestCase):
         for source, key, value in (
             (latest, "body", latest["body"].replace("belevtsev/agents@", "")),
             (latest, "body", latest["body"][:-1]),
+            (latest, "immutable", False),
             (ref["object"], "sha", "d" * 40),
             (prior, "draft", True),
         ):
@@ -406,6 +407,8 @@ class ContextTests(unittest.TestCase):
                 (self.responses[""], "visibility", "private"),
                 (latest, "draft", True),
                 (latest, "prerelease", True),
+                (latest, "immutable", False),
+                (latest, "immutable", "true"),
                 (latest, "published_at", None),
                 (latest, "tag_name", "v1.11.0"),
                 (latest["assets"][0], "digest", "sha256:" + "d" * 64),
@@ -413,12 +416,15 @@ class ContextTests(unittest.TestCase):
             ):
                 with self.subTest(key=key), patch.dict(source, {key: value}):
                     self.assertEqual(self.context.main(["published"]), 2)
+            del latest["immutable"]
+            self.assertEqual(self.context.main(["published"]), 2)
 
     def test_missing_newer_or_mismatched_predecessor_stops(self):
         for source, key, value in (
             (self.responses["/releases/latest"], "tag_name", "v1.8.0"),
             (self.prior, "prerelease", True),
             (self.prior, "draft", True),
+            (self.prior, "immutable", False),
             (self.prior, "assets", []),
             (self.prior["assets"][1], "digest", "sha256:" + "d" * 64),
             (self.prior["assets"][0], "state", "new"),
@@ -447,7 +453,7 @@ class PublicationTests(unittest.TestCase):
         dist = self.root / "dist"
         dist.mkdir()
         self.version = "v1.10.0"
-        self.previous = dict(id=41, tag_name="v1.9.0", draft=False, prerelease=False, assets=[])
+        self.previous = dict(id=41, tag_name="v1.9.0", draft=False, prerelease=False, immutable=True, assets=[])
         self.candidate = dict(id=42, tag_name=self.version, draft=True, prerelease=False, assets=[])
         self.env = {"PATH": str(commands), "GH_REPO": "belevtsev/agents-crew", "GITHUB_SHA": "a" * 40,
                     "VERSION": self.version, "PREVIOUS": self.previous["tag_name"]}
@@ -460,9 +466,11 @@ class PublicationTests(unittest.TestCase):
                 release["assets"].append(dict(name=name, state="uploaded", digest="sha256:" + self.env[key]))
         self.candidate["body"] = "Previous release {PREVIOUS} {PREVIOUS_SCRIPT} {PREVIOUS_ARCHIVE}".format(**self.env)
 
-    def publish(self, latest):
+    def publish(self, latest, *, published=None):
+        if published is None:
+            published = dict(self.candidate, draft=False, immutable=True)
         env = {**self.env, "CANDIDATE": json.dumps(self.candidate), "LATEST": json.dumps(latest),
-               "PUBLISHED": json.dumps(dict(self.candidate, draft=False))}
+               "PUBLISHED": json.dumps(published)}
         substitute = r'''
 sha256sum() { shasum -a 256 "$@"; }
 sleep() { :; }
@@ -515,7 +523,7 @@ gh() {
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertEqual(len(writes), 1)
         self.assertEqual(calls[calls.index(writes[0]) - 1], "repos/belevtsev/agents-crew/releases/latest")
-        self.candidate["draft"] = False
+        self.candidate.update(draft=False, immutable=True)
         result, _, writes = self.publish(self.candidate)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertEqual(writes, [])
@@ -532,13 +540,32 @@ gh() {
                 self.assertNotEqual(result.returncode, 0, result.stdout + result.stderr)
                 self.assertEqual(calls[-1], "repos/belevtsev/agents-crew/releases/latest")
 
+    def test_mutable_or_unknown_standalone_release_blocks_promotion_or_readback(self):
+        for fields in ({}, {"immutable": False}):
+            with self.subTest(fields=fields):
+                prior = dict(self.previous)
+                del prior["immutable"]
+                result, _, writes = self.publish({**prior, **fields})
+                self.assertNotEqual(result.returncode, 0, result.stdout + result.stderr)
+                self.assertEqual(writes, [])
+                published = dict(self.candidate, draft=False, **fields)
+                result, _, writes = self.publish(self.previous, published=published)
+                self.assertNotEqual(result.returncode, 0, result.stdout + result.stderr)
+                self.assertIn("Timed out waiting for release readback (read_latest)", result.stderr)
+                self.assertEqual(len(writes), 1)
+                self.assertIn("make_latest=true", writes[0])
+                with patch.object(self, "candidate", published):
+                    result, _, writes = self.publish(published)
+                    self.assertNotEqual(result.returncode, 0, result.stdout + result.stderr)
+                    self.assertEqual(writes, [])
+
     def test_unchanged_predecessor_promotes_and_matching_rerun_avoids_writes(self):
         result, calls, writes = self.publish(self.previous)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertEqual(len(writes), 1)
         self.assertIn("make_latest=true", writes[0])
         self.assertEqual(calls[calls.index(writes[0]) - 1], "repos/belevtsev/agents-crew/releases/latest")
-        self.candidate["draft"] = False
+        self.candidate.update(draft=False, immutable=True)
         result, _, writes = self.publish(self.candidate)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertEqual(writes, [])
@@ -582,18 +609,20 @@ esac
         return subprocess.check_output(["git", *args], env=self.env, cwd=self.root,
                                        text=True, stderr=subprocess.PIPE).strip()
 
-    def stage(self, version, *, change_before_push=False, success=True):
+    def stage(self, version, *, change_before_push=False, final_immutable=True, success=True):
         runner = Path(self.enterContext(TemporaryDirectory())).resolve()
         for client, path in (("codex", ".agents/plugins/marketplace.json"),
                              ("claude", ".claude-plugin/plugin.json")):
             target = runner / "directories" / client / path
             target.parent.mkdir(parents=True)
             target.write_text(version + "\n")
-        release = dict(tag_name=version, draft=False, prerelease=False, published_at="2026-12-27", assets=[
+        release = dict(tag_name=version, draft=False, prerelease=False, immutable=True, published_at="2026-12-27", assets=[
             dict(name="install.sh", state="uploaded", digest="sha256:" + self.env["INSTALLER_SHA"]),
             dict(name="agents.tar.gz", state="uploaded", digest="sha256:" + self.env["ARCHIVE_SHA"]),
         ])
-        final = dict(release, prerelease=change_before_push)
+        final = dict(release, prerelease=change_before_push, immutable=final_immutable)
+        if final_immutable is None:
+            del final["immutable"]
         env = dict(self.env, VERSION=version, RUNNER_TEMP=str(runner),
                    RELEASE=json.dumps(release), FINAL_RELEASE=json.dumps(final))
         result = subprocess.run(["/bin/bash", "-c", self.script], env=env, cwd=self.root,
@@ -607,10 +636,12 @@ esac
         claude = "refs/heads/claude-directory"
         self.assertEqual(self.stage("v1.0.1", success=False), {})
         self.assertEqual(self.stage("v1.0.2", change_before_push=True, success=False), {})
+        self.assertEqual(self.stage("v1.0.2", final_immutable=False, success=False), {})
         first = self.stage("v1.0.2")
         self.assertEqual(set(first), {codex, claude})
         self.assertEqual(self.stage("v1.0.2"), first)
         self.assertEqual(self.stage("v1.0.3", change_before_push=True, success=False), first)
+        self.assertEqual(self.stage("v1.0.3", final_immutable=None, success=False), first)
         hook = self.remote / "hooks/update"
         hook.write_text('#!/bin/sh\n[ "$1" != refs/heads/claude-directory ]\n')
         hook.chmod(0o755)

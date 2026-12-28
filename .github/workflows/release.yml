@@ -162,12 +162,13 @@ jobs:
               return $?
             fi
             gh api "$repo/releases/latest" | jq -ce --arg tag "$PREVIOUS" '
-              select(.tag_name == $tag and .draft == false and .prerelease == false)' |
+              select(.tag_name == $tag and .draft == false and .prerelease == false and .immutable == true)' |
               verify_assets "$PREVIOUS_SCRIPT" "$PREVIOUS_ARCHIVE"
           }
           read_latest() {
             gh api "$repo/releases/latest" | jq -ce --argjson id "$id" --arg tag "$VERSION" '
-              select(.id == $id and .tag_name == $tag and .draft == false and .prerelease == false)' |
+              select(.id == $id and .tag_name == $tag and .draft == false and
+                .prerelease == false and .immutable == true)' |
               verify_assets "$INSTALLER_SHA" "$ARCHIVE_SHA"
           }
           previous_note="Previous release $PREVIOUS $PREVIOUS_SCRIPT $PREVIOUS_ARCHIVE"
