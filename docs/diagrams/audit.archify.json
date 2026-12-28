@@ -1,0 +1,30 @@
+{
+  "schema_version": 2,
+  "diagram_type": "workflow",
+  "meta": {
+    "title": "Did faster CI use less compute?",
+    "locale": "en",
+    "quality_profile": "showcase",
+    "output": "audit.html",
+    "legend": { "mode": "hidden" }
+  },
+  "lanes": [
+    { "id": "wait", "label": "Time to finish" },
+    { "id": "audit", "label": "Read-only audit · team-audit" },
+    { "id": "usage", "label": "Total runner time" }
+  ],
+  "nodes": [
+    { "id": "input", "col": 0, "lane": "audit", "type": "frontend", "icon": "person", "label": "Compare runs", "sublabel": "ci-baseline" },
+    { "id": "elapsed", "col": 1, "lane": "wait", "type": "backend", "icon": "clock", "label": "120 s → 85 s", "sublabel": "35 seconds faster" },
+    { "id": "aggregate", "col": 1, "lane": "usage", "type": "security", "icon": "clock", "label": "130 s → 190 s", "sublabel": "60 more seconds" },
+    { "id": "challenge", "col": 2, "lane": "audit", "type": "cloud", "icon": "decision", "label": "Reviewer", "sublabel": "service-review" },
+    { "id": "output", "col": 3, "lane": "audit", "type": "frontend", "icon": "flag", "label": "Report only", "sublabel": "Billing impact unknown" }
+  ],
+  "edges": [
+    { "from": "input", "to": "elapsed", "label": "Elapsed time", "fromSide": "top" },
+    { "from": "input", "to": "aggregate", "label": "Sum job times", "fromSide": "bottom" },
+    { "from": "elapsed", "to": "challenge", "label": "Less waiting" },
+    { "from": "aggregate", "to": "challenge", "label": "More usage" },
+    { "from": "challenge", "to": "output", "label": "No rate data", "variant": "emphasis" }
+  ]
+}

@@ -1,0 +1,32 @@
+{
+  "schema_version": 2,
+  "diagram_type": "workflow",
+  "meta": {
+    "title": "Three stories share one queue",
+    "locale": "en",
+    "quality_profile": "showcase",
+    "output": "stories.html",
+    "legend": { "mode": "hidden" }
+  },
+  "lanes": [
+    { "id": "orders", "label": "Shared contract · coding-team per story" },
+    { "id": "coord", "label": "Coordinator · coding-teams" },
+    { "id": "help", "label": "Independent story · coding-team" }
+  ],
+  "nodes": [
+    { "id": "intake", "col": 0, "lane": "coord", "type": "frontend", "icon": "person", "label": "Read stories", "sublabel": "Match per module" },
+    { "id": "api", "col": 1, "lane": "orders", "type": "backend", "icon": "backend", "label": "EX-11 · API", "sublabel": "service-design" },
+    { "id": "export", "col": 2, "lane": "orders", "type": "backend", "icon": "database", "label": "EX-12 · CSV", "sublabel": "export-checks" },
+    { "id": "guide", "col": 1, "lane": "help", "type": "cloud", "icon": "briefcase", "label": "EX-13 · Help", "sublabel": "guide-style" },
+    { "id": "verify", "col": 2, "lane": "help", "type": "cloud", "icon": "decision", "label": "Verify EX-13", "sublabel": "link-checks" },
+    { "id": "summary", "col": 3, "lane": "coord", "type": "frontend", "icon": "flag", "label": "Story report", "sublabel": "Skills and evidence" }
+  ],
+  "edges": [
+    { "from": "intake", "to": "api", "label": "API first" },
+    { "from": "api", "to": "export", "label": "Pin API revision", "variant": "emphasis" },
+    { "from": "export", "to": "summary", "label": "EX-11 + EX-12" },
+    { "from": "intake", "to": "guide", "label": "Run in parallel", "fromSide": "bottom", "toSide": "top", "variant": "dashed", "role": "branch" },
+    { "from": "guide", "to": "verify", "label": "Check links" },
+    { "from": "verify", "to": "summary", "label": "EX-13 result" }
+  ]
+}

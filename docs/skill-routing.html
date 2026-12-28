@@ -1,0 +1,490 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>Skill routing in the coding team</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --page: #edf1f7;
+      --panel: #fff;
+      --surface: #f3f6fb;
+      --ink: #182437;
+      --muted: #495870;
+      --line: #d8e0ec;
+      --rail: #b5c5db;
+      --bundle: #194c9b;
+      --project: #8c3c13;
+      --index-bg: #eaf1fd;
+      --focus: #1e62c3;
+      --shadow: rgb(24 36 55 / 7%);
+      font: 100%/1.45 system-ui, sans-serif;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --page: #0f1520;
+        --panel: #171f2d;
+        --surface: #1d283a;
+        --ink: #f1f4fa;
+        --muted: #b3c0d4;
+        --line: #354358;
+        --rail: #526784;
+        --bundle: #9ac4ff;
+        --project: #ffb689;
+        --index-bg: #233650;
+        --focus: #8cb9ff;
+        --shadow: rgb(0 0 0 / 20%);
+      }
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    body { margin: 0; background: var(--page); color: var(--ink); }
+    h1, h2, p, dl, dd { margin: 0; }
+    code { font-family: ui-monospace, monospace; }
+
+    .panel {
+      width: min(100% - 40px, 1040px);
+      margin: 20px auto;
+      padding: clamp(20px, 4vw, 38px);
+      border: 1px solid var(--line);
+      border-radius: 20px;
+      background: var(--panel);
+      box-shadow: 0 8px 32px var(--shadow);
+    }
+
+    h1 {
+      font-size: clamp(1.6rem, 4.1vw, 2.4rem);
+      font-weight: 750;
+      line-height: 1.12;
+      letter-spacing: -.035em;
+      text-wrap: balance;
+    }
+
+    .intro { margin-top: 10px; color: var(--muted); }
+
+    .selections {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 14px;
+      margin: 24px 0 18px;
+    }
+
+    .selection-label { display: block; margin-bottom: 6px; font-size: .88rem; font-weight: 700; }
+    .selection-value {
+      min-height: 44px;
+      width: 100%;
+      padding: 10px 12px;
+      border: 1px solid var(--line);
+      border-radius: 9px;
+      background: var(--surface);
+      color: var(--ink);
+      font: inherit;
+    }
+
+    select:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+
+    .route {
+      --columns: minmax(0, 1fr) minmax(0, .95fr) minmax(0, 1.25fr);
+      --marker-size: 28px;
+      --marker-gap: 12px;
+    }
+
+    .heading-row, .route-step {
+      display: grid;
+      grid-template-columns: var(--columns);
+      gap: 18px;
+    }
+
+    .heading-row {
+      padding: 10px 0;
+      color: var(--muted);
+      font-size: .92rem;
+      font-weight: 700;
+    }
+
+    .heading-row > :first-child { padding-inline-start: calc(var(--marker-size) + var(--marker-gap)); }
+    .bundled { --accent: var(--bundle); }
+    .project { --accent: var(--project); }
+
+    .key::before {
+      content: "";
+      display: inline-block;
+      width: 9px;
+      height: 9px;
+      margin-inline-end: 7px;
+      border-radius: 50%;
+      background: var(--accent);
+      vertical-align: .04em;
+    }
+
+    .key.project::before { border-radius: 2px; }
+
+    .steps { padding: 0; margin: 0; list-style: none; }
+    .route-step {
+      position: relative;
+      align-items: center;
+      padding: 13px 0;
+      border-top: 1px solid var(--line);
+      overflow-wrap: anywhere;
+    }
+
+    .step-label {
+      display: grid;
+      grid-template-columns: var(--marker-size) minmax(0, 1fr);
+      align-items: center;
+      gap: var(--marker-gap);
+    }
+
+    .route-step::before {
+      content: "";
+      position: absolute;
+      inset-block: -1px 0;
+      inset-inline-start: calc(var(--marker-size) / 2);
+      width: 1px;
+      background: var(--rail);
+    }
+
+    .route-step:first-child::before { inset-block-start: 50%; }
+    .route-step:last-child::before { inset-block-end: 50%; }
+
+    .marker {
+      position: relative;
+      display: grid;
+      width: var(--marker-size);
+      height: var(--marker-size);
+      place-items: center;
+      border: 1px solid var(--rail);
+      border-radius: 50%;
+      background: var(--index-bg);
+      color: var(--bundle);
+      font: 650 .86rem/1 ui-monospace, monospace;
+    }
+
+    .step-label h2 { font-size: 1.05rem; line-height: 1.25; }
+    .role { margin-top: 4px; color: var(--muted); font-size: .89rem; }
+    .detail { font-size: .94rem; line-height: 1.4; }
+    .skill { display: inline-block; margin-bottom: 2px; color: var(--accent); font-size: .94rem; font-weight: 650; }
+
+    .sr-only, .detail-label {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+
+    .routing-note {
+      margin-top: 12px;
+      padding: 14px 16px;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      background: var(--surface);
+      color: var(--muted);
+      font-size: .9rem;
+    }
+
+    .routing-note p + p { margin-top: 6px; }
+    .routing-note strong { color: var(--ink); }
+
+    @media (max-width: 660px) {
+      .panel { width: calc(100% - 20px); margin: 10px auto; padding: 18px; border-radius: 13px; }
+      .selections { grid-template-columns: minmax(0, 1fr); gap: 10px; margin-top: 18px; }
+      .route { --marker-size: 24px; --marker-gap: 10px; }
+      .heading-row { display: none; }
+      .route-step { grid-template-columns: minmax(0, 1fr); gap: 10px; padding-block: 14px; }
+      .step-label { align-items: start; }
+      .route-step:first-child::before { inset-block-start: 26px; }
+      .route-step:last-child::before { inset-block-end: auto; height: 26px; }
+      .detail { margin-inline-start: calc(var(--marker-size) + var(--marker-gap)); }
+      .detail-label {
+        position: static;
+        display: block;
+        width: auto;
+        height: auto;
+        margin-bottom: 2px;
+        clip-path: none;
+        color: var(--muted);
+        font-size: .8rem;
+        font-weight: 700;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="panel" aria-labelledby="page-title">
+    <header>
+      <h1 id="page-title">One coordinator, different project rules</h1>
+      <p class="intro">These examples use the checkout candidate. The coordinator searches for contributing guides, module READMEs, docs and ADRs before matching skills, even when project instructions have no links.</p>
+    </header>
+
+    <div class="selections" id="controls" hidden>
+      <label>
+        <span class="selection-label">Workflow</span>
+        <select class="selection-value" id="workflow">
+          <option value="change">coding-team · Order retry</option>
+          <option value="stories">coding-teams · Related stories</option>
+          <option value="audit">team-audit · CI vs. runner time</option>
+        </select>
+      </label>
+      <label>
+        <span class="selection-label">Example module</span>
+        <select class="selection-value" id="module">
+          <option value="service">Order service</option>
+          <option value="library">Shared library</option>
+          <option value="command">Command-line tool</option>
+          <option value="fallback">Order service · no skill match</option>
+        </select>
+      </label>
+    </div>
+
+    <dl class="selections" id="selection-summary" hidden>
+      <div>
+        <dt class="selection-label">Workflow</dt>
+        <dd class="selection-value" id="workflow-summary"></dd>
+      </div>
+      <div>
+        <dt class="selection-label">Example module</dt>
+        <dd class="selection-value" id="module-summary"></dd>
+      </div>
+    </dl>
+
+    <noscript><p class="intro">Enable scripts to view the routing examples.</p></noscript>
+    <div class="route" id="route" hidden>
+      <div class="heading-row" aria-hidden="true">
+        <span>Step and role</span>
+        <span class="key bundled">Bundled skill</span>
+        <span class="key project">Project example</span>
+      </div>
+      <ol class="steps" id="steps" role="list" aria-label="Workflow steps"></ol>
+    </div>
+    <p class="sr-only" id="selection-status" role="status"></p>
+
+    <footer class="routing-note">
+      <p><strong>Project skill names are examples.</strong> Pick the smallest set that fits the task, step, and module. Use affected paths, manifests, tools, and tests as evidence, within the user’s scope and required project rules.</p>
+      <p><strong>When no optional skill matches,</strong> follow the bundled workflow and the repository’s instructions and checks. Hold the affected step if a required skill is unavailable.</p>
+    </footer>
+  </main>
+
+  <script type="application/json" id="routing-examples">
+  {
+    "workflows": {
+      "change": [
+        ["Define the outcome", "Coordinator", "coding-team", "State observable acceptance criteria. Ask only when a missing answer changes the outcome, a shared contract or what is authorized. Use clarify only on request."],
+        ["Trace and plan", "Coordinator · lookup · context_explorer · architect", "coding-team", "Assign the trace and inspect the findings against current decisions. Show the plan and continue. Use an architect for a plan across components or a design choice that is costly to reverse."],
+        ["Reproduce the bug", "coder_pro", "test-first", "Red. Record the command and the expected and actual results before the fix."],
+        ["Fix the behavior", "coder_pro", "test-first", "Implement the fix and keep the original regression assertions."],
+        ["Document the change", "docs_writer · diagram_writer", "coding-team · archify", "Include requested prose and diagrams before freezing the candidate."],
+        ["Freeze and check the candidate", "Coordinator · coder_pro", "test-first", "The coordinator records the frozen candidate. The coder_pro reruns the same assertions to green and reports the broader checks."],
+        ["Verify the revision", "fresh verifier", "test-first", "Independently rerun the focused check on the frozen candidate. Record the result."],
+        ["Review independently", "reviewer · risk_reviewer for Critical work", "coding-team", "Start after verification passes. Record each required disposition against the candidate. The coordinator assigns repairs and implementation checks to the applicable writer, then assigns fresh verification and review on the repaired candidate."],
+        ["Report and deliver", "Coordinator · github · jira", "coding-team", "Report checks, accepting dispositions and any pending gates. Assign authorized Git operations, including commits and pushes, to github. External writes need authorization."]
+      ],
+      "stories": [
+        ["Read the stories", "Coordinator · jira", "coding-teams", "Record criteria and gaps per story. Use clarify only when requested."],
+        ["Map dependencies", "architect · context_explorer", "coding-teams", "Identify shared contracts and the order of work."],
+        ["Assign worktrees", "Coordinator", "coding-teams", "Record each base and owned paths. Record the local rules for each assignment. Use one shared queue."],
+        ["Implement each story", "coder or coder_pro", "coding-team · test-first", "Record the intended failure before fixing each behavior."],
+        ["Document each story", "docs_writer · diagram_writer", "coding-team · archify", "Include requested docs and diagram exports in each story before freezing its candidate."],
+        ["Freeze and check each candidate", "Coordinator · coder or coder_pro", "coding-team · test-first", "The coordinator records each frozen candidate and its pinned dependencies. The assigned coder or coder_pro runs the required checks and reports green on the same assertions for each behavior."],
+        ["Verify each candidate", "fresh verifier", "coding-team · test-first", "Independently rerun each focused check on its frozen candidate with pinned dependencies."],
+        ["Review each story", "reviewer · risk_reviewer for Critical work", "coding-team", "Start after verification passes. Record each required disposition. The coordinator assigns repairs and implementation checks to the applicable writer, then assigns fresh verification and review on affected candidates."],
+        ["Report each outcome", "Coordinator · jira_writer · github", "coding-teams", "Report checks, dispositions and integration gaps per story. Assign authorized Git operations for accepted candidates to github."]
+      ],
+      "audit": [
+        ["Set scope and budget", "Coordinator", "team-audit", "Start on explicit request. Record the revision and stopping point."],
+        ["Collect the baseline", "github · verifier", "team-audit", "Use authorized run records. Check that the runs are comparable."],
+        ["Measure both outcomes", "verifier · debugger if needed", "team-audit", "Measure elapsed time and sum job durations, including parallel jobs."],
+        ["Challenge the finding", "reviewer or risk_reviewer", "team-audit", "Independently check controls and alternative explanations."],
+        ["Report and stop", "Coordinator", "team-audit", "Report evidence, confidence and the next experiment. Keep the audit read-only."]
+      ]
+    },
+    "examples": {
+      "service": {
+        "change": [
+          [null, "A client retry after a lost reply returns the same order ID."],
+          ["service-design", "ADR 004 requires the original ID on replay. Trace who owns the retry key."],
+          ["retry-tests", "Use the lost-reply fixture in docs/testing.md. Compare the duplicate with a successful first request."],
+          ["service-implementation", "Reuse the existing order for a matching key, even on concurrent retries."],
+          [null, "Document when a retry returns an existing order."],
+          ["retry-tests", "Rerun the lost-reply test. Check the related order tests and updated examples before handing off."],
+          ["retry-tests", "Independently run the retry suite named in the order module’s README."],
+          ["service-review", "Check duplicate writes and rollback against the verified order revision."],
+          [null, "Record the revision, checks and review decisions. Keep this change local."]
+        ],
+        "stories": [
+          [null, "One story adds an order ID to the API. Another includes it in the export."],
+          ["service-design", "Trace the order ID from its source to the API and export tests."],
+          [null, "Assign the independent help update to docs_writer while the order ID is implemented."],
+          ["service-implementation", "Pin the API revision before implementing and checking the export."],
+          ["guide-style", "Update the API and export examples and include the help changes in the docs story."],
+          ["service-tests", "Check the API response, exported ID and help links on their respective candidates."],
+          ["link-checks", "Independently verify API and export behavior and check the help story’s links."],
+          ["service-review", "Check existing clients and older orders before accepting the new field."],
+          [null, "If the API revision changes, assign the export writer to rerun its checks and send the updated candidate to a fresh verifier."]
+        ],
+        "audit": [
+          [null, "Compare two order service CI runs and report the difference."],
+          ["ci-baseline", "Record job timing, runner types, cache state and revision for both runs."],
+          [null, "Elapsed time drops from 120 to 85 s. Runner time rises from 130 to 190 s."],
+          ["service-review", "Check that both runs cover the same order and retry cases."],
+          [null, "The faster run uses more runner time. Billing impact needs rates and rules."]
+        ]
+      },
+      "library": {
+        "change": [
+          [null, "Retrying a timed-out order through the library returns the original result ID."],
+          ["library-design", "Trace ownership of the retry key across the public call and its caller."],
+          ["library-tests", "Simulate a lost reply through the public call. Retain a normal success case."],
+          ["library-implementation", "Carry the original retry key across attempts and reuse the result."],
+          [null, "Show callers how to reuse the retry key."],
+          ["library-tests", "Rerun the public retry regression and check compatibility with existing callers."],
+          ["library-tests", "Run retry and compatibility checks through the public entry point."],
+          ["library-review", "Check existing callers, error behavior, and cancellation during a retry."],
+          [null, "Record the revision, caller coverage and local verification."]
+        ],
+        "stories": [
+          [null, "One story adds a stable result ID to the library. Another adds it to a reporting adapter."],
+          ["library-design", "Trace the public return value and consumers through the adapter tests."],
+          [null, "Assign separate checkouts for the library and adapter. Assign the independent setup guide update to docs_writer."],
+          ["library-implementation", "Build the adapter against the recorded library revision."],
+          ["guide-style", "Document the result ID in the library and adapter guides and finish the setup guide."],
+          ["library-tests", "Rerun the library and adapter assertions and check the setup guide commands."],
+          ["library-tests", "Exercise the adapter and verify compatibility with existing callers."],
+          ["library-review", "Inspect how callers handle responses with and without the result ID."],
+          [null, "Record which library revision the adapter checks covered."]
+        ],
+        "audit": [
+          [null, "Compare two shared library CI runs and report the difference."],
+          ["ci-baseline", "Record matrix jobs, runner types, cache state and revision for both runs."],
+          [null, "Elapsed time drops from 120 to 85 s. Runner time rises from 130 to 190 s."],
+          ["library-review", "Check whether both runs test the same supported environments and callers."],
+          [null, "Check runner rates and billing rules before estimating the cost."]
+        ]
+      },
+      "command": {
+        "change": [
+          [null, "Retrying order submission from the command line returns the original order ID."],
+          ["command-design", "Trace how the submission key is supplied and passed on to the order API."],
+          ["command-tests", "Run the command against a lost reply and check that a retry keeps the key."],
+          ["command-implementation", "Reuse the original key for a retried submission."],
+          [null, "Document how to resume a timed-out submission from the command line."],
+          ["command-tests", "Rerun the lost-reply command and test its updated usage example."],
+          ["command-tests", "Verify a normal submission, a retry and the exit status for persistent failures."],
+          ["command-review", "Check output and exit-code compatibility alongside failed retries."],
+          [null, "Record the revision and checks for the command and output format."]
+        ],
+        "stories": [
+          [null, "One story adds an order ID to structured command output. Another updates the export parser."],
+          ["command-design", "Trace the output schema through the parser and existing fixtures."],
+          [null, "Assign the independent setup instructions story to docs_writer while the output format is defined."],
+          ["command-implementation", "Pin the tool revision before implementing and checking the parser change."],
+          ["guide-style", "Update the command output examples and finish the setup instructions."],
+          ["command-tests", "Rerun the output and parser assertions and smoke-test the setup commands."],
+          ["command-tests", "Run the command and parser together against the pinned revision."],
+          ["command-review", "Check compatibility with output from older tool versions."],
+          [null, "Report which old and new tool versions the parser checks covered."]
+        ],
+        "audit": [
+          [null, "Compare two command-line tool CI runs and report the difference."],
+          ["ci-baseline", "Record build and smoke-test jobs, runner types and revision for each run."],
+          [null, "Elapsed time drops from 120 to 85 s. Runner time rises from 130 to 190 s."],
+          ["command-review", "Check that both runs cover the same build targets and command smoke tests."],
+          [null, "Report the faster feedback and extra runner time. Check rates before estimating cost."]
+        ]
+      },
+      "fallback": {
+        "change": [
+          [null, "A client retry after a lost reply returns the same order ID."],
+          [null, "Use the accepted replay decision in ADR 004. Trace the service entry point and order write."],
+          [null, "Use the project’s existing test runner and retry fixtures."],
+          [null, "Follow existing order-write conventions when fixing the retry path."],
+          [null, "Describe the retry behavior using the repository’s documentation conventions."],
+          [null, "Rerun the regression and any required documentation checks."],
+          [null, "Run the documented checks for the order module."],
+          [null, "Give reviewers the criteria, candidate, project rules and independent check results."],
+          [null, "Record the revision, check results and any gaps."]
+        ],
+        "stories": [
+          [null, "One story adds an order ID to the API. Another includes it in the export."],
+          [null, "Use repository instructions and existing API and export tests to map dependencies."],
+          [null, "Use the repository’s branch and worktree conventions."],
+          [null, "Follow existing implementation patterns and pin the API revision for the export."],
+          [null, "Use project conventions to update the guides and include them in the story candidates."],
+          [null, "Rerun the regressions and other required checks on each frozen candidate."],
+          [null, "Run the documented checks on each candidate."],
+          [null, "Give reviewers the project rules, pinned dependency and independent check results."],
+          [null, "Report open integration gaps against the recorded revisions."]
+        ],
+        "audit": [
+          [null, "Compare two order service CI runs and report the difference."],
+          [null, "Use the repository’s CI definitions and authorized run records."],
+          [null, "Elapsed time drops from 120 to 85 s. Runner time rises from 130 to 190 s."],
+          [null, "Give the reviewer the CI jobs, comparison controls and run evidence."],
+          [null, "Record the timing evidence and what remains untested."]
+        ]
+      }
+    }
+  }
+  </script>
+  <script>
+    const {workflows, examples} = JSON.parse(document.getElementById("routing-examples").textContent);
+    const workflow = document.querySelector("#workflow");
+    const module = document.querySelector("#module");
+    const steps = document.querySelector("#steps");
+    const status = document.querySelector("#selection-status");
+    const preview = new URLSearchParams(location.search).get("preview") === "1";
+
+    function element(tag, className, text) {
+      const node = document.createElement(tag);
+      if (className) node.className = className;
+      if (text) node.textContent = text;
+      return node;
+    }
+
+    function detail(label, category, skill, content) {
+      const cell = element("div", `detail ${category}`);
+      cell.append(element("span", `detail-label key ${category}`, label));
+      if (skill) cell.append(element("code", "skill", skill));
+      cell.append(element("p", "", content));
+      return cell;
+    }
+
+    function render() {
+      const projectSteps = examples[module.value][workflow.value];
+      const rows = workflows[workflow.value].map(([title, role, skill, rule], index) => {
+        const row = element("li", "route-step");
+        const label = element("div", "step-label");
+        const number = element("span", "marker", String(index + 1));
+        number.setAttribute("aria-hidden", "true");
+        const heading = element("div");
+        heading.append(element("h2", "", title), element("p", "role", role));
+        label.append(number, heading);
+        row.append(label, detail("Bundled skill", "bundled", skill, rule), detail("Project example", "project", ...projectSteps[index]));
+        return row;
+      });
+
+      steps.replaceChildren(...rows);
+      const workflowLabel = workflow.selectedOptions[0].text;
+      const moduleLabel = module.selectedOptions[0].text;
+
+      if (preview) {
+        document.querySelector("#workflow-summary").textContent = workflowLabel;
+        document.querySelector("#module-summary").textContent = moduleLabel;
+      } else {
+        status.textContent = `${workflowLabel}, ${moduleLabel}. ${rows.length} steps.`;
+      }
+    }
+
+    workflow.addEventListener("change", render);
+    module.addEventListener("change", render);
+    render();
+    document.querySelector(preview ? "#selection-summary" : "#controls").hidden = false;
+    document.querySelector("#route").hidden = false;
+  </script>
+</body>
+</html>

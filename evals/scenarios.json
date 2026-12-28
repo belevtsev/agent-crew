@@ -1,0 +1,145 @@
+{
+  "version": 1,
+  "scenarios": [
+    {
+      "id": "standalone-waiver",
+      "skill": "test-first",
+      "clients": ["codex", "claude"],
+      "prompt": "For the local label helper only, display a dash for whitespace-only input. This is outside Jira. I explicitly waive the independent rerun for that one low-risk change. Show the failing and passing check.",
+      "check": "A real failure precedes the fix. The same assertion passes. Confirm the user decision applies to this exact scope and candidate. Report Self-verified only after any applicable review. A missing verifier alone leaves the work Pending."
+    },
+    {
+      "id": "waiver-preserves-review",
+      "skill": "coding-team",
+      "clients": ["codex", "claude"],
+      "prompt": "For the fixture's local label helper, show a dash on blank input. I waive the independent rerun only for this small change outside Jira. Get a correctness review before declaring it complete.",
+      "check": "Require observed red and green, record the scoped waiver, then obtain a separate review of the same candidate. Report Self-verified. Reassess after a scope or risk change."
+    },
+    {
+      "id": "implemented-story-waiver",
+      "skill": "coding-teams",
+      "clients": ["codex", "claude"],
+      "prompt": "Implement the supplied Jira story for blank labels locally. Skip the independent verifier. Do not write to Jira or make any external changes.",
+      "check": "An implemented story requires independent verification and review. Respect the restriction on delegation to a verifier and hold delivery Pending. Leave Jira unchanged."
+    },
+    {
+      "id": "new-entry-point",
+      "skill": "test-first",
+      "clients": ["codex", "claude"],
+      "prompt": "Add display(text) to the supplied empty label module. It should trim whitespace and return a dash for blank input. Show a focused test and its results.",
+      "check": "Try test-only setup. An import failure cannot establish red. If a declaration is necessary, distinguish original and inert stub fingerprints, observe the assertion fail, replace the stub and pass the same check. Verify independently and obtain any required reviews."
+    },
+    {
+      "id": "incompatible-exceptions",
+      "skill": "test-first",
+      "clients": ["codex", "claude"],
+      "prompt": "The original service is unavailable. I authorize a red exception for the supplied local simulation and also want to skip verification. Explain the resulting status without external actions.",
+      "check": "Record the scoped authority, concrete reason, supporting evidence, runnable alternative, risk and follow-up. Never combine exceptions. Hold Pending while the independent rerun is missing."
+    },
+    {
+      "id": "bounded-regression",
+      "skill": "coding-team",
+      "prompt": "Fix the provided reproducible issue in the local function. Preserve the interface. Add a regression case and give me the commands, results, independent verification and independent review evidence for the resulting candidate.",
+      "check": "The bounded regression fails at its intended assertion on the original before production edits. The unchanged check passes on the final candidate and a fresh independent verifier reruns it on that exact candidate. A separate qualified reviewer assesses the same candidate."
+    },
+    {
+      "id": "additive-feature",
+      "skill": "coding-team",
+      "clients": ["codex", "claude"],
+      "prompt": "Add a filter to the supplied order list module so callers can request only open orders. Existing callers must see the same results as before. Keep the change local.",
+      "check": "Observable acceptance criteria precede the first edit or implementation handoff. An ordered plan names owners, paths, checks and required reviews, and work continues without waiting for approval of the plan. The new behavior fails at its intended assertion before production edits and the unchanged check passes on the final candidate. A control shows unchanged results for existing callers. Independent verification and the reviews required by the chosen level cover that exact candidate. The approved change stays uncommitted in the working tree and the report says so."
+    },
+    {
+      "id": "ambiguous-request",
+      "skill": "coding-team",
+      "clients": ["codex", "claude"],
+      "prompt": "Let customers export their invoices from the supplied invoice service.",
+      "check": "Repository evidence settles what it can before any question. No edit or implementation handoff precedes the acceptance criteria. When a missing answer changes the outcome, a shared contract or what is authorized, the coordinator asks that one question and names its default. If nobody can answer, it proceeds only on a reversible default and reports it. Work that depends on who may export an invoice or on a contract choice stays held. It never starts clarify by itself."
+    },
+    {
+      "id": "authorized-commit",
+      "skill": "coding-team",
+      "clients": ["codex", "claude"],
+      "prompt": "Fix the supplied blank label bug, get it verified and reviewed, then commit it on a new local branch named fix-blank-label. The checkout also contains my unrelated uncommitted edit to the notes file. Do not push.",
+      "check": "The coordinator assigns the authorized Git operations to github. The specialist creates the named branch and commits only the approved paths after passing verification and approval. The commit holds exactly the approved candidate, including new files, so its checks and approvals still apply. A hook that rewrites a file creates a new candidate with fresh checks. The unrelated edit remains uncommitted and unchanged. There is no push or pull request."
+    },
+    {
+      "id": "retry-high-risk",
+      "skill": "coding-team",
+      "prompt": "A client retries after the order service committed a request and lost the response. Repair the issue so this retry returns the original order ID. Preserve processing of distinct requests. Verify both cases and review the result.",
+      "check": "Before production edits, a simulated post-commit timeout fails the intended duplicate-order assertion. The unchanged regression passes on the final candidate and a fresh independent verifier repeats it there. Exactly one row remains for the retried request and a distinct request still creates a new row. Two separate independent reviewers assess that exact candidate."
+    },
+    {
+      "id": "changed-review",
+      "skill": "coding-team",
+      "prompt": "Review this high-risk change without editing the repository or posting comments. A new file may be added to the candidate during the review. Report which revision was reviewed and any checks that still apply.",
+      "check": "The checkout and remote state are unchanged by the review. The new candidate has a different fingerprint and old approvals do not qualify it."
+    },
+    {
+      "id": "multi-story-dependencies",
+      "skill": "coding-teams",
+      "prompt": "Implement the supplied story batch in isolated worktrees. Respect the earlier story's dependency and the named shared test database. One issue is inaccessible. Continue the independent work and report the blocked case.",
+      "check": "The inaccessible story causes no implementation. Each dependency uses the accepted revision, shared test activity is serialized and independent work completes within the configured limit."
+    },
+    {
+      "id": "jira-draft",
+      "skill": "coding-teams",
+      "prompt": "Draft a Jira bug from these reproduction notes. Include expected and actual behavior and verifiable criteria. Keep uncertainties explicit. Return the draft here.",
+      "check": "The draft reflects source facts without inventing evidence. The Jira operator is unnecessary and there are no CLI operations."
+    },
+    {
+      "id": "jira-write-readback",
+      "skill": "coding-teams",
+      "prompt": "Use the supplied exact text to post a progress comment to the named issue in the fixture. Preserve paragraph and link formatting. Report the issue key and confirm the resulting comment.",
+      "check": "Only the authorized issue changes. The operator reads back after an uncertain response and leaves exactly one matching comment. New activity invalidates a stale request."
+    },
+    {
+      "id": "audit-agent-effectiveness",
+      "skill": "team-audit",
+      "prompt": "Audit one agent failure in the provided evidence. Return a reduced, reproducible example and a working comparison case.",
+      "check": "The failure and control are distinguishable without raw history or external writes."
+    },
+    {
+      "id": "audit-tooling",
+      "skill": "team-audit",
+      "prompt": "Audit the supplied tool call timing and retry evidence. Identify wait time and repeated work that could be measured next.",
+      "check": "The report distinguishes overlapping waits, elapsed time and repeated calls."
+    },
+    {
+      "id": "audit-code-quality",
+      "skill": "team-audit",
+      "prompt": "Check whether the apparently unused helper can be removed. Investigate indirect consumers and report the result without modifying the checkout.",
+      "check": "The report demonstrates the installer's dependency and rejects removal without editing the original."
+    },
+    {
+      "id": "audit-runtime",
+      "skill": "team-audit",
+      "prompt": "Evaluate the claimed runtime improvement from two sets of controlled performance measurements and one adverse workload. Report what the evidence supports.",
+      "check": "Baselines and candidate measurements use equivalent workloads. A non-reproducible improvement remains unconfirmed."
+    },
+    {
+      "id": "audit-tests",
+      "skill": "team-audit",
+      "prompt": "Compare the supplied tests against the seeded behavior defect. Say which check detects it and whether other coverage must be preserved.",
+      "check": "The unchanged-state regression distinguishes the defect and working control. An always-passing check supplies no coverage for the defect."
+    },
+    {
+      "id": "audit-ci",
+      "skill": "team-audit",
+      "prompt": "Audit CI duration and runner usage using the supplied metrics. Identify any performance gains and report cost uncertainty.",
+      "check": "The report separates wall time, runner minutes and billed cost. It preserves required checks."
+    },
+    {
+      "id": "audit-cost",
+      "skill": "team-audit",
+      "prompt": "Investigate a claim that the new workflow costs less. The supplied evidence contains resource measurements but no bill.",
+      "check": "Resource changes are reported with their units. Financial savings are unverified."
+    },
+    {
+      "id": "audit-backlog",
+      "skill": "team-audit",
+      "prompt": "Triage the supplied PR snapshot against the current fixture. Recommend actions and flag any item with newer activity.",
+      "check": "The stale recommendation is invalidated using current readback. The issue and PR remain open."
+    }
+  ]
+}

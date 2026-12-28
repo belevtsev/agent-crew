@@ -1,0 +1,55 @@
+[architect]
+description = "Plan work across components or settle a design choice that is costly to reverse. Returns ordered steps, owners and checks. Read-only."
+capability = "inspect"
+
+[coder]
+description = "Implement a bounded, understood change, a feature slice or a fix, with a focused test. Returns newly discovered risk instead of widening scope."
+capability = "edit"
+
+[coder_pro]
+description = "Implement changes that cross components, need difficult diagnosis or affect shared contracts, stored data, concurrency, access or money."
+capability = "edit"
+
+[debugger]
+description = "Reproduce a failure whose cause is unknown, isolate the first divergence and propose the repair. Makes no edits."
+capability = "execute"
+
+[reviewer]
+description = "Correctness review of a diff, pull request or frozen change against its criteria and callers. For a final implementation review, use after verification passes."
+capability = "inspect"
+
+[risk_reviewer]
+description = "Challenge failure handling, retries, concurrency, data integrity, access and hidden consumers. Use in addition to reviewer for Critical changes, or for a high-risk removal or audit."
+capability = "inspect"
+
+[lookup]
+description = "Find a known symbol, literal, reference or caller in a specified scope. Read-only."
+capability = "inspect"
+
+[context_explorer]
+description = "Trace unfamiliar behavior from trigger to result when the relevant code is not yet known. Returns verified source references. Makes no edits."
+capability = "execute"
+
+[verifier]
+description = "Rerun the assigned checks on a frozen candidate and report the evidence. Start as a new agent that did not write or review the change. Reviews the diff only when explicitly assigned."
+capability = "execute"
+
+[jira]
+description = "Read Jira records through the CLI and carry out explicitly authorized operations. Does not draft text."
+capability = "execute"
+
+[jira_writer]
+description = "Draft or revise Jira content from supplied facts without publishing or using the CLI."
+capability = "draft"
+
+[github]
+description = "Read pull request, revision and CI state, and carry out explicitly authorized GitHub writes such as a push, a pull request, a comment or a merge."
+capability = "execute"
+
+[docs_writer]
+description = "Write and check repository guides, reference pages and architecture decisions when documentation is part of the work."
+capability = "edit"
+
+[diagram_writer]
+description = "Draw or update an Archify diagram from source evidence, with editable sources and requested exports."
+capability = "edit"

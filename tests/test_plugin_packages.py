@@ -1,0 +1,183 @@
+"""Exercise the release marketplace as a consumer of the normal build output."""
+
+import contextlib
+import io
+import json
+from pathlib import Path
+import posixpath
+import re
+import tempfile
+import unittest
+from zipfile import ZipFile
+
+import yaml
+
+from tools import build, prepare_directories
+
+
+class PluginPackages(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.files = build.payload()
+        cls.version = "v3.14.15"
+
+    def package(self):
+        with tempfile.TemporaryDirectory() as tmp, contextlib.redirect_stdout(io.StringIO()):
+            output = Path(tmp)
+            build.build(self.version, output, "balanced")
+            archive = output / "agents-plugins.zip"
+            self.assertTrue(archive.is_file(), "balanced build must produce agents-plugins.zip")
+            return archive.read_bytes()
+
+    def test_marketplace_is_reproducible_and_uses_distinct_client_roots(self):
+        package = self.package()
+        self.assertEqual(package, self.package())
+        with ZipFile(io.BytesIO(package)) as archive:
+            root = "agents-marketplace/"
+            self.assertEqual(archive.namelist(), sorted(set(archive.namelist())))
+            for item in archive.infolist():
+                self.assertTrue(item.filename.startswith(root))
+                self.assertEqual(posixpath.normpath(item.filename), item.filename)
+                self.assertEqual(item.external_attr >> 16, 0o100644)
+            for client, path in (("codex", ".agents/plugins"), ("claude", ".claude-plugin")):
+                listing = json.loads(archive.read(root + path + "/marketplace.json"))
+                self.assertEqual(listing["name"], "belevtsev-agents")
+                entry, = listing["plugins"]
+                self.assertEqual(entry["name"], "agents")
+                source = entry["source"]
+                if client == "codex":
+                    self.assertEqual(source["source"], "local")
+                    source = source["path"]
+                self.assertEqual(source, "./plugins/" + client)
+                plugin = root + source[2:] + "/"
+                manifest = json.loads(archive.read(plugin + f".{client}-plugin/plugin.json"))
+                self.assertEqual(manifest["name"], "agents")
+                self.assertEqual(manifest["version"], self.version[1:])
+                self.assertEqual(archive.read(plugin + "LICENSE"), self.files["LICENSE"])
+                self.assertIn(b"coding-team", archive.read(plugin + "README.md"))
+                paths = {name[len(plugin):] for name in archive.namelist() if name.startswith(plugin)}
+                components = {name.removeprefix(client + "/") for name in self.files
+                              if name.startswith(client + "/skills/") or
+                              (client == "claude" and name.startswith("claude/agents/"))}
+                self.assertEqual(paths, components | {f".{client}-plugin/plugin.json", "LICENSE", "README.md"})
+                for name in components:
+                    content = archive.read(plugin + name)
+                    if not name.endswith((".md", "roles.tsv")) or name.endswith("/UPSTREAM.md"):
+                        self.assertEqual(content, self.files[f"{client}/{name}"], name)
+                    if name.endswith(".md"):
+                        for link in re.findall(r"\]\(([^)#\s]+)", content.decode()):
+                            if not link.startswith("https://"):
+                                self.assertIn(posixpath.normpath(posixpath.join(posixpath.dirname(name), link)), paths)
+
+    def test_codex_scopes_skill_references_and_keeps_installer_role_names(self):
+        root = "agents-marketplace/plugins/codex/skills/"
+        with ZipFile(io.BytesIO(self.package())) as archive:
+            handoff = archive.read(root + "coding-team/SKILL.md")
+            self.assertIn(b"`agents:archify`", handoff)
+            self.assertIn(b"`verifier`", handoff)
+            self.assertIn(b"`risk_reviewer`", handoff)
+            self.assertIn(b"`agents:clarify`", archive.read(root + "clarify/SKILL.md"))
+            self.assertIn(b"`agents:team-audit`", archive.read(root + "coding-team/references/skill-routing.md"))
+            roster = "coding-team/references/roles.tsv"
+            self.assertEqual(archive.read(root + roster), self.files["codex/skills/" + roster])
+
+    def test_claude_delegates_to_plugin_roles_and_preserves_native_settings(self):
+        root = "agents-marketplace/plugins/claude/"
+        with ZipFile(io.BytesIO(self.package())) as archive:
+            table = "skills/coding-team/references/roles.tsv"
+            rows = archive.read(root + table).decode().splitlines()
+            original = self.files["claude/" + table].decode().splitlines()
+            self.assertEqual(rows, [row.replace("claude\t", "claude\tagents:", 1) for row in original])
+            for name in [*build.SKILLS, *(build.native("claude", key) for key in build.roles())]:
+                path = f"skills/{name}/SKILL.md" if name in build.SKILLS else f"agents/{name}.md"
+                before = yaml.safe_load(self.files["claude/" + path].split(b"---\n", 2)[1])
+                after = yaml.safe_load(archive.read(root + path).split(b"---\n", 2)[1])
+                self.assertEqual(after, before, name)
+            for path, data in self.files.items():
+                if not path.startswith("claude/") or not path.endswith(".md"):
+                    continue
+                current = archive.read(root + path.removeprefix("claude/")).decode()
+                for role in build.roles():
+                    name = build.native("claude", role)
+                    if f"`{name}`" in data.decode():
+                        self.assertIn(f"`agents:{name}`", current, path)
+                        self.assertNotIn(f"`{name}`", current, path)
+            self.assertIn(b"`agents:archify`", archive.read(root + "agents/diagram-writer.md"))
+            self.assertIn(b"`coding-team/scripts/push-scope.sh`", archive.read(root + "agents/github.md"))
+            self.assertIn(b"`agents:clarify`", archive.read(root + "skills/clarify/SKILL.md"))
+            handoff = archive.read(root + "skills/coding-team/references/assignments.md")
+            self.assertIn(b"omit `model` and `effort`", handoff)
+
+    def test_refuses_symlinked_marketplace_output_before_writing_other_assets(self):
+        with tempfile.TemporaryDirectory() as tmp, contextlib.redirect_stdout(io.StringIO()):
+            output = Path(tmp)
+            untouched = output / "existing"
+            untouched.write_text("user file")
+            (output / "agents-plugins.zip").symlink_to(untouched)
+            with self.assertRaisesRegex(ValueError, "refusing symlink"):
+                build.build(self.version, output, "balanced")
+            self.assertEqual(untouched.read_text(), "user file")
+            self.assertFalse((output / "install.sh").exists())
+
+    def test_directory_packages_use_the_released_version_and_keep_native_components(self):
+        commit = "a" * 64
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            marketplace = root / "agents-plugins.zip"
+            marketplace.write_bytes(self.package())
+            output = root / "directory"
+            prepare_directories.prepare(marketplace, output, self.version, commit)
+            codex_zip = f"agents-codex-{self.version}.zip"
+            with ZipFile(output / codex_zip) as codex:
+                manifest = json.loads(codex.read(".codex-plugin/plugin.json"))
+                self.assertTrue(manifest["requires_local_executor"])
+                self.assertIn(manifest["interface"]["logo"].removeprefix("./"), codex.namelist())
+                self.assertIn(f"/releases/tag/{self.version}".encode(), codex.read("README.md"))
+                self.assertTrue(all(not path.startswith("agents-marketplace/") for path in codex.namelist()))
+                with ZipFile(marketplace) as source:
+                    catalog = ".agents/plugins/marketplace.json"
+                    expected = {catalog: source.read("agents-marketplace/" + catalog)}
+                    expected.update({"plugins/codex/" + name: codex.read(name) for name in codex.namelist()})
+                    branch = output / "codex"
+                    actual = {path.relative_to(branch).as_posix(): path.read_bytes()
+                              for path in branch.rglob("*") if path.is_file()}
+                    self.assertEqual(actual.keys(), expected.keys())
+                    for name, data in expected.items():
+                        self.assertEqual(actual[name], data, name)
+                    prefix = "agents-marketplace/plugins/codex/"
+                    for path in source.namelist():
+                        if path.startswith(prefix + "skills/"):
+                            self.assertEqual(source.read(path), codex.read(path.removeprefix(prefix)))
+            claude = output / "claude"
+            manifest = json.loads((claude / ".claude-plugin/plugin.json").read_text())
+            self.assertEqual(manifest["version"], self.version[1:])
+            self.assertIn(commit, manifest["documentationUrl"])
+            self.assertTrue((claude / manifest["icon"]).is_file())
+            self.assertEqual(len(list((claude / "agents").glob("*.md"))), 14)
+            second = root / "second"
+            prepare_directories.prepare(marketplace, second, self.version, commit)
+            self.assertEqual((output / codex_zip).read_bytes(), (second / codex_zip).read_bytes())
+
+    def test_directory_packaging_rejects_a_build_for_another_version(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            marketplace = root / "agents-plugins.zip"
+            marketplace.write_bytes(self.package())
+            output = root / "directory"
+            with self.assertRaisesRegex(ValueError, "manifest does not match"):
+                prepare_directories.prepare(marketplace, output, "v9.9.9", "a" * 40)
+            self.assertFalse(output.exists())
+
+    def test_rejects_a_catalog_that_points_outside_the_codex_bundle(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            marketplace = root / "agents-plugins.zip"
+            with ZipFile(io.BytesIO(self.package())) as source, ZipFile(marketplace, "w") as wrong:
+                for entry in source.infolist():
+                    data = source.read(entry)
+                    if entry.filename == "agents-marketplace/.agents/plugins/marketplace.json":
+                        data = data.replace(b"./plugins/codex", b"./plugins/claude")
+                    wrong.writestr(entry, data)
+            with self.assertRaisesRegex(ValueError, "unexpected Codex marketplace entry"):
+                prepare_directories.prepare(marketplace, root / "directory", self.version, "a" * 64)
+            self.assertFalse((root / "directory").exists())

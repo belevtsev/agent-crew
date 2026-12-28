@@ -1,0 +1,28 @@
+{
+  "schema_version": 1,
+  "diagram_type": "tree",
+  "meta": {
+    "title": "Who does what on the team?",
+    "locale": "en",
+    "quality_profile": "showcase",
+    "output": "team-map.html"
+  },
+  "layout": { "direction": "right", "gapX": 58, "gapY": 24, "nodeMaxW": 290 },
+  "nodes": [
+    { "id": "main", "label": "Main session", "sublabel": "Up to 6 specialists at once" },
+    { "id": "explore", "parent": "main", "label": "Understand" },
+    { "id": "build", "parent": "main", "label": "Implement" },
+    { "id": "check", "parent": "main", "label": "Verify" },
+    { "id": "services", "parent": "main", "label": "Collaborate" },
+    { "id": "write", "parent": "main", "label": "Document" },
+
+    { "id": "search", "parent": "explore", "label": "lookup · context_explorer", "sublabel": "Find symbols and trace behavior" },
+    { "id": "design", "parent": "explore", "label": "architect · debugger", "sublabel": "Design fixes and isolate failures" },
+    { "id": "code", "parent": "build", "label": "coder · coder_pro", "sublabel": "Handle local or complex changes" },
+    { "id": "tests", "parent": "check", "label": "verifier", "sublabel": "Run checks on the target revision" },
+    { "id": "review", "parent": "check", "label": "reviewer · risk_reviewer", "sublabel": "Check correctness and failure modes" },
+    { "id": "issues", "parent": "services", "label": "jira · jira_writer", "sublabel": "Manage issues and draft updates" },
+    { "id": "pulls", "parent": "services", "label": "github", "sublabel": "Check pull requests and CI" },
+    { "id": "docs", "parent": "write", "label": "docs_writer · diagram_writer", "sublabel": "Write guides and draw diagrams" }
+  ]
+}

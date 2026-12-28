@@ -1,0 +1,289 @@
+"""Exercise the bundled Archify skill in disposable client profiles."""
+
+from __future__ import annotations
+
+import json
+import os
+from pathlib import Path
+import shutil
+import signal
+import subprocess
+import sys
+import tarfile
+import tempfile
+import time
+import unittest
+from xml.etree import ElementTree
+
+from test_installer import BUILD, FIRST, ROOT, SH, SYSTEM_PATH, digest, executable, kill_group, path_snapshot
+
+
+SPEC = Path("docs/diagrams/slip-lookup.archify.json")
+HTML = Path("docs/diagrams/slip-lookup.html")
+SVG = HTML.with_suffix(".svg")
+LAUNCHER = Path("bin/archify.mjs")
+RUNTIME = Path("runtime.tar.gz")
+
+
+class ArchifyInstallerTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls) -> None:
+        temporary = tempfile.TemporaryDirectory(prefix="agents archify release ")
+        cls.addClassCleanup(temporary.cleanup)
+        root = Path(temporary.name).resolve()
+        cls.release = root / "built release"
+        subprocess.run(
+            [sys.executable, str(BUILD), "--version", FIRST, "--output", str(cls.release)],
+            cwd=ROOT, env={"HOME": str(root), "TMPDIR": str(root), "PATH": SYSTEM_PATH, "LC_ALL": "C"},
+            check=True, capture_output=True, text=True, timeout=40,
+        )
+
+    def setUp(self) -> None:
+        temporary = tempfile.TemporaryDirectory(prefix="agents archify profile ")
+        self.addCleanup(temporary.cleanup)
+        self.root = Path(temporary.name).resolve()
+        self.home = self.root / "home profile"
+        self.state = self.root / "installer state"
+        self.tmp = self.root / "runtime temp"
+        self.commands = self.root / "commands"
+        self.skills = {
+            "codex": self.home / ".agents/skills/archify",
+            "claude": self.home / ".claude/skills/archify",
+        }
+        for directory in (self.home, self.state, self.tmp, self.commands):
+            directory.mkdir()
+        self.network_marker = self.root / "unexpected network attempt"
+        self.env = {
+            "HOME": str(self.home),
+            "XDG_STATE_HOME": str(self.state),
+            "TMPDIR": str(self.tmp),
+            "PATH": f"{self.commands}:{SYSTEM_PATH}",
+            "LC_ALL": "C",
+            "AGENTS_TEST_BLOCKED_NETWORK": str(self.network_marker),
+        }
+        for name in ("curl", "npm", "npx"):
+            executable(
+                self.commands / name,
+                '#!/bin/sh\nprintf "%s\\n" "$0" > "$AGENTS_TEST_BLOCKED_NETWORK"\nexit 43\n',
+            )
+
+    def tearDown(self) -> None:
+        self.assertFalse(self.network_marker.exists(), "An offline Archify test attempted a download")
+
+    def run_command(
+        self, command: list[str], *, cwd: Path, success: bool = True,
+    ) -> subprocess.CompletedProcess[str]:
+        with subprocess.Popen(
+            command, cwd=cwd, env=self.env, text=True, stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE, start_new_session=True,
+        ) as process:
+            try:
+                stdout, stderr = process.communicate(timeout=40)
+            except subprocess.TimeoutExpired:
+                kill_group(process)
+                stdout, stderr = process.communicate(timeout=5)
+                self.fail(f"Command timed out: {command!r}\n{stdout}{stderr}")
+        details = f"{command!r} exited {process.returncode}\n{stdout}{stderr}"
+        if success:
+            self.assertEqual(process.returncode, 0, details)
+        else:
+            self.assertNotEqual(process.returncode, 0, details)
+        return subprocess.CompletedProcess(command, process.returncode, stdout, stderr)
+
+    def install(self, *args: str, success: bool = True) -> subprocess.CompletedProcess[str]:
+        command = [SH, str(self.release / "install.sh"), "--target", "both"]
+        if "--rollback" not in args:
+            command.extend(("--bundle", str(self.release / "agents.tar.gz")))
+        return self.run_command([*command, *args], cwd=self.root, success=success)
+
+    def use_node(self) -> None:
+        node = shutil.which("node")
+        if node is None:
+            self.skipTest("Archify runtime integration requires Node.js")
+        (self.commands / "node").symlink_to(Path(node).resolve())
+        self.assertIsNone(shutil.which("archify", path=self.env["PATH"]))
+
+    def project(self, target: str) -> Path:
+        root = self.root / f"{target} project"
+        source = root / SPEC
+        source.parent.mkdir(parents=True)
+        shutil.copyfile(ROOT / SPEC, source)
+        return root
+
+    def test_both_native_installations_validate_and_render_offline(self) -> None:
+        self.use_node()
+        self.install()
+        install_check = self.install("--check")
+        export_args = ["export-svg", "sequence", str(SPEC), str(SVG),
+                       "--theme", "light", "--quality", "showcase", "--json"]
+        guide = (ROOT / "docs/tools.md").read_text(encoding="utf-8")
+        self.assertIn('node "$archify" ' + " ".join(export_args), " ".join(guide.replace("\\\n", "").split()))
+        rendered = {}
+        for target, skill in self.skills.items():
+            with self.subTest(client=target):
+                self.assertIn("name: archify\n", (skill / "SKILL.md").read_text(encoding="utf-8"))
+                role = "diagram_writer" if target == "codex" else "diagram-writer"
+                row = next(line.split("\t") for line in install_check.stdout.splitlines()
+                           if line.startswith(f"{target}\t{role}\t"))
+                self.assertEqual(row[4:6], ["matches-release", "-"])
+                project = self.project(target)
+                source = (project / SPEC).read_bytes()
+                cli = ["node", str(skill / LAUNCHER)]
+                validation = self.run_command(
+                    [*cli, "validate", "sequence", str(SPEC), "--quality", "showcase", "--json"],
+                    cwd=project,
+                )
+                receipt = json.loads(validation.stdout)
+                self.assertIs(receipt["ok"], True)
+                self.assertEqual(receipt["type"], "sequence")
+                self.assertEqual(receipt["composition"]["profile"], "showcase")
+                self.assertEqual(receipt["candidate"]["sha256"], digest((project / SPEC).read_bytes()))
+                self.assertFalse((project / HTML).exists())
+                self.run_command([*cli, "render", "sequence", str(SPEC), "--quality", "showcase"], cwd=project)
+                artifact = (project / HTML).read_bytes()
+                for content in (b"<!doctype html>", b"<svg", b"Packing slips on demand", b"Request packing slip"):
+                    self.assertIn(content.lower(), artifact.lower())
+                rendered[target] = digest(artifact)
+                result = self.run_command([*cli, *export_args], cwd=project)
+                export = json.loads(result.stdout)
+                self.assertIs(export["ok"], True)
+                self.assertEqual(export["command"], "export-svg")
+                output, = export["outputs"]
+                self.assertEqual(output["theme"], "light")
+                self.assertEqual(Path(output["path"]), project / SVG)
+                self.assertEqual(output["sha256"], digest((project / SVG).read_bytes()))
+                svg = ElementTree.parse(project / SVG)
+                labels = {node.text for node in svg.iter("{http://www.w3.org/2000/svg}text")}
+                spec = json.loads(source)
+                for item in spec["participants"] + spec["messages"]:
+                    self.assertIn(item["label"], labels)
+                edges = [(node.get("data-composition-edge-from"), node.get("data-composition-edge-to"))
+                         for node in svg.iter() if node.get("marker-end") and node.get("data-composition-edge-from")]
+                self.assertEqual(edges, [(item["from"], item["to"]) for item in spec["messages"]])
+                self.assertEqual((project / SPEC).read_bytes(), source)
+        if len(rendered) == 2:
+            self.assertEqual(rendered["codex"], rendered["claude"])
+        self.assertEqual(list(self.tmp.iterdir()), [])
+
+    def test_both_installed_launchers_expose_unmodified_upstream_notices(self) -> None:
+        self.use_node()
+        self.install()
+        with tarfile.open(ROOT / "skills/archify" / RUNTIME) as runtime:
+            for target, skill in self.skills.items():
+                for name in ("LICENSE", "LICENSE-MIT", "NOTICE", "THIRD_PARTY_NOTICES.md"):
+                    with self.subTest(client=target, name=name):
+                        result = self.run_command(
+                            ["node", str(skill / LAUNCHER), "--reference", name], cwd=self.root,
+                        )
+                        self.assertEqual(result.stdout.encode(), runtime.extractfile(name).read())
+        self.assertEqual(list(self.tmp.iterdir()), [])
+
+    def test_runtime_corruption_blocks_render_and_installer_check(self) -> None:
+        self.use_node()
+        self.install()
+        skill = self.skills["codex"]
+        runtime = skill / RUNTIME
+        with runtime.open("r+b") as archive:
+            self.assertEqual(archive.read(2), b"\x1f\x8b")
+            # Alter the gzip timestamp, so extraction would still succeed without the checksum check.
+            archive.seek(4)
+            timestamp = archive.read(1)[0]
+            archive.seek(4)
+            archive.write(bytes([timestamp ^ 1]))
+        project = self.project("codex")
+        render = self.run_command(
+            ["node", str(skill / LAUNCHER), "render", "sequence", str(SPEC)], cwd=project, success=False,
+        )
+        self.assertIn("runtime checksum mismatch", render.stderr)
+        self.assertFalse((project / HTML).exists())
+        self.assertEqual(list(self.tmp.iterdir()), [])
+        checked = self.install("--check", success=False)
+        self.assertIn(f"differs from release {runtime}", checked.stdout + checked.stderr)
+
+    def interrupt_launcher(self, *args: str) -> None:
+        ready = self.root / "child ready"
+        received = self.root / "child signal"
+        environment = self.env | {"ARCHIFY_TEST_READY": str(ready), "ARCHIFY_TEST_SIGNAL": str(received)}
+        with subprocess.Popen(
+            ["node", str(self.skills["codex"] / LAUNCHER), *args],
+            cwd=self.root, env=environment, text=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+            start_new_session=True,
+        ) as process:
+            try:
+                deadline = time.monotonic() + 10
+                while not ready.exists() and process.poll() is None and time.monotonic() < deadline:
+                    time.sleep(0.02)
+                self.assertTrue(ready.exists(), "Launcher child never reached its readiness marker")
+                self.assertEqual(len(list(self.tmp.glob("agents-archify-*"))), 1)
+                process.send_signal(signal.SIGTERM)
+                try:
+                    stdout, stderr = process.communicate(timeout=3)
+                except subprocess.TimeoutExpired:
+                    self.fail("Signalling only the launcher left its child running")
+                self.assertEqual(process.returncode, -signal.SIGTERM, stdout + stderr)
+                self.assertEqual(received.read_text(encoding="utf-8"), "SIGTERM")
+                self.assertEqual(list(self.tmp.iterdir()), [])
+            finally:
+                kill_group(process)
+                process.communicate(timeout=5)
+
+    def test_termination_reaches_the_packaged_cli_before_removing_the_runtime(self) -> None:
+        self.use_node()
+        self.install()
+        preload = self.root / "hold CLI.cjs"
+        preload.write_text(
+            """const fs = require('node:fs');
+if (process.argv[1]?.startsWith(`${process.env.TMPDIR}/agents-archify-`)) {
+  process.once('SIGTERM', () => {
+    if (fs.existsSync(process.argv[1])) fs.writeFileSync(process.env.ARCHIFY_TEST_SIGNAL, 'SIGTERM');
+    process.exit(0);
+  });
+  setInterval(() => {}, 1000);
+  fs.writeFileSync(process.env.ARCHIFY_TEST_READY, 'ready');
+}
+""",
+            encoding="utf-8",
+        )
+        self.env["NODE_OPTIONS"] = f'--require="{preload}"'
+        self.interrupt_launcher("doctor")
+
+    def test_termination_reaches_tar_and_removes_an_incomplete_runtime(self) -> None:
+        self.use_node()
+        self.install()
+        executable(
+            self.commands / "tar",
+            """#!/bin/sh
+trap 'printf SIGTERM > "$ARCHIFY_TEST_SIGNAL"; exit 0' TERM
+printf partial > "$4/partial"
+printf ready > "$ARCHIFY_TEST_READY"
+while :; do sleep 0.1; done
+""",
+        )
+        self.interrupt_launcher("--reference")
+
+    def test_local_skill_conflicts_require_replace_and_rollback_restores_them(self) -> None:
+        for skill in self.skills.values():
+            (skill / LAUNCHER).parent.mkdir(parents=True)
+            (skill / "SKILL.md").write_text("---\nname: archify\ndescription: Personal skill\n---\n", encoding="utf-8")
+            executable(skill / LAUNCHER, "console.log('Personal Archify');\n")
+            (skill / "personal.md").write_text("Keep my diagram conventions.\n", encoding="utf-8")
+        before = path_snapshot(self.home)
+        conflict = self.install(success=False)
+        for skill in self.skills.values():
+            self.assertIn(f"Unmanaged file differs at {skill / 'SKILL.md'}", conflict.stdout + conflict.stderr)
+        self.assertEqual(path_snapshot(self.home), before)
+
+        self.install("--replace")
+        known_time = 1_650_000_000_000_000_000
+        managed = [skill / name for skill in self.skills.values() for name in ("SKILL.md", LAUNCHER, RUNTIME)]
+        for skill in self.skills.values():
+            self.assertEqual((skill / "personal.md").read_text(encoding="utf-8"), "Keep my diagram conventions.\n")
+            self.assertNotIn(b"Personal Archify", (skill / LAUNCHER).read_bytes())
+        for path in managed:
+            os.utime(path, ns=(known_time, known_time))
+        self.install()
+        for path in managed:
+            self.assertEqual(path.stat().st_mtime_ns, known_time, f"Rewrote unchanged file at {path}")
+
+        self.install("--rollback")
+        self.assertEqual(path_snapshot(self.home), before)
