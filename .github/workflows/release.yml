@@ -14,7 +14,7 @@ concurrency:
 
 jobs:
   validate:
-    if: github.repository == 'belevtsev/agents-crew' && github.ref == 'refs/heads/main'
+    if: github.repository == 'belevtsev/agent-crew' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 12
     permissions:
@@ -59,7 +59,7 @@ jobs:
           {
             echo "version=$version"
             echo "script=$(sha256sum "$RUNNER_TEMP/dist/install.sh" | cut -d ' ' -f 1)"
-            echo "archive=$(sha256sum "$RUNNER_TEMP/dist/agents.tar.gz" | cut -d ' ' -f 1)"
+            echo "archive=$(sha256sum "$RUNNER_TEMP/dist/agent-crew.tar.gz" | cut -d ' ' -f 1)"
           } >> "$GITHUB_OUTPUT"
       - name: Rehearse an upgrade from the pinned predecessor in disposable homes
         env:
@@ -75,7 +75,7 @@ jobs:
           name: verified-${{ github.run_id }}-${{ github.run_attempt }}
           path: |
             ${{ runner.temp }}/dist/install.sh
-            ${{ runner.temp }}/dist/agents.tar.gz
+            ${{ runner.temp }}/dist/agent-crew.tar.gz
           retention-days: 3
           if-no-files-found: error
 
@@ -105,7 +105,7 @@ jobs:
         run: |
           set -euo pipefail
           [[ "$VERSION" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
-          printf '%s  %s\n' "$INSTALLER_SHA" dist/install.sh "$ARCHIVE_SHA" dist/agents.tar.gz | sha256sum -c -
+          printf '%s  %s\n' "$INSTALLER_SHA" dist/install.sh "$ARCHIVE_SHA" dist/agent-crew.tar.gz | sha256sum -c -
           repo="repos/$GH_REPO"
           verify_main() {
             test "$(gh api "$repo" --jq .visibility)" = public
@@ -139,31 +139,23 @@ jobs:
                 .draft == $draft and .prerelease == false and (.assets | type == "array"))'
           }
           verify_assets() {
-            jq -e --arg s "sha256:$1" --arg a "sha256:$2" '
+            # v1.0.2 predates the project rename. Remove its archive name here, in
+            # release_context.py and in verify_public.sh after the next release.
+            local archive=agent-crew.tar.gz
+            if [ "${3-}" = v1.0.2 ]; then archive=agents.tar.gz; fi
+            jq -e --arg s "sha256:$1" --arg a "sha256:$2" --arg archive "$archive" '
               (.assets | type == "array" and length == 2) and
               any(.assets[]; .name == "install.sh" and .state == "uploaded" and .digest == $s) and
-              any(.assets[]; .name == "agents.tar.gz" and .state == "uploaded" and .digest == $a)' >/dev/null
+              any(.assets[]; .name == $archive and .state == "uploaded" and .digest == $a)' >/dev/null
           }
           read_uploaded() { read_release | verify_assets "$INSTALLER_SHA" "$ARCHIVE_SHA"; }
           read_unique_release() {
             list_releases | jq -e --argjson id "$id" 'length == 1 and .[0].id == $id' >/dev/null
           }
           verify_previous_latest() {
-            if [ "$VERSION" = v1.0.2 ]; then
-              # The upgrade uses the last standalone installer. Guard Crew's
-              # own plugin-only predecessor again at the point of promotion.
-              test "$PREVIOUS" = belevtsev/agents@v1.2.2 || return 1
-              test "$(gh api "$repo/git/ref/tags/v1.0.1" --jq .object.sha)" = \
-                99dc74b891148a5e491b1bebbd157ccc6ec9cfbb || return 1
-              gh api "$repo/releases/latest" | jq -e '
-                .id == 501135988 and .tag_name == "v1.0.1" and
-                .draft == false and .prerelease == false and
-                (.published_at | type == "string" and length > 0) and .assets == []' >/dev/null
-              return $?
-            fi
             gh api "$repo/releases/latest" | jq -ce --arg tag "$PREVIOUS" '
               select(.tag_name == $tag and .draft == false and .prerelease == false and .immutable == true)' |
-              verify_assets "$PREVIOUS_SCRIPT" "$PREVIOUS_ARCHIVE"
+              verify_assets "$PREVIOUS_SCRIPT" "$PREVIOUS_ARCHIVE" "$PREVIOUS"
           }
           read_latest() {
             gh api "$repo/releases/latest" | jq -ce --argjson id "$id" --arg tag "$VERSION" '
@@ -206,7 +198,7 @@ jobs:
               echo "SHA-256"
               echo
               echo "    $INSTALLER_SHA  install.sh"
-              echo "    $ARCHIVE_SHA  agents.tar.gz"
+              echo "    $ARCHIVE_SHA  agent-crew.tar.gz"
             } > notes.md
             release=$(gh api --method POST "$repo/releases" -f tag_name="$VERSION" \
               -f target_commitish="$GITHUB_SHA" -f name="$VERSION" -F body=@notes.md \
@@ -224,7 +216,7 @@ jobs:
             [.body | split("\n")[] | select(startswith("Previous release "))] == [$note]
           ' <<< "$release" >/dev/null
           if [ "$draft" = true ]; then
-            for asset in install.sh agents.tar.gz; do
+            for asset in install.sh agent-crew.tar.gz; do
               if ! jq -e --arg name "$asset" 'any(.assets[]; .name == $name)' <<< "$release" >/dev/null; then
                 printf 'Authorization: Bearer %s\n' "$GH_TOKEN" |
                   curl -q --fail --silent --show-error --proto '=https' --connect-timeout 15 --max-time 120 \
@@ -297,11 +289,11 @@ jobs:
           set -euo pipefail
           build="$RUNNER_TEMP/plugin-build"
           python tools/build.py --version "$VERSION" --output "$build"
-          printf '%s  %s\n' "$INSTALLER_SHA" "$build/install.sh" "$ARCHIVE_SHA" "$build/agents.tar.gz" |
+          printf '%s  %s\n' "$INSTALLER_SHA" "$build/install.sh" "$ARCHIVE_SHA" "$build/agent-crew.tar.gz" |
             sha256sum -c -
-          python tools/prepare_directories.py --package "$build/agents-plugins.zip" \
+          python tools/prepare_directories.py --package "$build/agent-crew-plugins.zip" \
             --version "$VERSION" --commit "$GITHUB_SHA" --output "$RUNNER_TEMP/directories"
-          unzip -tq "$RUNNER_TEMP/directories/agents-codex-$VERSION.zip"
+          unzip -tq "$RUNNER_TEMP/directories/agent-crew-codex-$VERSION.zip"
       - name: Confirm the published release before exposing the Codex ZIP
         env:
           GH_TOKEN: ${{ github.token }}
@@ -309,7 +301,7 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: codex-directory-${{ needs.validate.outputs.version }}
-          path: ${{ runner.temp }}/directories/agents-codex-${{ needs.validate.outputs.version }}.zip
+          path: ${{ runner.temp }}/directories/agent-crew-codex-${{ needs.validate.outputs.version }}.zip
           retention-days: 30
           if-no-files-found: error
       - name: Run Claude’s directory validator
@@ -345,7 +337,7 @@ jobs:
               args+=(-p "$ref")
             fi
             commit=$(git -C "$repo" commit-tree "${args[@]}" \
-              -m "Stage Agents $VERSION for ${ref##*/}" -m "Released source at $GITHUB_SHA")
+              -m "Stage Agent Crew $VERSION for ${ref##*/}" -m "Released source at $GITHUB_SHA")
             git -C "$repo" diff-tree --root --check "$commit"
             git -C "$repo" update-ref "$ref" "$commit"
           }

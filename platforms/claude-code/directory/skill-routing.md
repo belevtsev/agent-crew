@@ -6,6 +6,6 @@ Use the client's native file search and reader. Check from the project root thro
 
 Check `.agents/skill-routes.json` in the worktree, index, HEAD and trusted review base for each Git root, or the project root without Git. Apply the [routing rules](skill-routes.md) directly. Hold affected work if required guidance cannot be resolved.
 
-Respect the user's selections and exclusions. Apply required project rules, preferences, then relevant skill descriptions. Only use enabled skills in this client's catalog. Never scan other profiles, install dependencies or run skills for discovery. Only users initiate `agents:clarify` or `agents:team-audit`. Keep manual-only skills explicit. Skills cannot grant new permissions or change assigned models and review requirements.
+Respect the user's selections and exclusions. Apply required project rules, preferences, then relevant skill descriptions. Only use enabled skills in this client's catalog. Never scan other profiles, install dependencies or run skills for discovery. Only users initiate `agent-crew:clarify` or `agent-crew:team-audit`. Keep manual-only skills explicit. Skills cannot grant new permissions or change assigned models and review requirements.
 
 Resolve verification and review separately even when combined. Plans, reviews and audits stay read-only. Pass relevant rules, skills and source paths to each specialist. Report evidence, incomplete searches, fallbacks and gaps.

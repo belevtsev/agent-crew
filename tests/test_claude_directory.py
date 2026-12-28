@@ -19,7 +19,7 @@ class ClaudeDirectory(unittest.TestCase):
         cls.version = "v3.14.15"
         cls.commit = "a" * 64
         cls.root = Path(cls.enterClassContext(tempfile.TemporaryDirectory()))
-        cls.package = cls.root / "agents-plugins.zip"
+        cls.package = cls.root / "agent-crew-plugins.zip"
         cls.package.write_bytes(build.plugin_archive(cls.version, build.payload()))
         cls.output = cls.root / "output"
         prepare_directories.prepare(cls.package, cls.output, cls.version, cls.commit)
@@ -41,7 +41,7 @@ class ClaudeDirectory(unittest.TestCase):
                 self.assertNotIn("\x00", content.decode())
         for client in ("codex", "claude"):
             with ZipFile(self.package) as source:
-                prefix = f"agents-marketplace/plugins/{client}/skills/"
+                prefix = f"agent-crew-marketplace/plugins/{client}/skills/"
                 for path in ("archify/runtime.tar.gz", "archify/bin/archify.mjs",
                              "coding-team/scripts/candidate.sh", "coding-team/scripts/push-scope.sh"):
                     data = source.read(prefix + path)
@@ -58,15 +58,15 @@ class ClaudeDirectory(unittest.TestCase):
         with ZipFile(self.package) as source:
             for path in skills | agents:
                 with self.subTest(path=path):
-                    old = source.read("agents-marketplace/plugins/claude/" + path)
+                    old = source.read("agent-crew-marketplace/plugins/claude/" + path)
                     before = yaml.safe_load(old.split(b"---\n", 2)[1])
                     after = yaml.safe_load(self.files[path].split(b"---\n", 2)[1])
                     for fields in (before, after):
                         self.assertTrue(fields.pop("description").strip())
                     self.assertEqual(before, after)
-        self.assertIn(b"agents-crew:diagram-writer", self.files["skills/coding-team/SKILL.md"])
+        self.assertIn(b"agent-crew:diagram-writer", self.files["skills/coding-team/SKILL.md"])
         self.assertIn(b"The coordinator is orchestration-only.", self.files["skills/coding-team/SKILL.md"])
-        self.assertIn(b"agents-crew:archify", self.files["agents/diagram-writer.md"])
+        self.assertIn(b"agent-crew:archify", self.files["agents/diagram-writer.md"])
 
     def test_instructions_are_self_contained_without_installed_helpers(self):
         for name, content in self.files.items():
@@ -93,23 +93,23 @@ class ClaudeDirectory(unittest.TestCase):
                 self.assertIn(rule, review)
         self.assertIn(b"lease", self.files["agents/github.md"])
         self.assertIn(b"remote readback", self.files["agents/github.md"])
-        self.assertIn(b"agents-crew:github", self.files["skills/coding-team/references/operations.md"])
+        self.assertIn(b"agent-crew:github", self.files["skills/coding-team/references/operations.md"])
 
     def test_listing_has_no_automatic_execution_or_remote_service(self):
         manifest = json.loads(self.files[".claude-plugin/plugin.json"])
-        self.assertEqual(manifest["name"], "agents-crew")
-        self.assertEqual(manifest["displayName"], "Agents Crew")
-        self.assertEqual(manifest["repository"], "https://github.com/belevtsev/agents-crew")
+        self.assertEqual(manifest["name"], "agent-crew")
+        self.assertEqual(manifest["displayName"], "Agent Crew")
+        self.assertEqual(manifest["repository"], "https://github.com/belevtsev/agent-crew")
         self.assertEqual(manifest["version"], self.version[1:])
         self.assertEqual(manifest["privacyPolicyUrl"],
-                         "https://github.com/belevtsev/agents-crew/blob/main/PRIVACY.md")
+                         "https://github.com/belevtsev/agent-crew/blob/main/PRIVACY.md")
         self.assertEqual(manifest["license"], "MIT")
         self.assertEqual(self.files["LICENSE"], (build.ROOT / "LICENSE").read_bytes())
         self.assertEqual(manifest["icon"], "./icon.png")
         self.assertFalse({"hooks", "mcpServers", "lspServers", "commands", "mods"} & manifest.keys())
         readme = self.files["README.md"].decode()
-        self.assertTrue(readme.startswith("# Agents Crew\n"))
-        self.assertIn("/agents-crew:coding-team Ask agents-crew:lookup", readme)
+        self.assertTrue(readme.startswith("# Agent Crew\n"))
+        self.assertIn("/agent-crew:coding-team Ask agent-crew:lookup", readme)
         for name, content in self.files.items():
             if name.endswith(".md"):
                 self.assertNotRegex(content, rb"(?<![a-zA-Z0-9_-])agents:", name)
@@ -118,7 +118,7 @@ class ClaudeDirectory(unittest.TestCase):
             self.assertIn(term, readme)
 
     def test_rejects_unexpected_execution_surfaces_in_source(self):
-        prefix = "agents-marketplace/plugins/claude/"
+        prefix = "agent-crew-marketplace/plugins/claude/"
         for target, extra in (("hooks/hooks.json", b'{"hooks":{}}'),
                               (".claude-plugin/plugin.json", None),
                               ("skills/clarify/SKILL.md", b"\n!`echo surprise`\n"),

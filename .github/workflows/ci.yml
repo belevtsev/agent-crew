@@ -71,6 +71,6 @@ jobs:
           python tools/release_gate.py preflight --commit "$GITHUB_SHA" \
             --candidate "$RUNNER_TEMP/dist" --baseline "$RUNNER_TEMP/control"
           python tools/build.py --version "$(cat VERSION)" --output "$RUNNER_TEMP/repeat"
-          cmp "$RUNNER_TEMP/dist/agents.tar.gz" "$RUNNER_TEMP/repeat/agents.tar.gz"
+          cmp "$RUNNER_TEMP/dist/agent-crew.tar.gz" "$RUNNER_TEMP/repeat/agent-crew.tar.gz"
           cmp "$RUNNER_TEMP/dist/install.sh" "$RUNNER_TEMP/repeat/install.sh"
           sh -n "$RUNNER_TEMP/dist/install.sh"

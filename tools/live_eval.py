@@ -46,7 +46,7 @@ ROOT_DEFAULTS = {
     "codex": {"balanced": ("gpt-6.1-terra", "high"), "premium": ("gpt-6.3-astra", "max")},
     "claude": {"balanced": ("claude-sonnet-5-6", "high"), "premium": ("claude-opus-5-6", "xhigh")},
 }
-CLAUDE_RULES = Path("rules/belevtsev-agents.md")
+CLAUDE_RULES = Path("rules/agent-crew.md")
 WORKSPACE_GUIDANCE = (
     "# Disposable evaluation repository\n\n"
     "The synthetic acceptance criteria and allowed paths come from the task. "
@@ -1163,7 +1163,7 @@ def evaluate(args: argparse.Namespace, report: dict[str, Any]) -> int:
     variants = [("balanced", args.installer.resolve(strict=True), args.bundle.resolve(strict=True))]
     if args.baseline_bundle is not None:
         variants.append(("premium", args.baseline_installer.resolve(strict=True), args.baseline_bundle.resolve(strict=True)))
-    with tempfile.TemporaryDirectory(prefix="agents-live-") as temp:
+    with tempfile.TemporaryDirectory(prefix="agent-crew-live-") as temp:
         root = Path(temp)
         for name, installer, bundle in variants:
             roles = preflight(args.client, setup_environment(root / f"preflight-{name}"), installer, bundle, name)

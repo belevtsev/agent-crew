@@ -162,7 +162,7 @@ def evaluate(args: argparse.Namespace, report: dict[str, Any]) -> int:
     def stage(workspace: Path, env: dict[str, str]) -> None:
         batch.update(prepare(workspace, env))
 
-    with tempfile.TemporaryDirectory(prefix="agents-story-eval-") as temp:
+    with tempfile.TemporaryDirectory(prefix="agent-crew-story-eval-") as temp:
         root = Path(temp)
         if not args.live:
             env = live_eval.setup_environment(root / "preflight")

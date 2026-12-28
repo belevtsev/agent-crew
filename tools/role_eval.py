@@ -204,7 +204,7 @@ def evaluate(args: argparse.Namespace, report: dict[str, Any]) -> int:
     selected = args.role or list(CASES)
     if CASES.keys() != live_eval.ROLES:
         raise live_eval.EvaluationError("The decision cases do not cover the native catalog")
-    with tempfile.TemporaryDirectory(prefix="agents-role-eval-") as temp:
+    with tempfile.TemporaryDirectory(prefix="agent-crew-role-eval-") as temp:
         root = Path(temp)
         live_eval.preflight(args.client, live_eval.setup_environment(root / "preflight"), installer, bundle)
         if not args.live:

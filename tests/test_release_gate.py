@@ -125,7 +125,7 @@ class ReleaseGateTests(fixture.ReleaseFixture):
         self.assertEqual(result["commit"], self.commit)
         self.assertEqual(result["coverage"], {"codex": True, "claude": True})
         self.assertEqual(result["candidate"]["bundle_sha256"],
-                         fixture.gate.digest(self.arguments.candidate / "agents.tar.gz"))
+                         fixture.gate.digest(self.arguments.candidate / "agent-crew.tar.gz"))
         self.assertNotIn(b'"runs"', checked.stdout)
         self.assertNotIn(fixture.SENSITIVE.encode(), checked.stdout)
 
@@ -243,7 +243,7 @@ class ReleaseGateTests(fixture.ReleaseFixture):
         ]
         passed = subprocess.run(args, capture_output=True)
         self.assertEqual(passed.returncode, 0, passed.stderr)
-        (self.arguments.baseline / "agents.tar.gz").write_bytes(b"invalid")
+        (self.arguments.baseline / "agent-crew.tar.gz").write_bytes(b"invalid")
         self.rejected(subprocess.run(args, capture_output=True), "assets_unreadable_or_invalid")
 
     def test_commit_preflight_binds_checkout_and_both_packages(self):

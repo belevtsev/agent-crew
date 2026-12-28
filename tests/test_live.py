@@ -335,7 +335,7 @@ class NativeFixtureTests(unittest.TestCase):
                 "model": "claude-sonnet-5-6", "effortLevel": "high",
                 "modelSettings": {"claude-sonnet-5-6": {"effortLevel": "medium"}},
             }))
-            installer, bundle = root / "install.sh", root / "agents.tar.gz"
+            installer, bundle = root / "install.sh", root / "agent-crew.tar.gz"
             with patch("live_eval.command_exit", return_value=0) as command_exit:
                 with self.assertRaisesRegex(EvaluationError, "unexpected coordinator defaults"):
                     preflight("claude", env, installer, bundle)

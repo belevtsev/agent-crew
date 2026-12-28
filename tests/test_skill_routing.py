@@ -402,13 +402,13 @@ class RoutingTests(unittest.TestCase):
                     self.assertEqual(stages["review"]["blocked"], [expected])
 
     def test_rejects_plugin_qualified_bundled_skills_without_blocking_other_plugins(self):
-        self.write(rule(".", "other:coding-team"), rule(".", "agents:extra"))
-        selected = self.resolve(".", "other:coding-team", "agents:extra")
-        self.assertEqual(selected["stages"]["review"]["preferred"], ["other:coding-team", "agents:extra"])
+        self.write(rule(".", "other:coding-team"), rule(".", "agent-crew:extra"))
+        selected = self.resolve(".", "other:coding-team", "agent-crew:extra")
+        self.assertEqual(selected["stages"]["review"]["preferred"], ["other:coding-team", "agent-crew:extra"])
         for name in build.SKILLS:
             with self.subTest(name=name):
-                self.write(rule(".", "agents:" + name))
-                self.resolve(".", "agents:" + name, valid=False)
+                self.write(rule(".", "agent-crew:" + name))
+                self.resolve(".", "agent-crew:" + name, valid=False)
 
     def test_reject_invalid_inputs_before_emitting_a_partial_plan(self):
         for scope in ("/external", "..", "a/../b", "", "dir/*", "foo//bar", "dir\\file", "./dir"):

@@ -1,6 +1,6 @@
-# Agents Crew privacy policy
+# Agent Crew privacy policy
 
-Agents Crew provides skills and role instructions for Codex and Claude. The plugins have no telemetry and use no project-operated service to receive or retain workflow data.
+Agent Crew provides skills and role instructions for Codex and Claude. The plugins have no telemetry and use no project-operated service to receive or retain workflow data.
 
 ## Workspace and client data
 
@@ -10,4 +10,4 @@ The workflows may read files, Git history, test output, and other project contex
 
 When you request work that uses GitHub or Jira, the client may use your existing connections or command-line tools to read or send relevant project data. Those services process and retain the data under their own settings and terms. The plugins supply no GitHub or Jira credentials and no built-in remote server. The Claude directory package also contains no hooks, executable helpers, or automatic downloads.
 
-For general privacy questions, open a [GitHub issue](https://github.com/belevtsev/agents-crew/issues). Avoid posting personal information or private project data there.
+For general privacy questions, open a [GitHub issue](https://github.com/belevtsev/agent-crew/issues). Avoid posting personal information or private project data there.

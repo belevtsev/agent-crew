@@ -6,7 +6,7 @@ Run from the approved checkout:
         --commit SHA --output FILE
 
 The reports are codex.json and claude.json from tools/live_eval.py --suite full.
-Both asset directories contain install.sh and agents.tar.gz. CI runs the
+Both asset directories contain install.sh and agent-crew.tar.gz. CI runs the
 offline suite separately. This command reads reports and assets without
 launching native clients, consulting authentication or accessing the network.
 
@@ -57,7 +57,7 @@ CLIENTS = {"codex": "codex", "claude": "claude-code"}
 SKILLS = {"coding-team", "coding-teams", "team-audit", "archify", "test-first", "clarify"}
 SHA256 = re.compile(r"[0-9a-f]{64}")
 VERSION = re.compile(r"\d+\.\d+\.\d+(?:[-.][a-zA-Z0-9.-]+)?")
-BUNDLE_FILES = {"installer_sha256": "install.sh", "bundle_sha256": "agents.tar.gz"}
+BUNDLE_FILES = {"installer_sha256": "install.sh", "bundle_sha256": "agent-crew.tar.gz"}
 MAX_ARCHIVE = 14_000_000
 MAX_EXPANDED = 16_000_000
 MAX_RUNTIME = 6_000_000
@@ -169,7 +169,7 @@ def revision_builder(commit: str | None):
         yield build
         return
     # Do not rebuild from a potentially stale checkout, ignored files, or the index.
-    with TemporaryDirectory(prefix="agents-source-") as temporary:
+    with TemporaryDirectory(prefix="agent-crew-source-") as temporary:
         source = Path(temporary)
         outside_checkout(source)
         try:
