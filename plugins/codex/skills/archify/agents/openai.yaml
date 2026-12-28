@@ -1,0 +1,5 @@
+interface:
+  display_name: Archify
+  short_description: Draw and verify editable diagrams with bundled Archify
+policy:
+  allow_implicit_invocation: true

@@ -1,0 +1,5 @@
+interface:
+  display_name: Team Audit
+  short_description: Inspect eight areas without changing the repository
+policy:
+  allow_implicit_invocation: false

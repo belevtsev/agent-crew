@@ -1,0 +1,5 @@
+interface:
+  display_name: Clarify
+  short_description: Turn an open question into a testable brief
+policy:
+  allow_implicit_invocation: false

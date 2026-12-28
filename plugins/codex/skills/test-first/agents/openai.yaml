@@ -1,0 +1,5 @@
+interface:
+  display_name: Test First
+  short_description: Prove one behavior change with red, green and a rerun
+policy:
+  allow_implicit_invocation: true

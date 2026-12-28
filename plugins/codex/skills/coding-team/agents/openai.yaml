@@ -1,0 +1,5 @@
+interface:
+  display_name: Coding Team
+  short_description: Take one change from request to reviewed result
+policy:
+  allow_implicit_invocation: true

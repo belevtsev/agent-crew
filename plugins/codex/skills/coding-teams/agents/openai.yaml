@@ -1,0 +1,5 @@
+interface:
+  display_name: Coding Teams
+  short_description: Coordinate several stories in isolated checkouts
+policy:
+  allow_implicit_invocation: true
