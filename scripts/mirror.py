@@ -29,6 +29,10 @@ SHA256 = re.compile(r"[a-f0-9]{64}")
 DIGEST = re.compile(r"sha256:[a-f0-9]{64}")
 NUMBER = re.compile(r"[1-9][0-9]{0,18}")
 MANIFEST = ".claude-plugin/plugin.json"
+FIRST_TAG = "v1.0.0"
+PLUGIN_NAME = "agents-crew"
+PLUGIN_DISPLAY_NAME = "Agents Crew"
+LEGACY_NAMESPACE = re.compile(rb"(?<![A-Za-z0-9_-])agents:")
 ROOT_FILES = {MANIFEST, "README.md", "LICENSE", "icon.png"}
 SLUG = r"[a-z0-9]+(?:-[a-z0-9]+)*"
 AGENT = re.compile(rf"agents/{SLUG}\.md")
@@ -92,14 +96,18 @@ class Source:
 class Mirror:
     tag: str
     source: Source
+    legacy: bool = False
 
     @property
     def title(self):
-        return f"Mirror Agents {self.tag}"
+        display_name = "Agents" if self.legacy else PLUGIN_DISPLAY_NAME
+        return f"Mirror {display_name} {self.tag}"
 
     @property
     def notes(self):
-        lines = (f"{label}: {value}" for label, value in zip(SOURCE_LABELS, astuple(self.source)))
+        lines = [f"{label}: {value}" for label, value in zip(SOURCE_LABELS, astuple(self.source))]
+        if not self.legacy:
+            lines.append(f"Plugin identity: {PLUGIN_NAME}")
         return "\n".join((NOTES_HEADER, "", *lines))
 
     @property
@@ -109,9 +117,12 @@ class Mirror:
     @classmethod
     def from_commit(cls, tag, message):
         lines = message.splitlines()
-        require(len(lines) == 4 + len(SOURCE_LABELS), "unexpected mirror commit message")
-        source = Source(*(line.partition(": ")[2] for line in lines[4:]))
-        mirror = cls(tag, source)
+        source_end = 4 + len(SOURCE_LABELS)
+        legacy = len(lines) == source_end
+        require((legacy and tag == FIRST_TAG) or len(lines) == source_end + 1,
+                "unexpected mirror commit message")
+        source = Source(*(line.partition(": ")[2] for line in lines[4:source_end]))
+        mirror = cls(tag, source, legacy=legacy)
         require(message.rstrip("\n") == mirror.message, "mirror commit provenance drift")
         return mirror
 
@@ -284,17 +295,36 @@ def unique_fields(pairs):
     return fields
 
 
-def with_version(package, before, after):
+def build_package(package, target):
     content = package[MANIFEST]
     data = json.loads(content, object_pairs_hook=unique_fields)
+    before = target.source.tag[1:]
     require(isinstance(data, dict) and data.get("name") == "agents" and data.get("version") == before,
             "Claude plugin manifest does not match the expected plugin and version")
-    key = rb'("version"\s*:\s*")' + re.escape(before.encode()) + rb'(")'
-    updated, count = re.subn(key, lambda match: match[1] + after.encode() + match[2], content)
-    require(count == 1, "Claude manifest version field is ambiguous")
-    reread = json.loads(updated, object_pairs_hook=unique_fields)
-    require(reread == {**data, "version": after}, "could not isolate the Claude manifest version")
-    return {**package, MANIFEST: updated}
+    updates = {"version": target.tag[1:]}
+    if not target.legacy:
+        require(data.get("displayName") == "Agents", "unexpected upstream plugin display name")
+        updates.update(name=PLUGIN_NAME, displayName=PLUGIN_DISPLAY_NAME)
+
+    for field, value in updates.items():
+        key = rb'("' + field.encode() + rb'"\s*:\s*")' + re.escape(data[field].encode()) + rb'(")'
+        content, count = re.subn(key, lambda match: match[1] + value.encode() + match[2], content)
+        require(count == 1, f"Claude manifest {field} field is ambiguous")
+    reread = json.loads(content, object_pairs_hook=unique_fields)
+    require(reread == {**data, **updates}, "could not isolate the Claude manifest fields")
+    packed = {**package, MANIFEST: content}
+    if target.legacy:
+        return packed
+
+    namespace = PLUGIN_NAME.encode() + b":"
+    for path, original in package.items():
+        if path.endswith(".md"):
+            packed[path] = LEGACY_NAMESPACE.sub(namespace, original)
+    if packed["README.md"].startswith(b"# Agents\n"):
+        packed["README.md"] = packed["README.md"].replace(
+            b"# Agents\n", b"# " + PLUGIN_DISPLAY_NAME.encode() + b"\n", 1,
+        )
+    return packed
 
 
 def write_tree(git, package):
@@ -310,15 +340,18 @@ def write_tree(git, package):
 def next_mirror(source, previous, published):
     if previous is None:
         require(not published, "unexpected mirror release before the package branch exists")
-        return Mirror("v1.0.0", source), "push"
+        return Mirror(FIRST_TAG, source), "push"
     current_upstream = version(source.tag)
     prior_upstream = version(previous.source.tag)
     require(current_upstream >= prior_upstream, "upstream release version went backwards")
     if current_upstream == prior_upstream:
         require(source.package_identity == previous.source.package_identity,
                 "upstream provenance changed for the same version")
+        if previous.legacy and published:
+            return Mirror("v1.0.1", source), "push"
         return previous, "done" if published else "release"
     require(published, "previous mirror tag still needs publication and upstream has moved forward")
+    require(not previous.legacy, "upstream moved forward before the legacy plugin migration completed")
     major, minor, patch = version(previous.tag)
     return Mirror(f"v{major}.{minor}.{patch + 1}", source), "push"
 
@@ -396,10 +429,13 @@ def sync(read_upstream, load_package, destination):
     source = read_upstream()
     previous, tip, published = destination.state()
     target, action = next_mirror(source, previous, published)
-    packed = with_version(load_package(source), source.tag[1:], target.tag[1:])
+    package = load_package(source)
+    packed = build_package(package, target)
 
     if action != "push":
         destination.check_tree(tip, packed)
+    elif previous is not None and previous.legacy:
+        destination.check_tree(tip, build_package(package, previous))
     if action == "done":
         print(f"{target.tag} already mirrors upstream {source.tag}.")
         return

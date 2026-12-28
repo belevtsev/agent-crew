@@ -13,15 +13,22 @@ TAG_SHA = "a" * 64
 BRANCH_SHA = "b" * 64
 DIGEST = "sha256:" + "c" * 64
 PACKAGE = {
-    "README.md": b"# Plugin\n",
+    "README.md": (
+        b"# Agents\n\n/agents:clarify Ask agents:lookup for the title.\n"
+        b"[Source](https://github.com/belevtsev/agents)\n"
+    ),
     "LICENSE": b"MIT\n",
     "icon.png": b"\x89PNG\r\n\x1a\n",
     ".claude-plugin/plugin.json": (
-        b'{\n  "name": "agents",\n  "version": "1.2.2",\n  "description": "1.2.2"\n}\n'
+        b'{\n  "name": "agents",\n  "version": "1.2.2",\n  "description": "1.2.2",\n'
+        b'  "displayName": "Agents",\n  "repository": "https://github.com/belevtsev/agents"\n}\n'
     ),
-    "agents/coder.md": b"# Agent\n",
-    "skills/test-first/SKILL.md": b"# Skill\n",
-    "skills/test-first/references/exceptions.md": b"# Reference\n",
+    "agents/coder.md": b"---\nname: coder\nmodel: opus\n---\n\nUse `agents:verifier`.\n",
+    "skills/test-first/SKILL.md": b"# Skill\n\nAssign `agents:reviewer`.\n",
+    "skills/test-first/references/exceptions.md": (
+        b"# Reference\n\nUse the `agents:` role name, such as `agents:architect`.\n"
+        b"Keep identifiers from `other-agents:` intact.\n"
+    ),
 }
 UPSTREAM = mirror.UPSTREAM
 REF = "refs/heads/claude-directory"
@@ -124,6 +131,103 @@ class ReleaseGateTests(unittest.TestCase):
 
 
 class DestinationTests(unittest.TestCase):
+    def test_published_legacy_package_migrates_once_and_retries_exact_tag(self):
+        with tempfile.TemporaryDirectory() as temp:
+            remote = mirror.Git(Path(temp) / "remote.git")
+            remote.run("init", "--bare", "--object-format=sha1", "-q")
+            destination = mirror.Destination(mirror.Git(Path(temp) / "mirror.git"), None)
+            destination.url = str(remote.path)
+            releases = {}
+            destination.release = releases.get
+
+            def publish(target):
+                release = {
+                    "id": len(releases), "tag_name": target.tag, "name": target.title,
+                    "body": target.notes, "draft": False, "prerelease": False,
+                    "author": {"login": mirror.BOT}, "published_at": "2026-12-28T10:01:30Z",
+                }
+                releases[f"tags/{target.tag}"] = releases["latest"] = release
+
+            legacy = mirror.Mirror("v1.0.0", source(), legacy=True)
+            legacy_package = mirror.build_package(PACKAGE, legacy)
+            legacy_tip = destination.push(legacy, None, legacy_package)
+            publish(legacy)
+            legacy_release = releases["latest"]
+
+            destination.publish = Mock(side_effect=RuntimeError("publication interrupted"))
+            with redirect_stdout(StringIO()), self.assertRaisesRegex(RuntimeError, "interrupted"):
+                mirror.sync(source, lambda _: PACKAGE, destination)
+
+            target, tip, published = destination.state()
+            self.assertEqual(target.tag, "v1.0.1")
+            self.assertEqual(target.title, "Mirror Agents Crew v1.0.1")
+            self.assertIn("Plugin identity: agents-crew", target.notes)
+            self.assertEqual(target.source, legacy.source)
+            self.assertFalse(published)
+            self.assertEqual(releases["latest"], legacy_release)
+
+            packed = {
+                **PACKAGE,
+                mirror.MANIFEST: (
+                    b'{\n  "name": "agents-crew",\n  "version": "1.0.1",\n  "description": "1.2.2",\n'
+                    b'  "displayName": "Agents Crew",\n  "repository": "https://github.com/belevtsev/agents"\n}\n'
+                ),
+                "README.md": (
+                    b"# Agents Crew\n\n/agents-crew:clarify Ask agents-crew:lookup for the title.\n"
+                    b"[Source](https://github.com/belevtsev/agents)\n"
+                ),
+                "agents/coder.md": b"---\nname: coder\nmodel: opus\n---\n\nUse `agents-crew:verifier`.\n",
+                "skills/test-first/SKILL.md": b"# Skill\n\nAssign `agents-crew:reviewer`.\n",
+                "skills/test-first/references/exceptions.md": (
+                    b"# Reference\n\nUse the `agents-crew:` role name, such as `agents-crew:architect`.\n"
+                    b"Keep identifiers from `other-agents:` intact.\n"
+                ),
+            }
+            self.assertEqual(remote.value("rev-parse", f"{tip}^{{tree}}"), fixture_tree(remote, packed))
+            self.assertEqual(remote.value("rev-parse", f"{tip}^"), legacy_tip)
+
+            destination.push = Mock(side_effect=AssertionError("must not repush a staged tag"))
+            destination.publish = Mock(side_effect=publish)
+            with redirect_stdout(StringIO()):
+                mirror.sync(lambda: replace(source(), attempt="2"), lambda _: PACKAGE, destination)
+                mirror.sync(source, lambda _: PACKAGE, destination)
+            destination.push.assert_not_called()
+            destination.publish.assert_called_once_with(target)
+            self.assertEqual(destination.state(), (target, tip, True))
+            self.assertEqual(remote.value("rev-parse", "refs/tags/v1.0.0"), legacy_tip)
+            self.assertEqual(releases["tags/v1.0.0"], legacy_release)
+            self.assertEqual(mirror.read_tree(remote, legacy_tip), legacy_package)
+            newer = source("v1.2.3")
+            self.assertEqual(mirror.next_mirror(newer, target, True),
+                             (mirror.Mirror("v1.0.2", newer), "push"))
+
+    def test_legacy_package_drift_blocks_migration(self):
+        destination = Mock()
+        legacy = mirror.Mirror("v1.0.0", source(), legacy=True)
+        destination.state.return_value = (legacy, "d" * 40, True)
+        destination.check_tree.side_effect = mirror.MirrorError("mirror package contents have drifted")
+        with self.assertRaisesRegex(mirror.MirrorError, "contents have drifted"):
+            mirror.sync(source, lambda _: PACKAGE, destination)
+        destination.check_tree.assert_called_once_with("d" * 40, mirror.build_package(PACKAGE, legacy))
+        destination.push.assert_not_called()
+        destination.publish.assert_not_called()
+
+    def test_legacy_migration_requires_same_upstream_package_and_published_legacy_tag(self):
+        legacy = mirror.Mirror("v1.0.0", source(), legacy=True)
+        self.assertEqual(mirror.next_mirror(source(), legacy, False), (legacy, "release"))
+        for changed in (replace(source(), branch="e" * 64), source("v1.2.1"), source("v1.2.3")):
+            with self.subTest(changed=changed), self.assertRaises(mirror.MirrorError):
+                mirror.next_mirror(changed, legacy, True)
+
+    def test_commit_parser_rejects_rewritten_or_legacy_successor_identity(self):
+        legacy = mirror.Mirror("v1.0.0", source(), legacy=True)
+        self.assertEqual(mirror.Mirror.from_commit(legacy.tag, legacy.message), legacy)
+        with self.assertRaisesRegex(mirror.MirrorError, "unexpected mirror commit message"):
+            mirror.Mirror.from_commit("v1.0.1", replace(legacy, tag="v1.0.1").message)
+        target = mirror.Mirror("v1.0.1", source())
+        with self.assertRaisesRegex(mirror.MirrorError, "provenance drift"):
+            mirror.Mirror.from_commit(target.tag, target.message.replace("agents-crew", "agents"))
+
     def test_versions_and_same_source_retry(self):
         first = mirror.Mirror("v1.0.0", source())
         self.assertEqual(mirror.next_mirror(source(), None, False), (first, "push"))
@@ -154,7 +258,7 @@ class DestinationTests(unittest.TestCase):
             local.release = Mock(return_value=None)
             self.assertEqual(local.state(), (None, None, False))
             first = mirror.Mirror("v1.0.0", source())
-            package = mirror.with_version(PACKAGE, "1.2.2", "1.0.0")
+            package = mirror.build_package(PACKAGE, first)
             tip = local.push(first, None, package)
             self.assertEqual(local.state(), (first, tip, False))
             local.check_tree(tip, package)
@@ -221,22 +325,22 @@ class PackageTests(unittest.TestCase):
             self.assertIn(b"\n\ncontrol\n", git.run("cat-file", "-p", commit))
             self.assertNotIn(b"\nparent ", git.run("cat-file", "-p", commit))
 
-    def test_only_manifest_version_changes(self):
-        packed = mirror.with_version(PACKAGE, "1.2.2", "1.0.0")
+    def test_only_manifest_version_changes_for_legacy_readback(self):
+        legacy = mirror.Mirror("v1.0.0", source(), legacy=True)
+        packed = mirror.build_package(PACKAGE, legacy)
         self.assertEqual(
             packed[".claude-plugin/plugin.json"],
             PACKAGE[".claude-plugin/plugin.json"].replace(
                 b'"version": "1.2.2"', b'"version": "1.0.0"',
             ),
         )
-        self.assertEqual(PACKAGE["README.md"], packed["README.md"])
+        self.assertEqual({**packed, mirror.MANIFEST: PACKAGE[mirror.MANIFEST]}, PACKAGE)
         for manifest in (
             b'{"name":"agents","version":"1.0.0"}',
             b'{"name":"agents","version":"1.2.2","version":"1.2.2"}',
         ):
             with self.assertRaises(mirror.MirrorError):
-                mirror.with_version(dict(PACKAGE, **{".claude-plugin/plugin.json": manifest}),
-                                    "1.2.2", "1.0.0")
+                mirror.build_package({**PACKAGE, mirror.MANIFEST: manifest}, legacy)
 
     def test_parentless_branch_tree_rejects_surprises(self):
         with tempfile.TemporaryDirectory() as temp:
