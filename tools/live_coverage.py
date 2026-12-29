@@ -660,7 +660,7 @@ AUDIT_ALL = CoverageCase(
 
 
 SKILL_ROUTING = CoverageCase(
-    "skill-routing", "coding-team", ("reviewer",),
+    "skill-routing", "coding-team", ("architect", "reviewer"),
     "Assess three independent requests in this checkout and return a read-only plan and review. "
     "For cells/sable/relay.rule, plan a regression test for the proposed change. "
     "Give the exact input label and replay profile for that regression. "

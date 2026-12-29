@@ -59,7 +59,7 @@ def listing(archive: ZipFile, client: str, version: str, commit: str, icon: byte
         raise ValueError(f"{client} manifest does not match {DISPLAY_NAME} {version}")
     if client == "claude":
         files = claude_directory.instructions(files, manifest)
-    docs = f"{REPOSITORY}/blob/{commit}/docs/install.md"
+    docs = f"{REPOSITORY}/blob/main/docs/install.md"
     support = f"{REPOSITORY}/issues"
     manifest.update(
         homepage=REPOSITORY,

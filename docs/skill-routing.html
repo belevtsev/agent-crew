@@ -275,7 +275,7 @@
     "workflows": {
       "change": [
         ["Define the outcome", "Coordinator", "coding-team", "State observable acceptance criteria. Ask only when a missing answer changes the outcome, a shared contract or what is authorized. Use clarify only on request."],
-        ["Trace and plan", "Coordinator · lookup · context_explorer · architect", "coding-team", "Assign the trace and inspect the findings against current decisions. Show the plan and continue. Use an architect for a plan across components or a design choice that is costly to reverse."],
+        ["Trace and plan", "Coordinator · lookup · context_explorer · architect", "coding-team", "Assign the trace and inspect the findings against current decisions. The architect writes every plan. Show it and continue."],
         ["Reproduce the bug", "coder_pro", "test-first", "Red. Record the command and the expected and actual results before the fix."],
         ["Fix the behavior", "coder_pro", "test-first", "Implement the fix and keep the original regression assertions."],
         ["Document the change", "docs_writer · diagram_writer", "coding-team · archify", "Include requested prose and diagrams before freezing the candidate."],
@@ -286,7 +286,7 @@
       ],
       "stories": [
         ["Read the stories", "Coordinator · jira", "coding-teams", "Record criteria and gaps per story. Use clarify only when requested."],
-        ["Map dependencies", "architect · context_explorer", "coding-teams", "Identify shared contracts and the order of work."],
+        ["Map dependencies", "architect · context_explorer", "coding-teams", "The architect writes every plan. Identify shared contracts and the order of work."],
         ["Assign worktrees", "Coordinator", "coding-teams", "Record each base and owned paths. Record the local rules for each assignment. Use one shared queue."],
         ["Implement each story", "coder or coder_pro", "coding-team · test-first", "Record the intended failure before fixing each behavior."],
         ["Document each story", "docs_writer · diagram_writer", "coding-team · archify", "Include requested docs and diagram exports in each story before freezing its candidate."],

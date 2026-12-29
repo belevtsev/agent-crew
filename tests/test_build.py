@@ -165,7 +165,7 @@ class BundleTests(unittest.TestCase):
                     "Understand": ("Determine mode before writes", "observable criteria", "`clarify`",
                                    "use only a reversible default and disclose it", "Hold unresolved contracts or permissions"),
                     "Plan": ("Even for Simple, keep plans and reviews read-only", "Review only goes to 5",
-                             "Plan only reports", "unrun", "`architect`", "Before edits",
+                             "Plan only reports", "unrun", "`architect` writes every plan", "Before edits",
                              "[check baseline](references/review.md)", "writer’s self-check on the final candidate",
                              "then 6", "Otherwise show that plan"),
                     "Implement": ("Follow policy ownership", "every behavior change",

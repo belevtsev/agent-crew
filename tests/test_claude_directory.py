@@ -67,6 +67,11 @@ class ClaudeDirectory(unittest.TestCase):
         self.assertIn(b"agent-crew:diagram-writer", self.files["skills/coding-team/SKILL.md"])
         self.assertIn(b"The coordinator is orchestration-only.", self.files["skills/coding-team/SKILL.md"])
         self.assertIn(b"agent-crew:archify", self.files["agents/diagram-writer.md"])
+        self.assertIn(b"`agent-crew:architect` writes every plan", self.files["skills/coding-team/SKILL.md"])
+        self.assertIn(b"If unavailable, report it and hold.", self.files["skills/coding-team/SKILL.md"])
+        stages = self.files["skills/coding-team/references/skill-routes.md"].decode()
+        for stage in ("plan", "design"):
+            self.assertRegex(stages, rf"(?m)^\| `{stage}` \|.*\| `agent-crew:architect` \|$")
 
     def test_instructions_are_self_contained_without_installed_helpers(self):
         for name, content in self.files.items():

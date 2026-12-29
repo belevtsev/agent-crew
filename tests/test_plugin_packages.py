@@ -169,13 +169,29 @@ class PluginPackages(unittest.TestCase):
             claude = output / "claude"
             manifest = json.loads((claude / ".claude-plugin/plugin.json").read_text())
             self.assertEqual(manifest["version"], self.version[1:])
-            self.assertIn(commit, manifest["documentationUrl"])
+            # The guide at the release commit still calls that version unpublished.
+            guide = "https://github.com/belevtsev/agent-crew/blob/main/docs/install.md#"
+            self.assertEqual(manifest["documentationUrl"], guide + "lightweight-claude-directory-plugin")
+            for client, anchor in (("codex/plugins/codex", "match-the-native-roles-to-the-plugin"),
+                                   ("claude", "lightweight-claude-directory-plugin")):
+                readme = (output / client / "README.md").read_text()
+                self.assertIn(f"[Setup and verification]({guide}{anchor})", readme)
+                self.assertIn(f"[Source](https://github.com/belevtsev/agent-crew/tree/{commit})", readme)
             self.assertEqual((claude / manifest["icon"]).read_bytes(),
                              (build.ROOT / "docs/brand/agent-crew-icon.png").read_bytes())
             self.assertEqual(len(list((claude / "agents").glob("*.md"))), 14)
             second = root / "second"
             prepare_directories.prepare(marketplace, second, self.version, commit)
             self.assertEqual((output / codex_zip).read_bytes(), (second / codex_zip).read_bytes())
+
+    def test_guide_headings_that_released_packages_link_to_exist(self):
+        # Released packages link to these headings on main, so renaming one breaks them.
+        headings = re.findall(r"^#+ (.+)$", build.read(build.ROOT / "docs/install.md"), re.MULTILINE)
+        slugs = {re.sub(r"[^\w -]", "", heading.lower()).replace(" ", "-") for heading in headings}
+        for anchor in ("match-the-native-roles-to-the-plugin", "lightweight-claude-directory-plugin",
+                       "install-from-a-local-marketplace"):
+            with self.subTest(anchor=anchor):
+                self.assertIn(anchor, slugs)
 
     def test_directory_packaging_rejects_a_build_for_another_version(self):
         with tempfile.TemporaryDirectory() as tmp:

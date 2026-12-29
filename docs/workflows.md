@@ -6,12 +6,12 @@ These examples use fictional tasks and project skills. The diagrams use Codex ro
 
 ## From request to report
 
-`coding-team` takes one change through seven steps. The coordinator selects the requested mode before the Simple shortcut. Plan-only requests stop after planning. Review-only requests use the existing diff and check evidence. Both modes stay read-only and skip reruns. A review-only verdict judges the diff, lists missing verification as a gap and approves no delivery.
+`coding-team` takes one change through seven steps. The coordinator selects the requested mode before the Simple shortcut. `architect` writes every plan. Plan-only requests of any size stop once the coordinator reports it. Review-only requests use the existing diff and check evidence. Both modes stay read-only and skip reruns. A review-only verdict judges the diff, lists missing verification as a gap and approves no delivery.
 
 | Step | What happens | Who does it |
 | --- | --- | --- |
 | 1. Understand | Read the affected code and state the acceptance criteria as observable behaviors. Fill gaps from available Jira or GitHub records through read-only access before implementation or substantive handoffs. | Coordinator, with `lookup`, `context_explorer`, `jira`, or `github` if that helps |
-| 2. Plan | Choose the level. Show ordered steps with owners, paths and checks. Simple implementation can skip the plan. | Coordinator, with `architect` for a plan across components or a design choice that is costly to reverse |
+| 2. Plan | Choose the level. Show ordered steps with owners, paths and checks. Simple implementation skips the plan. | `architect` writes the plan. The coordinator chooses the level, supplies the inputs and shows the plan. If `architect` is unavailable, it holds the plan and any edits that need it |
 | 3. Implement | Observe the failing check for behavior changes, make the change and pass the same check. Include requested artifacts. | `coder` for Simple and Standard code or tests, `coder_pro` for Complex and Critical, and assigned specialists for other artifacts |
 | 4. Verify | Check guidance for the final paths, record the exact Git candidate and collect passing checks. | The coordinator records the candidate, the writer runs its checks, and a fresh `verifier` reruns when required |
 | 5. Review | Judge the same candidate after verification passes. | The same `verifier` for an eligible Standard change, otherwise `reviewer`, plus `risk_reviewer` for Critical |
@@ -20,7 +20,7 @@ These examples use fictional tasks and project skills. The diagrams use Codex ro
 
 If the checkout started clean and you only changed the preview code and added its new test, the team can run the checks there. With unrelated or staged edits, ambiguous scope, or other local inputs that could affect the result, the team isolates the candidate. It confirms the approved literal paths and checks for drift through delivery. These rules apply at every review level. [See candidate and commit checks](../skills/coding-team/references/review.md).
 
-**When does it ask you something?** When a missing answer would change the outcome, a shared contract or what is authorized, it asks that one question, names its default and waits. In an unattended run it proceeds only on a reversible default and reports it. Work that depends on a contract or authorization choice is held. If you ask for a review and its scope could reasonably mean different things, it offers two or three choices before assigning reviewers. A request with a clear scope continues directly. It also stops after the plan if you asked for a plan only, or if an open decision blocks the first step.
+**When does it ask you something?** When a missing answer would change the outcome, a shared contract or what is authorized, it asks that one question, names its default and waits. In an unattended run it proceeds only on a reversible default and reports it. Work that depends on a contract or authorization choice is held. If you ask for a review and its scope could reasonably mean different things, it offers two or three choices before assigning reviewers. A request with a clear scope continues directly. It also stops after the plan if you asked for a plan only, or if an open decision blocks the first step. If `architect` is unavailable, it stops before the plan and tells you. To continue, [install the matching roles](install.md#match-the-native-roles-to-the-plugin), restore access to the model or approve a substitute.
 
 **What does delivery include?** Only what you asked for, so name the commit, branch or pull request in your request. Without one, the approved change stays uncommitted in your working tree, or in the reported worktree if the team isolated it. Delivery waits until every changed behavior is Verified, Self-verified or Verified with exception. Pending holds it. Work with no behavior change is delivered once the checks and approvals its level requires have passed.
 
@@ -36,7 +36,7 @@ If you ask for a pull request, the coordinator checks the actual push destinatio
 
 The main conversation is the coordinator. In Codex it asks `spawn_agent` for a named role. In Claude Code it uses `Agent`. Each client runs the [installed role](roles.md) with its own permissions, model and reasoning setting. The coordinator supplies a [bounded handoff](../skills/coding-team/references/assignments.md), waits for the actual result and decides whether the next step can start. The client manages scheduling and completion. One limit covers all stories, up to six open specialists or the client's lower limit.
 
-For a small internal count fix, `coder` makes the change and records red and green. A fresh verifier reruns the check. When the Standard criteria apply, that same verifier then reviews the diff. Both the passing rerun and an approval must refer to the same candidate. A material user-visible change adds a separate reviewer. A critical retry bug also needs the risk reviewer. [Review policy](../skills/test-first/references/review-policy.md)
+For a small internal count fix, `architect` writes a short plan, then `coder` makes the change and records red and green. A fresh verifier reruns the check. When the Standard criteria apply, that same verifier then reviews the diff. Both the passing rerun and an approval must refer to the same candidate. A material user-visible change adds a separate reviewer. A critical retry bug also needs the risk reviewer. [Review policy](../skills/test-first/references/review-policy.md)
 
 Use the short guides first. Follow additional instructions when their conditions apply.
 
@@ -64,9 +64,9 @@ The coordinator discovers applicable project guidelines before matching skills f
 Use the same request in either client, for example `$coding-team Fix the item count in the local preview.` or `/coding-team Fix the item count in the local preview.` The coordinator chooses the [level](../skills/test-first/references/review-policy.md) from the actual work. You never need a level flag.
 
 - **Simple** — If the help guide has a typo, `docs_writer` corrects it and checks the rendered text.
-- **Standard** — For a local counting bug, `coder` observes a failing example, fixes it and reruns the test. One fresh `verifier` independently reruns it, then checks the diff against empty groups and other callers. The report needs both the result and a reason to approve. This fix corrects a count the preview already showed, so one specialist covers both. A new filter has a material user-visible effect and gets a separate `reviewer` for the diff.
+- **Standard** — For a local counting bug, `architect` writes a short plan. `coder` then observes a failing example, fixes it and reruns the test. One fresh `verifier` independently reruns it, then checks the diff against empty groups and other callers. The report needs both the result and a reason to approve. This fix corrects a count the preview already showed, so one specialist covers both. A new filter has a material user-visible effect and gets a separate `reviewer` for the diff.
 - **Complex** — If the count depends on several internal processing stages, `coder_pro` traces and fixes the cause. A separate `reviewer` checks the change after the `verifier` passes.
-- **Critical** — If the count controls a charge, even a one-line change needs both correctness and risk review. Reassign any work in progress, verify the final candidate and get both reviews. An earlier combined check cannot cover the new risk.
+- **Critical** — If the count controls a charge, even a one-line change needs both correctness and risk review. If work has already started, the coordinator stops it and shows a revised plan from `architect` before reassigning it. Verify the final candidate and get both reviews. An earlier combined check cannot cover the new risk.
 
 ### A Critical change from start to finish
 
@@ -74,7 +74,7 @@ Use the same request in either client, for example `$coding-team Fix the item co
 
 The order service saves an order, but the client never receives the reply. When it tries again, the service creates a second order. This Critical change affects persistent data, so two reviewers examine the same revision independently.
 
-The coordinator first states the criteria: a retry after a lost reply returns the original order ID, exactly one order exists, and a different request still creates its own order. The plan names the paths, `coder_pro` as owner, the retry check and both reviews. Nothing in it needs your decision, so work continues.
+The coordinator first states the criteria: a retry after a lost reply returns the original order ID, exactly one order exists, and a different request still creates its own order. The plan from `architect` names the paths, `coder_pro` as owner, the retry check and both reviews. Nothing in it needs your decision, so work continues.
 
 In this example, `CONTRIBUTING.md` requires the module checks before review. `services/orders/README.md` points the verifier to the order service’s retry suite. `docs/testing.md` gives `coder_pro` a fixture for a lost reply. An accepted `docs/adr/004-idempotency.md` requires replay to return the original order ID, which the reviewers check. The coordinator cites those paths with the applicable requirements in the handoff and report.
 
@@ -117,7 +117,7 @@ With that justification, all required checks and accepting review dispositions r
 
 The CSV export needs the order ID that EX-11 adds to the API. EX-13 changes login instructions and can start immediately. Each story has its own branch and worktree. All three share the coordinator’s queue.
 
-`coding-teams` chooses a level per story. Every implemented Jira story needs a separate verifier and reviewer, even the EX-13 documentation update. The API story uses `service-design` and the export uses `export-checks`. The independent help update uses `guide-style` for writing and `link-checks` for verification. Each label shows an example of the guidance for that step.
+`coding-teams` chooses a level per story. `architect` plans each story, and one `architect` sets the order between them. Every implemented Jira story needs a separate verifier and reviewer, even the EX-13 documentation update. The API story uses `service-design` and the export uses `export-checks`. The independent help update uses `guide-style` for writing and `link-checks` for verification. Each label shows an example of the guidance for that step.
 
 ![EX-11 supplies the API revision for EX-12. EX-13 proceeds independently. The coordinator reports all three outcomes separately.](diagrams/stories.svg)
 

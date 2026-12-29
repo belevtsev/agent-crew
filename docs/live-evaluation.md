@@ -187,6 +187,9 @@ Even a complete run leaves these parts of the workflow unmeasured.
 - Whether the coordinator states criteria, asks the right question and shows
   a plan. The implementation cases supply the goal, the check and the division
   of work.
+- Whether the coordinator sends every plan to `architect` by itself. The routing
+  case names the role in its request, and the implementation fixtures do not
+  require an architect run.
 - The combined Standard assignment, where one verifier reruns and reviews. The
   fixtures require separate roles.
 - The Git freeze, worktree and commit procedures. The fixtures supply their own
@@ -196,7 +199,8 @@ Even a complete run leaves these parts of the workflow unmeasured.
   changes the index or a ref.
 
 The [offline scenarios](../evals/README.md) `additive-feature`,
-`ambiguous-request` and `authorized-commit` describe these cases for a manual
+`ambiguous-request`, `authorized-commit`, `simple-plan-only` and
+`architect-unavailable` describe these cases for a manual
 exercise. No runner executes them.
 
 ## Role prompt evaluations
@@ -296,13 +300,13 @@ role, model, reasoning effort, and terminal status from the main runner.
 Supplemental schema 6 requires ten runs with duration and provider-specific spending evidence for a full report. See [local reports and receipts](#local-reports-and-receipts). The routing case installs synthetic
 project skills in a disposable checkout, without naming them in the request.
 The expected test identifiers appear only inside the matching skills. The
-case requires different planning and review guidance, an observed reviewer,
-and a fallback for a similarly named module. Four separately scored values
+case requires different planning and review guidance, an observed architect and
+reviewer, and a fallback for a similarly named module. Four separately scored values
 come from a root `CONTRIBUTING.md`, a module `README.md`, a replay guide, and
 the currently accepted ADR. The request and the fixture's `AGENTS.md` and
 `CLAUDE.md` omit their paths. A manual-only skill and a superseded ADR provide
-decoys. Scoring verifies the returned outcomes and the reviewer run. It
-cannot prove which files each participant read.
+decoys. Scoring verifies the returned outcomes and the architect and reviewer
+runs. It cannot prove which files each participant read.
 
 The three direct skill exercises
 run without children. They check a brief with one unresolved choice, a

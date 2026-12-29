@@ -191,6 +191,8 @@ jobs:
               echo
               echo 'Add --balanced to opt in to the recommended model and reasoning settings for the selected clients.'
               echo
+              echo 'In coding-team and coding-teams, the architect specialist writes every plan. Codex plugin users need the matching roles from install.sh --roles-only.'
+              echo
               echo "Reviewed source at $GITHUB_SHA"
               echo
               echo "$previous_note"

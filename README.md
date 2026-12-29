@@ -122,7 +122,7 @@ You authorize external actions separately, including opening a pull request, mer
 
 ### Verification and review
 
-The coordinator selects the [highest applicable level](skills/test-first/references/review-policy.md) and reassesses it if scope changes. Plan-only and review-only requests stay read-only. The skill instructions guide the clients, and you can check agent compliance against the evidence each run returns.
+The coordinator selects the [highest applicable level](skills/test-first/references/review-policy.md) and reassesses it if scope changes. From v2.1.0, `architect` writes every plan in `coding-team` and `coding-teams`. Simple edits skip it. Plan-only and review-only requests stay read-only. The skill instructions guide the clients, and you can check agent compliance against the evidence each run returns.
 
 | Level | Example | Checks |
 | --- | --- | --- |

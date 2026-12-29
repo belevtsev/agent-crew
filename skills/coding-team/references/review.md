@@ -4,7 +4,7 @@ The candidate is the exact content under check: a commit, or a base revision plu
 
 Record HEAD, staged, unstaged, untracked and relevant ignored inputs before the first edit, including tests. Wait for other writers and resolve mixed ownership. Hold delivery during Git operations.
 
-Set `helper` to the absolute path of the [installed candidate script](../scripts/candidate.sh). Hold on local replacements or grafts.
+Set `helper` to the [installed candidate script](../scripts/candidate.sh)'s absolute path. Hold on local replacements or grafts.
 
 - For an already clean commit with known inputs, run `sh "$helper" history`. Confirm full HEAD and cleanliness.
 - With only unstaged task changes from a clean start, [check in place](direct-git.md). Include earlier edits only if their recorded candidate matches.
@@ -12,7 +12,7 @@ Set `helper` to the absolute path of the [installed candidate script](../scripts
 
 Record ignored dependencies and build output. Assign the writer any reinstalls needed to match the lockfile. Isolate or hold for a verified task branch if Git cannot capture inputs. Without Git or a first commit, copy originals before edits and track changed files by diff and SHA-256.
 
-[Additional checks](review-cases.md) apply to material code removals, dropped checks and recurring or consequential workflow failures.
+Use [additional checks](review-cases.md) for material code removals, dropped checks and recurring or consequential workflow failures.
 
 ## Freeze
 
