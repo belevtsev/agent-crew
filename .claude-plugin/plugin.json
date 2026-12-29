@@ -1,6 +1,6 @@
 {
   "name": "agent-crew",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "description": "Coordinate coding, verification and independent review with specialist agents.",
   "author": {
     "name": "Pavlo Belevtsev",
@@ -18,7 +18,7 @@
   ],
   "displayName": "Agent Crew",
   "icon": "./icon.png",
-  "documentationUrl": "https://github.com/belevtsev/agent-crew/blob/dd0749b4d35766a77f6de42f33c7691319d9172e/docs/install.md#lightweight-claude-directory-plugin",
+  "documentationUrl": "https://github.com/belevtsev/agent-crew/blob/main/docs/install.md#lightweight-claude-directory-plugin",
   "supportUrl": "https://github.com/belevtsev/agent-crew/issues",
   "privacyPolicyUrl": "https://github.com/belevtsev/agent-crew/blob/main/PRIVACY.md"
 }

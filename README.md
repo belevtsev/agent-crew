@@ -18,7 +18,7 @@ To draft a diagram, try this command.
 /agent-crew:archify Draft a Mermaid flowchart of the build process.
 ```
 
-[Setup and verification](https://github.com/belevtsev/agent-crew/blob/dd0749b4d35766a77f6de42f33c7691319d9172e/docs/install.md#lightweight-claude-directory-plugin)
+[Setup and verification](https://github.com/belevtsev/agent-crew/blob/main/docs/install.md#lightweight-claude-directory-plugin)
 
 ## Local tools and data
 
@@ -26,4 +26,4 @@ The plugin includes no hooks, executable helpers or automatic downloads. Diagram
 
 Workflows can use Git, the local shell and your project's tests. The GitHub and Jira workflows use your existing client connections or command-line tools when requested, and those actions can send relevant data to those services. Agent Crew includes no hosted backend, MCP server, or telemetry collector.
 
-[Source](https://github.com/belevtsev/agent-crew/tree/dd0749b4d35766a77f6de42f33c7691319d9172e) · [Support](https://github.com/belevtsev/agent-crew/issues)
+[Source](https://github.com/belevtsev/agent-crew/tree/c2117eae6616cf58c92388ecfab6f27bf672a8c0) · [Support](https://github.com/belevtsev/agent-crew/issues)

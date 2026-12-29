@@ -16,8 +16,8 @@ Accept a regular local UTF-8 JSON file up to 64 KiB with `version` 1 and a `rule
 | --- | --- | --- |
 | `intake` | Requirements, vocabulary, issue format, pull request evidence | Coordinator, `agent-crew:jira`, `agent-crew:github`, `agent-crew:jira-writer` |
 | `discover` | Module ownership, build and dependency conventions | Coordinator, `agent-crew:lookup`, `agent-crew:context-explorer` |
-| `plan` | Dependencies, scope and story sequencing | Coordinator, `agent-crew:architect` |
-| `design` | Boundaries, public contracts and failure handling | Coordinator, `agent-crew:architect` |
+| `plan` | Dependencies, scope and story sequencing | `agent-crew:architect` |
+| `design` | Boundaries, public contracts and failure handling | `agent-crew:architect` |
 | `reproduce` | Reproduction, fixtures and a failing example | `agent-crew:coder`, `agent-crew:coder-pro` |
 | `implement` | Local patterns, compatibility and error handling | `agent-crew:coder`, `agent-crew:coder-pro` |
 | `verify` | Module checks, integration setup and controls | `agent-crew:verifier` |
@@ -31,4 +31,4 @@ Accept a regular local UTF-8 JSON file up to 64 KiB with `version` 1 and a `rule
 | `report` | Results, evidence and drafts | Coordinator, `agent-crew:jira-writer` |
 | `deliver` | Authorized operations and readback | `agent-crew:github`, `agent-crew:jira` |
 
-Select only the stages and roles the task needs. For a combined Standard assignment, resolve `verify` and `review` separately and pass both sets of requirements. A missing requirement holds its stage even when the other stage passes. In a batch, select for each story and checkout. An audit can use discovery, measurement, review and reporting guidance, read-only. Check dependencies again before integration. After a fix, refresh the affected routes, checks and independent reviews on the new revision.
+Select only the stages and roles the task needs. Outside `agent-crew:coding-team` and `agent-crew:coding-teams`, the session running the skill can handle `plan` and `design` itself. For a combined Standard assignment, resolve `verify` and `review` separately and pass both sets of requirements. A missing requirement holds its stage even when the other stage passes. In a batch, select for each story and checkout. An audit can use discovery, measurement, review and reporting guidance, read-only. Check dependencies again before integration. After a fix, refresh the affected routes, checks and independent reviews on the new revision.
