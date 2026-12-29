@@ -196,7 +196,13 @@ claude plugin marketplace remove belevtsev-agents
 
 ### Return to v1.0.2
 
-Set the same `XDG_STATE_HOME`, `CODEX_HOME` and `CLAUDE_CONFIG_DIR` values that the installation used, if you set any. With [separate state directories](#multiple-profiles), follow this section for each one. If there is then no `agent-crew` directory under `${XDG_STATE_HOME:-$HOME/.local/state}`, nothing from v2.0.0 or later is recorded there, so there is nothing to roll back or move. Download `install-v1.0.2.sh` as shown below, then continue from the step that removes the `agent-crew` plugin and marketplace.
+Set `XDG_STATE_HOME`, `CODEX_HOME` and `CLAUDE_CONFIG_DIR` to the values that the installation used, and unset any that it did not use.
+
+With [separate state directories](#multiple-profiles), follow this section for each one, and set and unset these variables the same way each time you switch profiles. Codex profiles under one `HOME` also need the order in the next paragraph.
+
+Codex profiles under one `HOME` share `~/.agents/skills`, so do not finish one profile at a time. Undo their installations from v2.0.0 or later newest first across all of those profiles, and switch the variables each time. Move each profile’s state back after its last rollback. Until every profile is undone, the v1.0.2 `--check` can report differing skills. If a rollback reports skills as changed locally, check this order before you use `--replace`.
+
+If, with these values, there is no `agent-crew` directory under `${XDG_STATE_HOME:-$HOME/.local/state}`, nothing from v2.0.0 or later is recorded there, so there is nothing to roll back or move. Download `install-v1.0.2.sh` as shown below, then continue from the step that removes the `agent-crew` plugin and marketplace.
 
 The steps below run the v2.1.0 installer as `install.sh`. Your file of that name may be another version, so check it first.
 
