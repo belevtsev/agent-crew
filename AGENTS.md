@@ -10,6 +10,8 @@ sh tools/disposable.sh /absolute/path/steps.sh "$PWD"
 
 The runner creates a new home, prints its folder, runs the script there and keeps everything. Do not set `HOME` yourself. Only `PATH` is inherited, so pass anything else as an argument, with absolute paths. Read the results in the printed folder. To add or change a step, edit the script and run it again from the start. The test suite and `tools/verify_public.sh` already isolate themselves.
 
+The runner cannot stop a script that writes to an absolute path, and it does not isolate the network, the keychain or SSH keys.
+
 ## Documentation-only changes
 
 This applies when a change touches only `README.md`, `PRIVACY.md`, `PUBLISHED_VERSION` and `docs/*.md`.
@@ -17,10 +19,12 @@ This applies when a change touches only `README.md`, `PRIVACY.md`, `PUBLISHED_VE
 Do not run the full test suite locally, as writer or verifier. The required Validate jobs run it on the pull request before merge, so it is not needed before review, commit or push. Say in the report that it was left to CI. Run the tests that read these files:
 
 ```sh
-PYTHONPATH=tests python3 -m unittest -v test_build test_native_coordination test_skill_routing
+PYTHONPATH=tests python3 -m unittest -v test_build test_native_coordination test_plugin_packages test_skill_routing
 ```
 
 - If `docs/tools.md` changed, add `test_archify`.
 - If `docs/custom-skills.md` changed, add `test_balanced_installer.BalancedInstallerTests.test_custom_skills_survive_install_update_and_rollback`.
+
+The release test modules only copy `PUBLISHED_VERSION` into a fixture and never check its value, so they are not in the list.
 
 Review levels, independent verification and full review stay the same.

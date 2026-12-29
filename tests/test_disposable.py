@@ -31,6 +31,7 @@ class DisposableTests(unittest.TestCase):
     def run_script(self, *args, cwd=None, **env):
         # HOME is always the simulated home, so even a broken runner cannot reach the real one.
         env = {"PATH": os.environ["PATH"], "HOME": str(self.home), "TMPDIR": str(self.tmp), **env}
+        env = {name: value for name, value in env.items() if value is not None}
         return subprocess.run(["sh", str(RUNNER), *map(str, args)], cwd=cwd or self.cwd, env=env,
                               stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=60)
 
@@ -76,6 +77,19 @@ class DisposableTests(unittest.TestCase):
                 root = self.folder(result)
                 self.assertEqual(root.parent, self.tmp)
                 self.assertEqual((root / "home/result.txt").read_text(), "kept\n")
+
+    def test_folder_goes_under_tmp_when_tmpdir_is_unset(self):
+        # The stub records its arguments and fails, so no folder is left in the real /tmp.
+        stub = self.root / "bin/mktemp"
+        stub.parent.mkdir()
+        stub.write_text('#!/bin/sh\nprintf "%s\\n" "$@" > "$0.args"\nexit 1\n')
+        stub.chmod(0o755)
+        result = self.run_script(self.script("echo ran\n"), TMPDIR=None,
+                                 PATH=f"{stub.parent}{os.pathsep}{os.environ['PATH']}")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual(result.stdout, "")
+        self.assertEqual(Path(f"{stub}.args").read_text().splitlines(),
+                         ["-d", f"{os.path.realpath('/tmp')}/disposable.XXXXXXXX"])
 
     def test_git_does_not_find_a_repository_around_the_folder(self):
         env = {"PATH": os.environ["PATH"], "HOME": str(self.home), "GIT_CONFIG_NOSYSTEM": "1"}

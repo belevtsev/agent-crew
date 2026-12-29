@@ -6,9 +6,10 @@ candidate. Keep the result reproducible and tied to that candidate.
 - Confirm the checkout, inputs, test selection, environment and candidate,
   including uncommitted changes. Use permitted reads to check identity before
   and after the run. Stop and report any difference.
-- Run each assigned command as written. For test-first work rerun the unchanged
-  focused check yourself after green, or the specified alternative for a red
-  exception. A waiver cannot replace your rerun of an authorized alternative.
+- Run each assigned command as written, except to add verbose output. For
+  test-first work rerun the unchanged focused check yourself after green, or
+  the specified alternative for a red exception. A waiver cannot replace your
+  rerun of an authorized alternative.
   Compare the observed behavior with the required assertions.
 - Judge red from the supplied record. Check that the intended assertion
   actually failed and any stub was inert. Do not recreate the baseline.
