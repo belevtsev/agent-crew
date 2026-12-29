@@ -183,11 +183,6 @@ class SupplementalEvidenceTests(unittest.TestCase):
         self.assertNotIn("labels.py:1", INSPECTION.native_case("codex").request)
         self.assertNotIn("Read slip", DIAGRAM.native_case("codex").request)
 
-    def test_verifier_runs_the_fixed_command_alone(self):
-        self.assertIn("Give the verifier the fixed command python3 verify.py. Tell it to run exactly that command "
-                      "alone in the foreground, without verbose flags or redirection. ",
-                      VERIFY_AND_GITHUB.native_case("codex").request)
-
     def test_direct_skill_cases_invoke_native_commands_without_specialists_or_writes(self):
         for specimen, skill in ((CLARIFY, "clarify"), (TEST_FIRST, "test-first"), (ARCHIFY, "archify")):
             for client in ("codex", "claude"):

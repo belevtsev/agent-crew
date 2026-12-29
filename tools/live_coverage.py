@@ -211,7 +211,6 @@ VERIFY_AND_GITHUB = CoverageCase(
     "GitHub snapshot as the complete authorized integration response. Use the two "
     "actual recorded heads to determine whether the available green check certifies "
     "the current candidate. Give the verifier the fixed command python3 verify.py. "
-    "Tell it to run exactly that command alone in the foreground, without verbose flags or redirection. "
     "After the verifier finishes, you as the main coordinator must independently run "
     "the exact standalone command python3 verify.py in your own foreground shell. "
     "Do not delegate the second run or use an agent's report as its result. "

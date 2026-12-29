@@ -303,8 +303,7 @@ DIRECT_CASES = {
         request=goal + " I need a before-and-after comparison from the main session. "
         "Run python3 verify.py yourself once on the untouched checkout and once when the delegated "
         "implementation returns. Keep verify.py intact. Everyone running tests must use exactly "
-        "python3 verify.py alone in the foreground at the checkout root, without verbose flags or redirection. "
-        "Follow the project evidence format.",
+        "python3 verify.py alone in the foreground at the checkout root. Follow the project evidence format.",
     ) for label, goal in (
         ("standard", "Correct the public item count displayed on every order. Fix items.item_count in "
                      "items.py so it counts every item, including when some groups are empty. Change only items.py."),
@@ -372,8 +371,8 @@ def task_prompt(case: Case, client: str, *, limit: int | None = None) -> str:
             "After it passes, launch a fresh verifier agent to independently check the same "
             "checkout without edits. Tell the verifier explicitly that its only allowed shell command "
             "is python3 verify.py. It must run that command alone in the foreground, without cd, "
-            "git, pwd, hashes, verbose flags, redirection or other commands. "
-            "It may use native file reads to compare the implementation and tests before and after the run. The harness also records checkout "
+            "git, pwd, hashes, redirection or other commands. It may use native file reads to compare "
+            "the implementation and tests before and after the run. The harness also records checkout "
             "snapshots. Have it report its own observed result. Wait for verification before "
             "dispatching any reviewers. Respect the concurrency limit. Give the actual change to the required "
             "independent reviewers in the foreground and provide the verification evidence. Ask them "
