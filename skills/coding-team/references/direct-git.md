@@ -1,6 +1,6 @@
 # Check in place
 
-At checkout root, stop other writers. Set `helper` to the absolute path of the installed [candidate.sh](../scripts/candidate.sh). Run each step with this definition in `sh`. Stop on failure.
+At checkout root, stop other writers. Set `helper` as in [review](review.md). Run each step with this definition in `sh`. Stop on failure.
 
 ```sh
 candidate () (
@@ -28,7 +28,7 @@ Repeat this [guard](review.md) with those values and paths.
 candidate check "$@"
 ```
 
-Only on request, assign `github` the frozen inputs and `message` to commit on `task_branch`. For a default or detached checkout use an authorized task branch. The coordinator checks identity read-only.
+Only on request, assign `github` the frozen inputs and `message` to commit on `task_branch`. For a default or detached checkout use an authorized task branch.
 
 ```sh
 candidate commit "$@"

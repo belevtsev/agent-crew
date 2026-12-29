@@ -42,7 +42,7 @@ requirement for fonts to remain under this license does not apply
 to any document created using the fonts or their derivatives.
 
 DEFINITIONS
-"Font Software" refers to the set of files released by the Copyright
+"Font Software" refers to the set of files released by the Copyrigh
 Holder(s) under this license and clearly marked as such. This may
 include source files, build scripts and documentation.
 
@@ -63,7 +63,7 @@ writer or other person who contributed to the Font Software.
 PERMISSION &amp; CONDITIONS
 Permission is hereby granted, free of charge, to any person obtaining
 a copy of the Font Software, to use, study, copy, merge, embed, modify,
-redistribute, and sell modified and unmodified copies of the Font
+redistribute, and sell modified and unmodified copies of the Fon
 Software, subject to the following conditions:
 
 1) Neither the Font Software nor any of its individual components,
@@ -76,12 +76,12 @@ included either as stand-alone text files, human-readable headers or
 in the appropriate machine-readable metadata fields within text or
 binary files as long as those fields can be easily viewed by the user.
 
-3) No Modified Version of the Font Software may use the Reserved Font
+3) No Modified Version of the Font Software may use the Reserved Fon
 Name(s) unless explicit written permission is granted by the corresponding
 Copyright Holder. This restriction only applies to the primary font name as
 presented to the users.
 
-4) The name(s) of the Copyright Holder(s) or the Author(s) of the Font
+4) The name(s) of the Copyright Holder(s) or the Author(s) of the Fon
 Software shall not be used to promote, endorse or advertise any
 Modified Version, except to acknowledge the contribution(s) of the
 Copyright Holder(s) and the Author(s) or with their explicit written
@@ -137,7 +137,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 Excalifont Regular WOFF2 from Excalidraw (SIL Open Font License 1.1).
 Shared by hand-drawn presets (sketch, pastel, playbook, notebook) in the viewer
 and standalone SVG/raster exports. No local() source for deterministic rendering.
-Upstream: https://github.com/excalidraw/excalifont
+Upstream: https://github.com/excalidraw/excalifon
 
 regular         24956 bytes  sha256 e4423b318e11432aff2e6e865e300b7ca270f92321a3f56632268fede01c1b48
 
@@ -860,7 +860,7 @@ and the license files beside those components. Names and logos do not imply
 official endorsement, and the software license grants no general trademark
 permission.
 
-These software licenses cover Archify's embedded runtime and templates, not
+These software licenses cover Archify's embedded runtime and templates, no
 ownership of a user's authored content, business data, or source repository.
 
 LICENSE
@@ -895,7 +895,7 @@ LICENSE
       source, and configuration files.
 
       "Object" form shall mean any form resulting from mechanical
-      transformation or translation of a Source form, including but
+      transformation or translation of a Source form, including bu
       not limited to compiled object code, generated documentation,
       and conversions to other media types.
 
@@ -904,7 +904,7 @@ LICENSE
       copyright notice that is included in or attached to the work
       (an example is provided in the Appendix below).
 
-      "Derivative Works" shall mean any work, whether in Source or Object
+      "Derivative Works" shall mean any work, whether in Source or Objec
       form, that is based on (or derived from) the Work and for which the
       editorial revisions, annotations, elaborations, or other modifications
       represent, as a whole, an original work of authorship. For the purposes
@@ -918,11 +918,11 @@ LICENSE
       submitted to Licensor for inclusion in the Work by the copyright owner
       or by an individual or Legal Entity authorized to submit on behalf of
       the copyright owner. For the purposes of this definition, "submitted"
-      means any form of electronic, verbal, or written communication sent
+      means any form of electronic, verbal, or written communication sen
       to the Licensor or its representatives, including but not limited to
       communication on electronic mailing lists, source code control systems,
       and issue tracking systems that are managed by, or on behalf of, the
-      Licensor for the purpose of discussing and improving the Work, but
+      Licensor for the purpose of discussing and improving the Work, bu
       excluding communication that is conspicuously marked or otherwise
       designated in writing by the copyright owner as "Not a Contribution."
 
@@ -948,13 +948,13 @@ LICENSE
       with the Work to which such Contribution(s) was submitted. If You
       institute patent litigation against any entity (including a
       cross-claim or counterclaim in a lawsuit) alleging that the Work
-      or a Contribution incorporated within the Work constitutes direct
+      or a Contribution incorporated within the Work constitutes direc
       or contributory patent infringement, then any patent licenses
       granted to You under this License for that Work shall terminate
       as of the date such litigation is filed.
 
    4. Redistribution. You may reproduce and distribute copies of the
-      Work or Derivative Works thereof in any medium, with or without
+      Work or Derivative Works thereof in any medium, with or withou
       modifications, and in Source or Object form, provided that You
       meet the following conditions:
 
@@ -971,9 +971,9 @@ LICENSE
           the Derivative Works; and
 
       (d) If the Work includes a "NOTICE" text file as part of its
-          distribution, then any Derivative Works that You distribute must
+          distribution, then any Derivative Works that You distribute mus
           include a readable copy of the attribution notices contained
-          within such NOTICE file, excluding those notices that do not
+          within such NOTICE file, excluding those notices that do no
           pertain to any part of the Derivative Works, in at least one
           of the following places: within a NOTICE text file distributed
           as part of the Derivative Works; within the Source form or
@@ -1057,7 +1057,7 @@ LICENSE
 
    Licensed under the Apache License, Version 2.0 (the "License");
    you may not use this file except in compliance with the License.
-   You may obtain a copy of the License at
+   You may obtain a copy of the License a
 
        http://www.apache.org/licenses/LICENSE-2.0
 
@@ -1100,8 +1100,8 @@ diagrams. Their inclusion does not imply sponsorship, endorsement, partnership,
 or affiliation with Archify.
 
 Archify's license and historical MIT grants are described in LICENSE, NOTICE,
-and LICENSE-MIT. The software license does not
-replace the copyright licenses, trademark policies, or brand guidelines that
+and LICENSE-MIT. The software license does no
+replace the copyright licenses, trademark policies, or brand guidelines tha
 apply to third-party marks. Users are responsible for confirming that their
 particular use is permitted.
 
@@ -1145,20 +1145,20 @@ rights. Its inclusion does not state or imply endorsement by OpenAI.
 
 ## JetBrains Mono
 
-Delivered Archify viewer artifacts embed the JetBrains Mono variable font
-subsets served by Google Fonts. For characters covered by these subsets, font
+Delivered Archify viewer artifacts embed the JetBrains Mono variable fon
+subsets served by Google Fonts. For characters covered by these subsets, fon
 selection does not depend on a network request or a locally installed copy.
 Uncovered characters (including CJK) still use the system fallback stack;
 browser and operating-system rasterization can differ.
-JetBrains Mono is maintained at
+JetBrains Mono is maintained a
 [github.com/JetBrains/JetBrainsMono](https://github.com/JetBrains/JetBrainsMono)
 and is distributed under the SIL Open Font License 1.1. The complete license
 text is preserved in `assets/JetBrainsMono-OFL.txt` in the packaged Skill and
 in the font CSS carried by standalone HTML and SVG exports.
 
-## Excalifont
+## Excalifon
 
-Delivered Archify viewer artifacts also embed the Excalifont Regular WOFF2 font
+Delivered Archify viewer artifacts also embed the Excalifont Regular WOFF2 fon
 for the hand-drawn visual presets (`sketch`, `pastel`, `playbook`, and
 `notebook`). For characters covered by Excalifont, rendering does not depend on
 a network request or locally installed font; uncovered characters (including
@@ -1375,15 +1375,15 @@ opened. The complete license is preserved in
           <text data-node-label="" x="627" class="t-primary tree-label" font-size="13" font-weight="560" text-anchor="middle"><tspan x="627" y="88.5">lookup · context_explorer</tspan></text>
           <text x="627" class="t-muted tree-sublabel" font-size="11" text-anchor="middle"><tspan x="627" y="107.5">Find symbols and trace behavior</tspan></text>
         </g>
-        <g id="node-design" data-node-id="design" data-node-label="architect · debugger" tabindex="0" role="button" aria-label="Focus architect · debugger, Design fixes and isolate failures, Leaf" aria-pressed="false" data-node-kind="external" data-node-sublabel="Design fixes and isolate failures" data-node-context="Leaf" data-tree-depth="2" data-tree-ancestors="explore main" class="tree-hue-backend">
-          <title>architect · debugger · Design fixes and isolate failures · Leaf</title>
+        <g id="node-design" data-node-id="design" data-node-label="architect · debugger" tabindex="0" role="button" aria-label="Focus architect · debugger, Write plans and isolate failures, Leaf" aria-pressed="false" data-node-kind="external" data-node-sublabel="Write plans and isolate failures" data-node-context="Leaf" data-tree-depth="2" data-tree-ancestors="explore main" class="tree-hue-backend">
+          <title>architect · debugger · Write plans and isolate failures · Leaf</title>
 
           <rect x="496" y="147" width="262" height="59" rx="10" class="c-mask"/>
           <rect x="496" y="147" width="262" height="59" rx="10" class="c-external tree-leaf" data-animate="node" style="--step: 2; --flow-node-name: archify-relay-node-12;" stroke-width="1"/>
 
           <circle cx="496" cy="176.5" r="2.6" class="tree-socket" stroke-width="1.4"/>
           <text data-node-label="" x="627" class="t-primary tree-label" font-size="13" font-weight="560" text-anchor="middle"><tspan x="627" y="171.5">architect · debugger</tspan></text>
-          <text x="627" class="t-muted tree-sublabel" font-size="11" text-anchor="middle"><tspan x="627" y="190.5">Design fixes and isolate failures</tspan></text>
+          <text x="627" class="t-muted tree-sublabel" font-size="11" text-anchor="middle"><tspan x="627" y="190.5">Write plans and isolate failures</tspan></text>
         </g>
         <g id="node-code" data-node-id="code" data-node-label="coder · coder_pro" tabindex="0" role="button" aria-label="Focus coder · coder_pro, Handle local or complex changes, Leaf" aria-pressed="false" data-node-kind="external" data-node-sublabel="Handle local or complex changes" data-node-context="Leaf" data-tree-depth="2" data-tree-ancestors="build main" class="tree-hue-database">
           <title>coder · coder_pro · Handle local or complex changes · Leaf</title>

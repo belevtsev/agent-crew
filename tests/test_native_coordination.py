@@ -223,7 +223,8 @@ class NativeCoordinationTests(unittest.TestCase):
                 guide = self.files[f"{client}/skills/coding-team/SKILL.md"].decode()
                 rules, edits = guide.split("## 2. Plan")[1].split("## 3.")[0].strip().split("\n\n")
                 self.assertRegex(rules, r"`architect` writes every plan, any size\. .*"
-                                        r"Supply criteria, scope, evidence and constraints")
+                                        r"Supply criteria, scope, evidence and constraints\. "
+                                        r"Use `architect` for costly decisions too\.")
                 self.assertRegex(rules, r"Plan only reports ordered owners, paths, unrun checks and reviews, "
                                         r"then stops\.$")
                 self.assertNotIn("cross-component", guide)
@@ -231,7 +232,11 @@ class NativeCoordinationTests(unittest.TestCase):
                 self.assertRegex(edits, r"^Before edits .*For Simple edits, skip the plan.*then 6\. "
                                         r"Otherwise show that plan and continue unless blocked\.$")
                 batch = self.files[f"{client}/skills/coding-teams/SKILL.md"].decode()
-                self.assertRegex(batch, r"`architect` writes each story's plan .*order across stories")
+                self.assertRegex(batch, r"`architect` writes each story's plan .*One `architect` also sets "
+                                        r"dependencies and order across stories")
+                findings = self.files[f"{client}/skills/test-first/references/findings.md"].decode()
+                self.assertRegex(findings, r"scope or level changes, get a revised `architect` plan and show it "
+                                           r"before further edits, unless the work is Simple")
                 stages = self.files[f"{client}/skills/coding-team/references/skill-routes.md"].decode()
                 for stage in ("plan", "design"):
                     row = next(line for line in stages.splitlines() if line.startswith(f"| `{stage}`"))
@@ -242,8 +247,8 @@ class NativeCoordinationTests(unittest.TestCase):
             with self.subTest(client=client):
                 guide = self.files[f"{client}/skills/coding-team/SKILL.md"].decode()
                 self.assertRegex(guide.split("## 2. Plan")[1].split("## 3.")[0],
-                                 r"`architect` writes every plan, any size\. If unavailable, report it and hold the plan\. "
-                                 r"Never write it yourself or silently substitute a role or model\.")
+                                 r"`architect` writes every plan, any size\. If unavailable, report it and hold\. "
+                                 r"Never write plans yourself or silently substitute a role or model\.")
 
     def test_architect_role_and_guides_agree_on_plan_ownership(self):
         self.assertRegex(build.roles()["architect"]["description"], r"^Write the plan for coding work of any size")
