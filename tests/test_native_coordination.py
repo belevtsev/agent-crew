@@ -206,6 +206,7 @@ class NativeCoordinationTests(unittest.TestCase):
                               r"denied, refused or blocked"),
             "agents/verifier": (r"material user-visible effect",
                                 r"Run each assigned command as written, except to add verbose output\.",
+                                r"save it in temporary storage outside the checkout",
                                 r"Never rerun a passing check only for details"),
             "agents/reviewer": (r"review-only request",
                                 r"removed step, check or warning served",

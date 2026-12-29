@@ -8,9 +8,11 @@ To test an installer, `codex`, `claude` or a script that calls them, never use t
 sh tools/disposable.sh /absolute/path/steps.sh "$PWD"
 ```
 
-The runner creates a new home, prints its folder, runs the script there and keeps everything. Do not set `HOME` yourself. Only `PATH` is inherited, so pass anything else as an argument, with absolute paths. Read the results in the printed folder. To add or change a step, edit the script and run it again from the start. The test suite and `tools/verify_public.sh` already isolate themselves.
+The runner creates a new home, prints its folder, runs the script there and keeps everything. The script stops at the first failing command or unset variable. For a step that may fail, write `command || echo "exit $?"`. Do not set `HOME` yourself. Only `PATH` is inherited, so pass anything else as an argument, with absolute paths. Read the results in the printed folder. To add or change a step, edit the script and run it again from the start.
 
-The runner cannot stop a script that writes to an absolute path, and it does not isolate the network, the keychain or SSH keys.
+The test suite and `tools/verify_public.sh` already isolate themselves, so run them directly. Also run the [live evaluation](docs/live-evaluation.md) tools directly. They isolate the installation, and an approved live run may use a login as that guide describes. Never pass a credential as an argument.
+
+The runner cannot stop a script that writes to an absolute path, or a tool that installs next to its own binary, such as `npm install -g`, Homebrew, or `pip` in an active virtual environment. It does not isolate the network, the keychain or SSH keys.
 
 ## Documentation-only changes
 

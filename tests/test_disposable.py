@@ -67,6 +67,7 @@ class DisposableTests(unittest.TestCase):
         self.assertNotRegex(result.stdout, r"CODEX_HOME|GH_TOKEN|fake-token")
         root = self.folder(result)
         self.assertIn(f"HOME={root}/home\n", result.stdout)
+        self.assertIn(f"PATH={os.environ['PATH']}\n", result.stdout)
         self.assertIn(f"TMPDIR={root}/tmp\n", result.stdout)
 
     def test_folder_is_printed_first_and_kept_and_status_passes_through(self):

@@ -2,6 +2,7 @@
 # Run a POSIX sh script in a new folder with a new HOME. The folder is never deleted.
 # Usage: sh tools/disposable.sh SCRIPT [ARGUMENT...]
 # Only PATH is inherited. Pass anything else as an argument, with absolute paths.
+# The script stops at the first failing command or unset variable.
 # It cannot stop a script that writes to an absolute path.
 set -eu
 script=${1:?expected a script}

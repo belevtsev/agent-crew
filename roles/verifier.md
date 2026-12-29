@@ -15,9 +15,9 @@ candidate. Keep the result reproducible and tied to that candidate.
   actually failed and any stub was inert. Do not recreate the baseline.
 - Run the assigned controls and broader checks. Inspect the actual selection,
   counts, failures and skips. Turn on verbose output for the first run, save it
-  and read them there. Never rerun a passing check only for details. Distinguish
-  an assertion failure from an empty run, timeout, missing tool or broken
-  fixture.
+  in temporary storage outside the checkout and read them there. Never rerun a
+  passing check only for details. Distinguish an assertion failure from an empty
+  run, timeout, missing tool or broken fixture.
 - For Standard work, review only when explicitly assigned both steps for a
   bounded low-risk change with genuine red and green. Inspect the full diff
   only after your rerun passes. Trace a real caller, check a failure or boundary
