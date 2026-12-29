@@ -40,7 +40,7 @@ The script verifies the SHA-256 digest of its versioned `agent-crew.tar.gz` befo
 
 An older installer can downgrade a newer installation without warning. Before applying it to an existing profile, compare its `--version` with the version you previously installed.
 
-To update a standalone installation from v2.0.0 or later, run the install command above with the v2.1.0 installer and the same targets and options. One [rollback](#backups-and-recovery) then returns you to the version you had. If several Codex profiles share one `HOME`, follow the [rollback order](#multiple-profiles). For a Codex plugin, see [Codex release marketplace](#codex-release-marketplace).
+To update a standalone installation from v2.0.0 or later, run the install command above with the v2.1.0 installer and the same targets and options. One [rollback](#backups-and-recovery) then returns you to the version you had. For a Codex plugin, see [Codex release marketplace](#codex-release-marketplace).
 
 ### Diagnose a local setup
 
@@ -200,7 +200,7 @@ Set `XDG_STATE_HOME`, `CODEX_HOME` and `CLAUDE_CONFIG_DIR` to the values that th
 
 With [separate state directories](#multiple-profiles), follow this section for each one, and set and unset these variables the same way each time you switch profiles. Codex profiles under one `HOME` also need the order in the next paragraph.
 
-Codex profiles under one `HOME` share `~/.agents/skills`, so do not finish one profile at a time. Undo their installations from v2.0.0 or later newest first across all of those profiles, and switch the variables each time. Move each profile’s state back after its last rollback. Run the v1.0.2 `--check` only after every profile is undone and its state is moved back. Before that it can report differing skills or `Codex skills span duplicate discovery roots`. Do not move or replace skills because of it. If a rollback reports skills as changed locally, check this order before you use `--replace`. If the order was wrong, recover as described in [Multiple profiles](#multiple-profiles).
+Codex profiles under one `HOME` share `~/.agents/skills`, so do not finish one profile at a time. Undo their installations from v2.0.0 or later newest first across all of those profiles, and switch the variables each time. Move each profile’s state back after its last rollback. Run the v1.0.2 `--check` only after every profile is undone and its state is moved back. Before that it can report differing skills or `Codex skills span duplicate discovery roots`. Do not move or replace skills because of it. If a rollback reports skills as changed locally, check this order before you use `--replace`.
 
 If, with these values, there is no `agent-crew` directory under `${XDG_STATE_HOME:-$HOME/.local/state}`, nothing from v2.0.0 or later is recorded there, so there is nothing to roll back or move. Download `install-v1.0.2.sh` as shown below, then continue from the step that removes the `agent-crew` plugin and marketplace.
 
@@ -616,5 +616,3 @@ sh install.sh --target claude --balanced
 For rollback, run `sh install.sh --target claude --rollback --dry-run` and then `sh install.sh --target claude --rollback` with the same two exports. Keep the state directory from every profile you still need to restore.
 
 The same pairing applies to `CODEX_HOME` receipts. It does not separate skills from v2.0.0 on, which always use `~/.agents/skills/`, so Codex profiles under one `HOME` share them. `--rollback` or `--roles-only` in one profile can remove those skills for every profile. Run the standalone installer for a profile that still needs them to restore them. With v1.0.2, preview each profile’s skills path, because profiles that share a directory have the same risk.
-
-To undo an update in several of these profiles, roll back newest first across all of them. Only after the last one, run `--check` with the installer of the version you returned to. The v2.1.0 `--check` reports the restored files as different. If a rollback reports skills as changed locally, check this order before you use `--replace`. If you rolled back a profile too early, do not use `--replace`. Install the same update in that profile again, roll back the other profiles newest first, and roll that profile back last.
