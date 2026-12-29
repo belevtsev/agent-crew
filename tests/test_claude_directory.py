@@ -68,7 +68,7 @@ class ClaudeDirectory(unittest.TestCase):
         self.assertIn(b"The coordinator is orchestration-only.", self.files["skills/coding-team/SKILL.md"])
         self.assertIn(b"agent-crew:archify", self.files["agents/diagram-writer.md"])
         self.assertIn(b"`agent-crew:architect` writes every plan", self.files["skills/coding-team/SKILL.md"])
-        self.assertIn(b"hold the plan", self.files["skills/coding-team/SKILL.md"])
+        self.assertIn(b"If unavailable, report it and hold.", self.files["skills/coding-team/SKILL.md"])
         stages = self.files["skills/coding-team/references/skill-routes.md"].decode()
         for stage in ("plan", "design"):
             self.assertRegex(stages, rf"(?m)^\| `{stage}` \|.*\| `agent-crew:architect` \|$")

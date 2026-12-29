@@ -10,7 +10,7 @@ Set `helper` to the [installed candidate script](../scripts/candidate.sh)'s abso
 - With only unstaged task changes from a clean start, [check in place](direct-git.md). Include earlier edits only if their recorded candidate matches.
 - Otherwise [isolate](isolated-git.md).
 
-Record ignored dependencies and build output. Assign the writer reinstalls needed to match the lockfile. Isolate or hold for a verified task branch if Git cannot capture inputs. Without Git or a first commit, copy originals before edits and track changed files by diff and SHA-256.
+Record ignored dependencies and build output. Assign the writer any reinstalls needed to match the lockfile. Isolate or hold for a verified task branch if Git cannot capture inputs. Without Git or a first commit, copy originals before edits and track changed files by diff and SHA-256.
 
 Use [additional checks](review-cases.md) for material code removals, dropped checks and recurring or consequential workflow failures.
 
@@ -26,7 +26,7 @@ GIT_NO_REPLACE_OBJECTS=1 GIT_ALTERNATE_OBJECT_DIRECTORIES="${store:+$store/objec
     git diff --no-ext-diff --no-textconv --no-renames --binary "$base" "$tree" --
 ```
 
-Guard identity before and after each check, before and after review and immediately before delivery. On drift, hold delivery, reassess scope and ownership, rerun checks and reviews.
+Guard identity before and after each check, before and after review and immediately before delivery. On drift, hold delivery, reassess scope and ownership and rerun checks and reviews.
 
 ## Commit only on request
 

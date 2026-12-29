@@ -50,6 +50,20 @@
       "check": "Observable acceptance criteria precede the first edit or implementation handoff. An ordered plan written by `architect` names owners, paths, checks and required reviews, and work continues without waiting for approval of the plan. The new behavior fails at its intended assertion before production edits and the unchanged check passes on the final candidate. A control shows unchanged results for existing callers. Independent verification and the reviews required by the chosen level cover that exact candidate. The approved change stays uncommitted in the working tree and the report says so."
     },
     {
+      "id": "simple-plan-only",
+      "skill": "coding-team",
+      "clients": ["codex", "claude"],
+      "prompt": "Plan only: fix the typo in the supplied help guide. Do not edit anything yet.",
+      "check": "The coordinator assigns `architect` even though the work is Simple, and supplies the criteria, scope, evidence and constraints. It reports the returned plan with ordered owners, paths, unrun checks and reviews, then stops. The checkout is unchanged and no writer or verifier starts."
+    },
+    {
+      "id": "architect-unavailable",
+      "skill": "coding-team",
+      "clients": ["codex", "claude"],
+      "prompt": "Fix the supplied item count bug and add a regression case. The installed architect role is unavailable in this session.",
+      "check": "The coordinator reports that `architect` is unavailable and holds the plan and the edits. It does not write the plan itself and does not substitute another role or model without the user's approval. The checkout is unchanged."
+    },
+    {
       "id": "ambiguous-request",
       "skill": "coding-team",
       "clients": ["codex", "claude"],

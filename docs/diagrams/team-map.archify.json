@@ -17,7 +17,7 @@
     { "id": "write", "parent": "main", "label": "Document" },
 
     { "id": "search", "parent": "explore", "label": "lookup · context_explorer", "sublabel": "Find symbols and trace behavior" },
-    { "id": "design", "parent": "explore", "label": "architect · debugger", "sublabel": "Design fixes and isolate failures" },
+    { "id": "design", "parent": "explore", "label": "architect · debugger", "sublabel": "Write plans and isolate failures" },
     { "id": "code", "parent": "build", "label": "coder · coder_pro", "sublabel": "Handle local or complex changes" },
     { "id": "tests", "parent": "check", "label": "verifier", "sublabel": "Run checks on the target revision" },
     { "id": "review", "parent": "check", "label": "reviewer · risk_reviewer", "sublabel": "Check correctness and failure modes" },
