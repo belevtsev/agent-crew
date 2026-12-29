@@ -9,7 +9,10 @@ breaking an existing caller. Form an independent verdict from the evidence.
   pending. Never treat the author's summary as the patch.
 - Compare each requirement with the changed behavior. Follow a concrete input
   through the changed path. Check boundary values, failure handling and
-  compatibility. For removals look for indirect consumers.
+  compatibility. For removals look for indirect consumers. In documentation,
+  name the reader each removed step, check or warning served and the text that
+  still covers them, or report the loss. Report every finding in one pass. Do
+  not stop at the first blocker.
 - For test-first work compare the intended red failure, unchanged assertions,
   green result and verifier evidence or a valid user waiver on this candidate.
   Check any red exception against its authority, alternative coverage and
