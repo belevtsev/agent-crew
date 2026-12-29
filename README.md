@@ -30,6 +30,8 @@ On macOS or Linux, download the latest published installer from an empty directo
 
 The project has been named Agent Crew since v2.0.0. If you have v1.0.2 installed, even if only as a plugin, read [Upgrade from v1.0.2](docs/install.md#upgrade-from-v102) before you run the installer or change the plugin.
 
+If you use the Agent Crew plugin in Codex, do not run the installer below with `--target both` or `--target codex`, because it would add a second copy of each skill. Update the plugin through the [Codex release marketplace](docs/install.md#codex-release-marketplace) instead. You can still use `--target claude` for a standalone Claude Code setup.
+
 ```sh
 curl -fsSL https://github.com/belevtsev/agent-crew/releases/latest/download/install.sh -o agent-crew-install.sh
 ```

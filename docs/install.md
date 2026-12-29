@@ -196,6 +196,8 @@ claude plugin marketplace remove belevtsev-agents
 
 ### Return to v1.0.2
 
+If there is no `agent-crew` directory under `${XDG_STATE_HOME:-$HOME/.local/state}`, nothing from v2.0.0 or later is recorded there, so there is nothing to roll back or move. Download `install-v1.0.2.sh` as shown below, then continue from the step that removes the `agent-crew` plugin and marketplace.
+
 The steps below run the v2.1.0 installer as `install.sh`. Your file of that name may be another version, so check it first.
 
 ```sh
@@ -222,7 +224,7 @@ This prints the version that started the transaction.
 state="${XDG_STATE_HOME:-$HOME/.local/state}/agent-crew"; cat "$state/$(cat "$state/pending")/version"
 ```
 
-If it prints `v2.1.0`, use `install.sh`. If it prints `v2.0.0`, download that installer under another name and use it only for the rerun.
+If it prints `v2.1.0`, use `install.sh`. If it prints an earlier version, download that installer under another name and use it only for the rerun. This example is for v2.0.0.
 
 ```sh
 curl -fsSL https://github.com/belevtsev/agent-crew/releases/download/v2.0.0/install.sh -o install-v2.0.0.sh
@@ -324,7 +326,7 @@ codex plugin marketplace add belevtsev/agent-crew --ref codex-marketplace
 codex plugin add agent-crew@agent-crew
 ```
 
-A refresh installs the latest verified release. To go back to 2.0.0, remove the `agent-crew` plugin and marketplace, then run the [v2.0.0 installer](https://github.com/belevtsev/agent-crew/releases/tag/v2.0.0) with `--target codex`.
+A refresh installs the latest verified release. To go back to an earlier release from v2.0.0 on, remove the `agent-crew` plugin and marketplace, then run that release’s installer with `--target codex`, for example the [v2.0.0 installer](https://github.com/belevtsev/agent-crew/releases/tag/v2.0.0).
 
 For later releases under the same marketplace name, refresh the marketplace to update the installed skills. Moving from `belevtsev-agents` to `agent-crew` is not a refresh. [Remove it and add it again](#plugins-and-marketplaces).
 
