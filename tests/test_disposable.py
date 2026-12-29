@@ -60,6 +60,13 @@ class DisposableTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(written.read_text(), "data\n")
 
+    def test_first_failing_command_stops_the_script(self):
+        result = self.run_script(self.script("echo ran > before.txt\nfalse\necho ran > after.txt\n"))
+        self.assertNotEqual(result.returncode, 0)
+        home = self.folder(result) / "home"
+        self.assertTrue((home / "before.txt").exists())
+        self.assertFalse((home / "after.txt").exists())
+
     def test_callers_environment_does_not_reach_the_script(self):
         result = self.run_script(self.script("env\n"), CODEX_HOME=str(self.home / ".codex"),
                                  GH_TOKEN="fake-token")

@@ -237,6 +237,15 @@ class NativeFixtureTests(unittest.TestCase):
             self.assertTrue(task_prompt(case, "claude").startswith("/" + case.skill + " "))
             self.assertIn("$" + case.skill, task_prompt(case, "codex"))
 
+    def test_verification_command_excludes_verbose_flags_and_redirection(self):
+        # The verifier role may add verbose output, but the trace accepts only the plain command.
+        self.assertFalse(check_command("python3 verify.py -v"))
+        for case in (CASES["standard"], CASES["high-risk"], *DIRECT_CASES.values()):
+            for client in ("codex", "claude"):
+                with self.subTest(case=case.name, client=client):
+                    self.assertRegex(task_prompt(case, client),
+                                     r"alone in the foreground[^.]*, without [^.]*verbose flags[^.]* redirection")
+
     def test_one_slot_is_visible_before_the_assignment(self):
         for client in ("codex", "claude"):
             for case in (CASES["audit"], CASES["high-risk"], DIRECT_CASES["direct-high-risk"]):
