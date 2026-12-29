@@ -16,9 +16,6 @@ else:
 ROOT = Path(__file__).resolve().parents[1]
 REPOSITORY = "belevtsev/agent-crew"
 STABLE = re.compile(r"v(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)")
-# This release predates the project rename. Remove its archive name here, in
-# release.yml and in verify_public.sh after the next release.
-OLD_ARCHIVE_RELEASE = "v1.0.2"
 
 
 def require(condition):
@@ -62,8 +59,7 @@ def digests(release):
     for asset in assets:
         require(asset["state"] == "uploaded" and re.fullmatch("sha256:[0-9a-f]{64}", asset["digest"]))
         pins[asset["name"]] = asset["digest"][7:]
-    archive = "agents.tar.gz" if release["tag_name"] == OLD_ARCHIVE_RELEASE else "agent-crew.tar.gz"
-    return pins["install.sh"], pins[archive]
+    return pins["install.sh"], pins["agent-crew.tar.gz"]
 
 
 def previous():

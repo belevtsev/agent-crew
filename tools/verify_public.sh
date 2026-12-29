@@ -15,10 +15,6 @@ else
 fi
 previous=${4:?expected previous version}
 base=https://github.com/belevtsev/agent-crew/releases
-previous_archive=agent-crew.tar.gz
-# v1.0.2 predates the project rename. Remove its archive name and the rename
-# rehearsal below, in release_context.py and in release.yml after the next release.
-if [ "$previous" = v1.0.2 ]; then previous_archive=agents.tar.gz; fi
 # Validate both stable tags and their order before constructing download URLs.
 awk -v a="$version" -v b="$previous" 'BEGIN {
     if (a !~ /^v[0-9]+[.][0-9]+[.][0-9]+$/ || b !~ /^v[0-9]+[.][0-9]+[.][0-9]+$/) exit 1
@@ -134,23 +130,6 @@ candidate() {
     fi
 }
 
-profile_files() {
-    (cd "$HOME" && find . -type f -exec cksum {} + | sort)
-}
-
-# Releases before v2.0.0 kept their state under another name. The candidate must
-# refuse to touch that profile, then accept it after the command it printed.
-move_old_state() {
-    [ -d "$XDG_STATE_HOME/belevtsev-agents" ] || return 0
-    profile_files > "$root/before-move"
-    if candidate "$@" > "$root/refusal" 2>&1; then exit 1; fi
-    profile_files | cmp "$root/before-move" -
-    grep '^mv ' "$root/refusal" > "$root/move"
-    sh "$root/move"
-    test -s "$heads"
-    test ! -e "$XDG_STATE_HOME/belevtsev-agents"
-}
-
 new_profile classic
 if [ -n "$local_assets" ]; then
     cp "$local_assets/install.sh" "$root/latest.sh"
@@ -164,7 +143,7 @@ else
     [ "$(digest "$root/agent-crew.tar.gz")" = "$expected_archive" ]
 fi
 fetch "$base/download/$previous/install.sh" "$root/previous.sh"
-fetch "$base/download/$previous/$previous_archive" "$root/previous.tar.gz"
+fetch "$base/download/$previous/agent-crew.tar.gz" "$root/previous.tar.gz"
 [ "$(digest "$root/previous.sh")" = "${5:?expected previous installer sha256}" ]
 [ "$(digest "$root/previous.tar.gz")" = "${6:?expected previous bundle sha256}" ]
 installer=$(cat "$root/latest.sh")
@@ -193,7 +172,6 @@ new_profile upgrade
 [ "$(sh "$root/previous.sh" --version)" = "$previous" ]
 sh "$root/previous.sh" --target both --bundle "$root/previous.tar.gz"
 check_classic
-move_old_state --target both --balanced
 candidate --target both --balanced
 check_layout
 check_balanced
@@ -213,7 +191,6 @@ check_restored() {
 if [ -n "$local_assets" ]; then
     new_profile custom
     sh "$root/previous.sh" --target both --bundle "$root/previous.tar.gz"
-    move_old_state --target both
     cp "$heads" "$root/custom-heads"
     printf '%s\n' 'model = "custom"' 'approval_policy = "on-request"' > "$root/original.toml"
     printf '%s\n' '{"model":"custom","env":{"CUSTOM":"preserved"}}' > "$root/original.json"
@@ -266,23 +243,6 @@ STUB
     cmp "$root/retry-heads" "$heads"
     sh "$root/latest.sh" --target both --rollback
     check_restored
-
-    if [ "$previous" = v1.0.2 ]; then
-        new_profile renamed
-        sh "$root/previous.sh" --target both --balanced --bundle "$root/previous.tar.gz"
-        move_old_state --target both --balanced
-        cp "$heads" "$root/renamed-heads"
-        cp "$CLAUDE_CONFIG_DIR/rules/belevtsev-agents.md" "$root/old-rule"
-        candidate --target both --balanced
-        check_layout
-        check_balanced
-        sh "$root/latest.sh" --target both --rollback
-        cmp "$root/renamed-heads" "$heads"
-        cmp "$root/old-rule" "$CLAUDE_CONFIG_DIR/rules/belevtsev-agents.md"
-        test ! -e "$CLAUDE_CONFIG_DIR/rules/agent-crew.md"
-        sh "$root/previous.sh" --target both --check --balanced --bundle "$root/previous.tar.gz"
-        printf 'Verified the move from the old state directory and rule\n'
-    fi
 fi
 
 test ! -e "$AGENTS_PUBLIC_FORBIDDEN_EXEC"

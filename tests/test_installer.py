@@ -1407,7 +1407,6 @@ exec "$AGENTS_TEST_REAL_AWK" "$@"
         version: str = FIRST,
         previous: tuple[Path, Path, dict[str, bytes]] | None = None,
         previous_version: str = FIRST,
-        previous_archive: str = "agent-crew.tar.gz",
     ) -> Path:
         installer, bundle, _ = release
         log = self.root / "curl calls.log"
@@ -1419,7 +1418,7 @@ exec "$AGENTS_TEST_REAL_AWK" "$@"
         }
         if previous is not None:
             urls[f"{REPOSITORY}/releases/download/{previous_version}/install.sh"] = previous[0]
-            urls[f"{REPOSITORY}/releases/download/{previous_version}/{previous_archive}"] = previous[1]
+            urls[f"{REPOSITORY}/releases/download/{previous_version}/agent-crew.tar.gz"] = previous[1]
         cases = "\n".join(
             f"    {shlex.quote(url)}) file={shlex.quote(str(path))} ;;" for url, path in urls.items()
         )

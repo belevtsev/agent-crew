@@ -339,22 +339,6 @@ class ContextTests(unittest.TestCase):
             with self.subTest(key=key), patch.dict(source, {key: value}):
                 self.assertEqual(self.context.main(["previous"]), 2)
 
-    def test_only_v1_0_2_may_keep_the_archive_name_from_before_the_rename(self):
-        for tag, archive, code in (("v1.0.2", "agents.tar.gz", 0), ("v1.0.2", "agent-crew.tar.gz", 2),
-                                   ("v2.0.0", "agent-crew.tar.gz", 0), ("v2.0.0", "agents.tar.gz", 2)):
-            with self.subTest(tag=tag, archive=archive):
-                (self.root / "VERSION").write_text("v2.1.0\n")
-                (self.root / "PUBLISHED_VERSION").write_text(tag + "\n")
-                prior = deepcopy(self.prior)
-                prior["tag_name"] = tag
-                prior["assets"][1]["name"] = archive
-                self.responses.update({f"/releases/tags/{tag}": prior, "/releases/latest": prior})
-                with patch.object(sys, "stdout", io.StringIO()) as output:
-                    self.assertEqual(self.context.main(["previous"]), code)
-                if code == 0:
-                    self.assertEqual(output.getvalue(), f"previous={tag}\nprevious_script=" + "b" * 64 +
-                                     "\nprevious_archive=" + "c" * 64 + "\n")
-
     def test_directory_publication_requires_exact_stable_release_and_assets(self):
         latest = self.responses["/releases/latest"]
         latest.update(tag_name="v1.10.0", published_at="2026-12-27T00:00:00Z")
@@ -462,18 +446,11 @@ gh() {
         writes = [call for call in calls if call.startswith(("--method ", "upload"))]
         return result, calls, writes
 
-    def test_promotion_accepts_the_old_archive_name_only_from_v1_0_2(self):
-        for tag, archive, promoted in (("v1.0.2", "agents.tar.gz", True), ("v1.0.2", "agent-crew.tar.gz", False),
-                                       ("v1.9.0", "agents.tar.gz", False)):
-            with self.subTest(tag=tag, archive=archive):
-                self.env["PREVIOUS"] = tag
-                self.candidate["body"] = "Previous release {PREVIOUS} {PREVIOUS_SCRIPT} {PREVIOUS_ARCHIVE}".format(**self.env)
-                latest = deepcopy(self.previous)
-                latest["tag_name"] = tag
-                latest["assets"][1]["name"] = archive
-                result, _, writes = self.publish(latest)
-                self.assertEqual(result.returncode == 0, promoted, result.stdout + result.stderr)
-                self.assertEqual(len(writes), int(promoted))
+    def test_predecessor_with_the_old_archive_name_blocks_promotion(self):
+        self.previous["assets"][1]["name"] = "agents.tar.gz"
+        result, _, writes = self.publish(self.previous)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual(writes, [])
 
     def test_candidate_with_the_old_archive_name_is_never_promoted(self):
         self.candidate["assets"][1]["name"] = "agents.tar.gz"
@@ -608,7 +585,7 @@ esac
 
 
 class RehearsalTests(unittest.TestCase):
-    def test_rehearsals_download_the_archive_name_each_predecessor_published(self):
+    def test_rehearsals_download_only_the_expected_release_files(self):
         import test_installer as installer
         root = Path(self.enterContext(TemporaryDirectory()))
         calls = root / "calls"
@@ -628,18 +605,14 @@ done
         check = [installer.SH, str(ROOT / "tools/verify_public.sh")]
         digest, wrong = sha256(b"bad").hexdigest(), "0" * 64
         releases = "https://github.com/belevtsev/agent-crew/releases"
-        renamed = [releases + "/download/v1.0.2/" + name for name in ("install.sh", "agents.tar.gz")]
+        previous = [releases + "/download/v2.1.0/" + name for name in ("install.sh", "agent-crew.tar.gz")]
         for args, expected in (
-            (["--local", str(root), "v2.0.0", "v1.0.2", wrong, wrong], renamed),
-            (["v2.0.0", digest, digest, "v1.0.2", wrong, wrong], [
+            (["--local", str(root), "v2.2.0", "v2.1.0", wrong, wrong], previous),
+            (["v2.2.0", digest, digest, "v2.1.0", wrong, wrong], [
                 releases + "/latest/download/install.sh",
-                releases + "/download/v2.0.0/install.sh",
-                releases + "/download/v2.0.0/agent-crew.tar.gz",
-                *renamed,
-            ]),
-            (["--local", str(root), "v2.1.0", "v2.0.0", wrong, wrong], [
-                releases + "/download/v2.0.0/install.sh",
-                releases + "/download/v2.0.0/agent-crew.tar.gz",
+                releases + "/download/v2.2.0/install.sh",
+                releases + "/download/v2.2.0/agent-crew.tar.gz",
+                *previous,
             ]),
             (["--local", str(root), "v2.0.0", "v2.0.0", digest, digest], []),
             (["--local", str(root), "v1.0.2", "belevtsev/agents@v1.2.2", digest, digest], []),
@@ -665,18 +638,15 @@ done
         alias.symlink_to(temporary, target_is_directory=True)
         fake.env["TMPDIR"] = str(alias)
         output = fake.root / "candidate"
-        gate.build.build("v2.0.0", output, "balanced")
-        settings = {name: data for name, data in gate.build.payload().items() if name.startswith("settings/")}
-        settings["settings/claude-rules.md"] += b"Earlier wording.\n"
-        prior = fake.fixture("v1.0.2", skills=("coding-agent-team", "multi-story-coding", "repo-health-audit"),
-                             extra=settings, predecessor=True)
-        calls = fake.fake_curl((output / "install.sh", output / "agent-crew.tar.gz", {}), version="v2.0.0",
-                               previous=prior, previous_version="v1.0.2", previous_archive="agents.tar.gz")
+        gate.build.build("v2.2.0", output, "balanced")
+        prior = fake.fixture("v2.1.0")
+        calls = fake.fake_curl((output / "install.sh", output / "agent-crew.tar.gz", {}), version="v2.2.0",
+                               previous=prior, previous_version="v2.1.0")
         command = [
-            installer.SH, str(ROOT / "tools/verify_public.sh"), "--local", str(output), "v2.0.0",
-            "v1.0.2", *(installer.digest(path.read_bytes()) for path in prior[:2]),
+            installer.SH, str(ROOT / "tools/verify_public.sh"), "--local", str(output), "v2.2.0",
+            "v2.1.0", *(installer.digest(path.read_bytes()) for path in prior[:2]),
         ]
-        for index, value in ((-1, "f" * 64), (-2, "f" * 64), (-3, "v2.0.0")):
+        for index, value in ((-1, "f" * 64), (-2, "f" * 64), (-3, "v2.2.0")):
             altered = command[:]
             altered[index] = value
             run = fake.run_command(altered)
@@ -686,11 +656,10 @@ done
         # These installs take 69 to more than 120 seconds on hosted macOS runners.
         run = fake.run_command(command, timeout=300)
         self.assertEqual(run.returncode, 0, run.stdout + run.stderr)
-        self.assertIn("Verified upgrade from v1.0.2 to v2.0.0", run.stdout)
-        self.assertIn("Verified the move from the old state directory and rule", run.stdout)
+        self.assertIn("Verified upgrade from v2.1.0 to v2.2.0", run.stdout)
         self.assertEqual(calls.read_text().splitlines(), [
-            f"{installer.REPOSITORY}/releases/download/v1.0.2/{name}"
-            for name in ("install.sh", "agents.tar.gz")
+            f"{installer.REPOSITORY}/releases/download/v2.1.0/{name}"
+            for name in ("install.sh", "agent-crew.tar.gz")
         ])
         self.assertEqual(installer.path_snapshot(fake.home), {})
 
