@@ -1,15 +1,15 @@
 {
-  "name": "agents",
-  "version": "1.0.2",
+  "name": "agent-crew",
+  "version": "2.0.0",
   "description": "Coordinate coding, verification and independent review with specialist agents.",
   "author": {
     "name": "Pavlo Belevtsev",
     "url": "https://github.com/belevtsev"
   },
-  "repository": "https://github.com/belevtsev/agents-crew",
+  "repository": "https://github.com/belevtsev/agent-crew",
   "license": "MIT",
   "skills": "./skills/",
-  "homepage": "https://github.com/belevtsev/agents-crew",
+  "homepage": "https://github.com/belevtsev/agent-crew",
   "keywords": [
     "coding",
     "review",
@@ -19,9 +19,9 @@
   ],
   "requires_local_executor": true,
   "interface": {
-    "displayName": "Agents",
+    "displayName": "Agent Crew",
     "shortDescription": "Coordinate coding teams",
-    "longDescription": "Coordinate software changes with specialist agents. Plan and implement a change, run independent verification and code review, coordinate multiple stories in Git worktrees, or run a read-only audit. Use Agents in a local Codex session with a Git checkout. The plugin installs six workflow skills. Workflows that dispatch named specialists also require the matching role-only setup and a fresh Codex session. Setup uses a POSIX shell on macOS or Linux.",
+    "longDescription": "Coordinate software changes with specialist agents. Plan and implement a change, run independent verification and code review, coordinate multiple stories in Git worktrees, or run a read-only audit. Use Agent Crew in a local Codex session with a Git checkout. The plugin installs six workflow skills. Workflows that dispatch named specialists also require the matching role-only setup and a fresh Codex session. Setup uses a POSIX shell on macOS or Linux.",
     "developerName": "Pavlo Belevtsev",
     "category": "Developer Tools",
     "capabilities": [
@@ -29,8 +29,8 @@
       "Independent review",
       "Read-only audits"
     ],
-    "websiteURL": "https://github.com/belevtsev/agents-crew",
-    "supportURL": "https://github.com/belevtsev/agents-crew/issues",
+    "websiteURL": "https://github.com/belevtsev/agent-crew",
+    "supportURL": "https://github.com/belevtsev/agent-crew/issues",
     "defaultPrompt": "Audit this repository's agent setup without editing.",
     "brandColor": "#BC451F",
     "composerIcon": "./icon.png",

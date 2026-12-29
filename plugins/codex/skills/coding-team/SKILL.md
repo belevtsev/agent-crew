@@ -9,7 +9,9 @@ Use [review policy](../test-first/references/review-policy.md) first and [routin
 
 ## 1. Understand
 
-Determine mode before writes. Only bounded read-only intake (`lookup`, `context_explorer`, `jira`, `github`) may precede stating observable criteria. Read affected code and any `agents:clarify` brief. For outcome, shared contract or authorization decisions, ask, name your default and wait. If no one can answer, use only a reversible default and disclose it. Hold unresolved contracts or permissions.
+Determine mode before writes. Only bounded read-only intake (`lookup`, `context_explorer`, `jira`, `github`) may precede stating observable criteria. Read affected code and any `agent-crew:clarify` brief. For outcome, shared contract or authorization decisions, ask, name your default and wait. If no one can answer, use only a reversible default and disclose it. Hold unresolved contracts or permissions.
+
+Standalone reviews: honor supplied scope and choices. If the PR or diff leaves materially different scopes plausible, ask one question with 2–3 tailored options, recommended first, and wait. If no one can answer, use the recommended scope and disclose it. State scope and criteria before dispatch.
 
 ## 2. Plan
 
@@ -19,7 +21,7 @@ Before edits [check baseline](references/review.md). For Simple, freeze first if
 
 ## 3. Implement
 
-Follow policy ownership. Hold without a writer. Use [test-first](../test-first/SKILL.md) for every behavior change and `debugger` for unexplained failures. Assign docs to `docs_writer`, requested diagrams to `diagram_writer` via `agents:archify` before freeze.
+Follow policy ownership. Hold without a writer. Use [test-first](../test-first/SKILL.md) for every behavior change and `debugger` for unexplained failures. Assign docs to `docs_writer`, requested diagrams to `diagram_writer` via `agent-crew:archify` before freeze.
 
 ## 4. Verify
 

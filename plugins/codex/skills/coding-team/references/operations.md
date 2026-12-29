@@ -2,7 +2,7 @@
 
 - Use `jira` for lookups, field discovery and explicitly authorized writes followed by readback. Use `jira_writer` only to draft tickets and comments from supplied facts. Skip it for exact text supplied for posting.
 - Use `github` to gather pull request data, base and head revisions, the diff or the read-only command that prints it, and CI evidence. If it lacks `gh` and an approved integration, use the coordinator's authorized read-only integration and pass sourced facts and gaps to the reviewer.
-- Use `diagram_writer` with the installed `agents:archify` skill or trusted project tooling. Supply the reader's question, evidence, launcher paths and requested formats. For read-only work, request a draft in the response.
+- Use `diagram_writer` with the installed `agent-crew:archify` skill or trusted project tooling. Supply the reader's question, evidence, launcher paths and requested formats. For read-only work, request a draft in the response.
 - Use `docs_writer` for repository Markdown, architecture decisions and specifications. Supply verified source material and the audience.
 
 ## Local Git operations

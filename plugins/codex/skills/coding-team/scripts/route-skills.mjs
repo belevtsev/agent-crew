@@ -9,7 +9,7 @@ const stages = new Set([
   'review', 'risk-review', 'document', 'diagram', 'audit', 'report', 'deliver',
 ]);
 const bundledNames = ['coding-team', 'coding-teams', 'team-audit', 'archify', 'clarify', 'test-first'];
-const bundled = new Set(bundledNames.flatMap(name => [name, `agents:${name}`]));
+const bundled = new Set(bundledNames.flatMap(name => [name, `agent-crew:${name}`]));
 const routeFile = '.agents/skill-routes.json';
 const validName = name => typeof name === 'string' && /^[a-zA-Z0-9][a-zA-Z0-9_.:-]*$/.test(name);
 const validPath = path => typeof path === 'string' && (path === '.' ||
