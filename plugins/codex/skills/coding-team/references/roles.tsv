@@ -1,4 +1,4 @@
-codex	architect	gpt-6.3-astra	xhigh	Plan work across components or settle a design choice that is costly to reverse. Returns ordered steps, owners and checks. Read-only.
+codex	architect	gpt-6.3-astra	xhigh	Write the plan for coding work of any size when a plan is requested or required, or settle a design choice that is costly to reverse. Returns ordered steps, owners and checks. Read-only.
 codex	coder	gpt-6.2-sol	xhigh	Implement a bounded, understood change, a feature slice or a fix, with a focused test. Returns newly discovered risk instead of widening scope.
 codex	coder_pro	gpt-6.2-sol	xhigh	Implement changes that cross components, need difficult diagnosis or affect shared contracts, stored data, concurrency, access or money.
 codex	debugger	gpt-6.3-astra	high	Reproduce a failure whose cause is unknown, isolate the first divergence and propose the repair. Makes no edits.

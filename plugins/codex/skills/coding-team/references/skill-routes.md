@@ -60,8 +60,8 @@ An empty stage list leaves ordinary discovery active for skills the map does not
 | --- | --- | --- |
 | `intake` | Requirements, vocabulary, issue format, pull request evidence | Coordinator, `jira`, `github`, `jira_writer` |
 | `discover` | Module ownership, build and dependency conventions | Coordinator, `lookup`, `context_explorer` |
-| `plan` | Dependencies, scope and story sequencing | Coordinator, `architect` |
-| `design` | Boundaries, public contracts and failure handling | Coordinator, `architect` |
+| `plan` | Dependencies, scope and story sequencing | `architect` |
+| `design` | Boundaries, public contracts and failure handling | `architect` |
 | `reproduce` | Reproduction, fixtures and a failing example | `coder`, `coder_pro` |
 | `implement` | Local patterns, compatibility and error handling | `coder`, `coder_pro` |
 | `verify` | Module checks, integration setup and controls | `verifier` |
@@ -75,4 +75,4 @@ An empty stage list leaves ordinary discovery active for skills the map does not
 | `report` | Results, evidence and drafts | Coordinator, `jira_writer` |
 | `deliver` | Authorized operations and readback | `github`, `jira` |
 
-Select only the stages and roles the task needs. For a combined Standard assignment, resolve `verify` and `review` separately and pass both sets of requirements. A missing requirement holds its stage even when the other stage passes. In a batch, select for each story and checkout. An audit can use discovery, measurement, review and reporting guidance, read-only. Check dependencies again before integration. After a fix, refresh the affected routes, checks and independent reviews on the new revision.
+Select only the stages and roles the task needs. Outside `agent-crew:coding-team` and `agent-crew:coding-teams`, the session running the skill can handle `plan` and `design` itself. For a combined Standard assignment, resolve `verify` and `review` separately and pass both sets of requirements. A missing requirement holds its stage even when the other stage passes. In a batch, select for each story and checkout. An audit can use discovery, measurement, review and reporting guidance, read-only. Check dependencies again before integration. After a fix, refresh the affected routes, checks and independent reviews on the new revision.

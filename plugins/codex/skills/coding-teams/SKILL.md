@@ -5,7 +5,7 @@ description: Coordinate several stories or repositories in isolated worktrees. F
 
 # Coding teams
 
-Coordinate each story under [coding-team](../coding-team/SKILL.md) with one shared limit across the batch. Apply [review policy](../test-first/references/review-policy.md) independently. Resolve [routing](../coding-team/references/skill-routing.md) for each affected directory and stage per checkout. Status, plans and reviews stay read-only, including branches and worktrees.
+Coordinate each story under [coding-team](../coding-team/SKILL.md) with one shared limit across the batch. Apply [review policy](../test-first/references/review-policy.md) independently. `architect` writes each story's plan under coding-team rules. One `architect` also sets dependencies and order across stories. Resolve [routing](../coding-team/references/skill-routing.md) for each affected directory and stage per checkout. Status, plans and reviews stay read-only, including branches and worktrees.
 
 For authorized implementation follow [batch execution](references/batch-execution.md).
 
