@@ -66,7 +66,7 @@ Use the same request in either client, for example `$coding-team Fix the item co
 - **Simple** — If the help guide has a typo, `docs_writer` corrects it and checks the rendered text.
 - **Standard** — For a local counting bug, `architect` writes a short plan. `coder` then observes a failing example, fixes it and reruns the test. One fresh `verifier` independently reruns it, then checks the diff against empty groups and other callers. The report needs both the result and a reason to approve. This fix corrects a count the preview already showed, so one specialist covers both. A new filter has a material user-visible effect and gets a separate `reviewer` for the diff.
 - **Complex** — If the count depends on several internal processing stages, `coder_pro` traces and fixes the cause. A separate `reviewer` checks the change after the `verifier` passes.
-- **Critical** — If the count controls a charge, even a one-line change needs both correctness and risk review. Reassign any work in progress, verify the final candidate and get both reviews. An earlier combined check cannot cover the new risk.
+- **Critical** — If the count controls a charge, even a one-line change needs both correctness and risk review. If work has already started, the coordinator stops it and shows a revised plan from `architect` before reassigning it. Verify the final candidate and get both reviews. An earlier combined check cannot cover the new risk.
 
 ### A Critical change from start to finish
 

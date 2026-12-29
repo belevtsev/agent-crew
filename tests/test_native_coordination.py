@@ -235,8 +235,9 @@ class NativeCoordinationTests(unittest.TestCase):
                 self.assertRegex(batch, r"`architect` writes each story's plan .*One `architect` also sets "
                                         r"dependencies and order across stories")
                 findings = self.files[f"{client}/skills/test-first/references/findings.md"].decode()
-                self.assertRegex(findings, r"scope or level changes, get a revised `architect` plan and show it "
-                                           r"before further edits, unless the work is Simple")
+                self.assertRegex(findings, r"In `coding-team` and `coding-teams`, if scope or level changes, get a "
+                                           r"revised `architect` plan and show it before further edits, unless the "
+                                           r"work is Simple")
                 stages = self.files[f"{client}/skills/coding-team/references/skill-routes.md"].decode()
                 for stage in ("plan", "design"):
                     row = next(line for line in stages.splitlines() if line.startswith(f"| `{stage}`"))
