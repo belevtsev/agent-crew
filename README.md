@@ -22,13 +22,15 @@ Use the main session to coordinate a single change, run several Jira stories in 
 - **[Test-first development](skills/test-first/SKILL.md)** — Reproduce a behavior change with a failing test, then verify the fix.
 - **[Requirements clarification](skills/clarify/SKILL.md)** — Turn a request into acceptance criteria and identify decisions that need your input.
 
-[Release v2.0.0](https://github.com/belevtsev/agent-crew/releases/tag/v2.0.0) includes **6 skills and 14 roles** per client. The [lightweight Claude directory package](docs/install.md#lightweight-claude-directory-plugin) drafts diagrams in Mermaid and makes Archify rendering optional.
+[Release v2.1.0](https://github.com/belevtsev/agent-crew/releases/tag/v2.1.0) includes **6 skills and 14 roles** per client. The [lightweight Claude directory package](docs/install.md#lightweight-claude-directory-plugin) drafts diagrams in Mermaid and makes Archify rendering optional.
 
 ## Install or update
 
 On macOS or Linux, download the latest published installer from an empty directory. The first release with installer downloads is v1.0.2. If the release assets are still being verified, use the [checkout instructions](docs/install.md#try-a-checkout).
 
-The project has been named Agent Crew since v2.0.0. If you have v1.0.2 installed, read [Upgrade from v1.0.2](docs/install.md#upgrade-from-v102) before you run the installer.
+The project has been named Agent Crew since v2.0.0. If you have v1.0.2 installed, even if only as a plugin, read [Upgrade from v1.0.2](docs/install.md#upgrade-from-v102) before you run the installer or change the plugin.
+
+If you use the Agent Crew plugin in Codex, do not run the installer below with `--target both` or `--target codex`, because it would add a second copy of each skill. Update the plugin through the [Codex release marketplace](docs/install.md#codex-release-marketplace) instead. You can still use `--target claude` for a standalone Claude Code setup.
 
 ```sh
 curl -fsSL https://github.com/belevtsev/agent-crew/releases/latest/download/install.sh -o agent-crew-install.sh
@@ -40,7 +42,7 @@ Run the installer to set up both clients with the balanced profile.
 sh agent-crew-install.sh --target both --balanced
 ```
 
-Use `--target codex` or `--target claude` to install one client. In the published v2.0.0 installer, `--balanced` sets the main session to **Terra 6.1 High** in Codex and **Sonnet 5.6 High** in Claude Code. Omit it to keep your current main session settings. It takes Python 3.11 or newer to merge existing custom settings.
+Use `--target codex` or `--target claude` to install one client. In the published v2.1.0 installer, `--balanced` sets the main session to **Terra 6.1 High** in Codex and **Sonnet 5.6 High** in Claude Code. Omit it to keep your current main session settings. It takes Python 3.11 or newer to merge existing custom settings.
 
 Start a fresh session after installing. The [install guide](docs/install.md) covers pinned downloads, dry runs, verification, rollback, [installing from a checkout](docs/install.md#try-a-checkout), and how the [Codex marketplace](docs/install.md#codex-release-marketplace) tracks verified releases.
 
@@ -155,7 +157,7 @@ The coordinator looks for project instructions, READMEs, and architecture decisi
 
 ### Balanced role catalog
 
-The table shows the Balanced model and reasoning effort for v2.0.0 and builds from this checkout. Claude Code uses hyphens in compound role names, such as `coder-pro`.
+The table shows the Balanced model and reasoning effort for v2.1.0 and builds from this checkout. Claude Code uses hyphens in compound role names, such as `coder-pro`.
 
 <details>
 <summary>Show model assignments for both clients</summary>
