@@ -16,7 +16,7 @@ The runner cannot stop a script that writes to an absolute path, and it does not
 
 This applies when a change touches only `README.md`, `PRIVACY.md`, `PUBLISHED_VERSION` and `docs/*.md`.
 
-Do not run the full test suite locally, as writer or verifier. The required Validate jobs run it on the pull request before merge, so it is not needed before review, commit or push. Say in the report that it was left to CI. Run the tests that read these files:
+Do not run the full test suite locally, as writer or verifier. The required Validate jobs run it on the pull request before merge, so it is not needed before review, commit or push. Say in the report that it was left to CI. First install the [development requirements](README.md#development). Run the tests that read these files:
 
 ```sh
 PYTHONPATH=tests python3 -m unittest -v test_build test_native_coordination test_plugin_packages test_skill_routing
