@@ -28,7 +28,7 @@ Use the main session to coordinate a single change, run several Jira stories in 
 
 On macOS or Linux, download the latest published installer from an empty directory. The first release with installer downloads is v1.0.2. If the release assets are still being verified, use the [checkout instructions](docs/install.md#try-a-checkout).
 
-The project has been named Agent Crew since v2.0.0. If you have v1.0.2 installed, even if only its Codex plugin, read [Upgrade from v1.0.2](docs/install.md#upgrade-from-v102) before you run the installer or change the plugin.
+The project has been named Agent Crew since v2.0.0. If you have v1.0.2 installed, even if only as a plugin, read [Upgrade from v1.0.2](docs/install.md#upgrade-from-v102) before you run the installer or change the plugin.
 
 ```sh
 curl -fsSL https://github.com/belevtsev/agent-crew/releases/latest/download/install.sh -o agent-crew-install.sh

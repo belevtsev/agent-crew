@@ -40,7 +40,7 @@ The script verifies the SHA-256 digest of its versioned `agent-crew.tar.gz` befo
 
 An older installer can downgrade a newer installation without warning. Before applying it to an existing profile, compare its `--version` with the version you previously installed.
 
-To update a standalone v2.0.0 installation, run the install command above with the v2.1.0 installer and the same targets and options. One [rollback](#backups-and-recovery) then returns you to v2.0.0. For a Codex plugin, see [Codex release marketplace](#codex-release-marketplace).
+To update a standalone installation from v2.0.0 or later, run the install command above with the v2.1.0 installer and the same targets and options. One [rollback](#backups-and-recovery) then returns you to the version you had. For a Codex plugin, see [Codex release marketplace](#codex-release-marketplace).
 
 ### Diagnose a local setup
 
@@ -115,6 +115,8 @@ After reviewing the preview, run the same command without `--dry-run`. Append `-
 
 This section uses the published v2.1.0 installer, saved as `install.sh`. For a [checkout build](#try-a-checkout), use `dist/install.sh` instead, and add `--bundle dist/agent-crew.tar.gz` to preview and installation commands. Rollback does not take `--bundle`.
 
+If you have only a plugin and never ran the installer, skip to [Plugins and marketplaces](#plugins-and-marketplaces). For the v1.0.2 Claude directory package, see [Lightweight Claude directory plugin](#lightweight-claude-directory-plugin).
+
 An `install.sh` you saved earlier may be another version. Check it before you run it.
 
 ```sh
@@ -140,8 +142,6 @@ sh install.sh --target both --dry-run
 ```
 
 When the old directory holds an active installation, the installer changes nothing and prints an `mv` command with full, quoted paths. Run the line exactly as printed. Then preview again, and run the installer command without `--dry-run`. Add `--balanced` if you want the main session settings. With [separate state directories](#multiple-profiles), repeat these steps for each one.
-
-If you have only the Codex plugin and never ran the installer, go to [Plugins and marketplaces](#plugins-and-marketplaces).
 
 If you use the plugin for Codex skills, replace `--target both` with `--roles-only` so the upgrade does not add loose skills. `--roles-only` covers Codex only. For a standalone Claude Code installation, run the same steps again with `--target claude`.
 
@@ -216,7 +216,21 @@ if test -e "${XDG_STATE_HOME:-$HOME/.local/state}/agent-crew/pending"; then echo
 
 If there is one, rerun the interrupted command, with the same arguments and the installer version that started it, before anything else. A `--rollback` run over an interrupted installation can undo it and then roll back v1.0.2 as well.
 
-- **It was an installation.** After the rerun finishes, roll it back once with the steps below, using the same `--target`.
+This prints the version that started the transaction.
+
+```sh
+state="${XDG_STATE_HOME:-$HOME/.local/state}/agent-crew"; cat "$state/$(cat "$state/pending")/version"
+```
+
+If it prints `v2.1.0`, use `install.sh`. If it prints `v2.0.0`, download that installer under another name and use it only for the rerun.
+
+```sh
+curl -fsSL https://github.com/belevtsev/agent-crew/releases/download/v2.0.0/install.sh -o install-v2.0.0.sh
+```
+
+Keep v2.1.0 as `install.sh` for the rollbacks that follow.
+
+- **It was an installation.** After the rerun finishes, roll it back with the steps below, using the same `--target`. Then roll back any earlier installation from v2.0.0 or later.
 - **It was a rollback.** The rerun finishes it. Do not roll back again unless another change from v2.0.0 or later remains.
 
 If neither v2.0.0 nor a later version completed an installation since you moved the state, skip the rollback and go to the move. That is the case when it was refused, or when it recovered by itself after Ctrl-C.
@@ -310,7 +324,9 @@ codex plugin marketplace add belevtsev/agent-crew --ref codex-marketplace
 codex plugin add agent-crew@agent-crew
 ```
 
-For later releases under the same marketplace name, refresh the marketplace to update the installed skills. Moving from `belevtsev-agents` to v2.0.0 is not a refresh. [Remove it and add it again](#plugins-and-marketplaces).
+A refresh installs the latest verified release. To go back to 2.0.0, remove the `agent-crew` plugin and marketplace, then run the [v2.0.0 installer](https://github.com/belevtsev/agent-crew/releases/tag/v2.0.0) with `--target codex`.
+
+For later releases under the same marketplace name, refresh the marketplace to update the installed skills. Moving from `belevtsev-agents` to `agent-crew` is not a refresh. [Remove it and add it again](#plugins-and-marketplaces).
 
 ```sh
 codex plugin marketplace upgrade agent-crew
