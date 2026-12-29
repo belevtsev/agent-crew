@@ -196,7 +196,7 @@ claude plugin marketplace remove belevtsev-agents
 
 ### Return to v1.0.2
 
-If there is no `agent-crew` directory under `${XDG_STATE_HOME:-$HOME/.local/state}`, nothing from v2.0.0 or later is recorded there, so there is nothing to roll back or move. Download `install-v1.0.2.sh` as shown below, then continue from the step that removes the `agent-crew` plugin and marketplace.
+Set the same `XDG_STATE_HOME`, `CODEX_HOME` and `CLAUDE_CONFIG_DIR` values that the installation used, if you set any. With [separate state directories](#multiple-profiles), follow this section for each one. If there is then no `agent-crew` directory under `${XDG_STATE_HOME:-$HOME/.local/state}`, nothing from v2.0.0 or later is recorded there, so there is nothing to roll back or move. Download `install-v1.0.2.sh` as shown below, then continue from the step that removes the `agent-crew` plugin and marketplace.
 
 The steps below run the v2.1.0 installer as `install.sh`. Your file of that name may be another version, so check it first.
 
