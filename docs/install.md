@@ -343,7 +343,7 @@ sh install.sh --target codex --roles-only --bundle agent-crew.tar.gz --check
 
 Include `--balanced` in all three commands to set and verify the coordinator model and effort. Start a new Codex session and select the skill for your plugin version.
 
-From v2.1.0, `architect` writes every plan in `coding-team` and `coding-teams`. Without the installed roles or access to its model, plan requests and changes at Standard or above stop before any edit. To continue, install the matching roles, restore access to the model or explicitly approve a substitute, then ask again.
+From v2.1.0, `architect` writes every plan in `coding-team` and `coding-teams`. Without the installed roles or access to its model, plan requests and changes at Standard or above in those skills stop before any edit. To continue, install the matching roles, restore access to the model or explicitly approve a substitute, then ask again.
 
 ## Install from a local marketplace
 

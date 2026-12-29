@@ -247,6 +247,8 @@ class NativeCoordinationTests(unittest.TestCase):
                 for stage in ("plan", "design"):
                     row = next(line for line in stages.splitlines() if line.startswith(f"| `{stage}`"))
                     self.assertEqual(row.split("|")[3].strip(), "`architect`")
+                self.assertIn("Select only the stages and roles the task needs. Outside `coding-team` and `coding-teams`, "
+                              "the session running the skill can handle `plan` and `design` itself.", stages)
 
     def test_unavailable_architect_holds_the_plan(self):
         for client in build.PLATFORMS:
