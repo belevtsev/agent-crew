@@ -100,9 +100,9 @@ Once the spec is frozen, assign a separate reviewer to review the exact diff.
 
 The coordinator delegates the spec work, reads the results and reports any unavailable role or model. Assign open design questions to the read-only `architect` and resolve any remaining product decisions before assigning the affected spec text. From v2.0.0, the Claude directory plugin and the local Claude plugin both use `agent-crew:architect`.
 
-Once the spec is frozen, give a fresh, separate `reviewer` the exact diff, accepted requirements and design, and independent spec validation results where available. Both v2.0.0 plugins use `agent-crew:reviewer`. The v1.0.2 packages used the `agents-crew:` prefix for the directory plugin and `agents:` for the local plugin. Ask the reviewer to check scenario coverage, compatibility and negative cases, and report missing evidence under the existing review rules. The writer's validation is a self-check. Route any findings back to the writer and review the revised candidate.
+Once the spec is frozen, give a fresh, separate `reviewer` the exact diff, accepted requirements and design, and independent spec validation results where available. From v2.0.0, both plugins use `agent-crew:reviewer`. The v1.0.2 packages used the `agents-crew:` prefix for the directory plugin and `agents:` for the local plugin. Ask the reviewer to check scenario coverage, compatibility and negative cases, and report missing evidence under the existing review rules. The writer's validation is a self-check. Route any findings back to the writer and review the revised candidate.
 
-In the Balanced v2.0.0 package, the architect and reviewer use Astra at `xhigh` in Codex and Opus 5.6 at `xhigh` in Claude Code. The Claude `risk-reviewer` also uses Opus 5.6 at `xhigh` for Critical changes. [Role catalog](../README.md#balanced-role-catalog)
+In the Balanced v2.1.0 package, the architect and reviewer use Astra at `xhigh` in Codex and Opus 5.6 at `xhigh` in Claude Code. The Claude `risk-reviewer` also uses Opus 5.6 at `xhigh` for Critical changes. [Role catalog](../README.md#balanced-role-catalog)
 
 ## Role sources and native files
 
