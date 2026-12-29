@@ -60,8 +60,8 @@ An empty stage list leaves ordinary discovery active for skills the map does not
 | --- | --- | --- |
 | `intake` | Requirements, vocabulary, issue format, pull request evidence | Coordinator, `jira`, `github`, `jira_writer` |
 | `discover` | Module ownership, build and dependency conventions | Coordinator, `lookup`, `context_explorer` |
-| `plan` | Dependencies, scope and story sequencing | Coordinator, `architect` |
-| `design` | Boundaries, public contracts and failure handling | Coordinator, `architect` |
+| `plan` | Dependencies, scope and story sequencing | `architect` |
+| `design` | Boundaries, public contracts and failure handling | `architect` |
 | `reproduce` | Reproduction, fixtures and a failing example | `coder`, `coder_pro` |
 | `implement` | Local patterns, compatibility and error handling | `coder`, `coder_pro` |
 | `verify` | Module checks, integration setup and controls | `verifier` |

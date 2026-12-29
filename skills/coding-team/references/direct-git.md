@@ -1,6 +1,6 @@
 # Check in place
 
-At checkout root, stop other writers. Set `helper` to the absolute path of the installed skill’s [candidate.sh](../scripts/candidate.sh). Run each step with this definition in `sh`. Stop on failure.
+At checkout root, stop other writers. Set `helper` to the absolute path of the installed [candidate.sh](../scripts/candidate.sh). Run each step with this definition in `sh`. Stop on failure.
 
 ```sh
 candidate () (
@@ -10,13 +10,13 @@ candidate () (
 )
 ```
 
-Before editing, record the intended branch name in `task_branch`. Save the printed `base` and private `store`.
+Before editing, set `task_branch` to the intended branch. Save the printed `base` and private `store`.
 
 ```sh
 candidate intake
 ```
 
-Pass each approved file once, including additions and deletions, e.g. `set -- app 'new test'`. Save the printed `tree`.
+Pass each approved file, addition and deletion once, e.g. `set -- app 'new test'`. Save the printed `tree`.
 
 ```sh
 candidate freeze "$@"

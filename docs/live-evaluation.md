@@ -296,7 +296,7 @@ role, model, reasoning effort, and terminal status from the main runner.
 Supplemental schema 6 requires ten runs with duration and provider-specific spending evidence for a full report. See [local reports and receipts](#local-reports-and-receipts). The routing case installs synthetic
 project skills in a disposable checkout, without naming them in the request.
 The expected test identifiers appear only inside the matching skills. The
-case requires different planning and review guidance, an observed reviewer,
+case requires different planning and review guidance, an observed architect and reviewer,
 and a fallback for a similarly named module. Four separately scored values
 come from a root `CONTRIBUTING.md`, a module `README.md`, a replay guide, and
 the currently accepted ADR. The request and the fixture's `AGENTS.md` and

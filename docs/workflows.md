@@ -6,12 +6,12 @@ These examples use fictional tasks and project skills. The diagrams use Codex ro
 
 ## From request to report
 
-`coding-team` takes one change through seven steps. The coordinator selects the requested mode before the Simple shortcut. Plan-only requests stop after planning. Review-only requests use the existing diff and check evidence. Both modes stay read-only and skip reruns. A review-only verdict judges the diff, lists missing verification as a gap and approves no delivery.
+`coding-team` takes one change through seven steps. The coordinator selects the requested mode before the Simple shortcut. `architect` writes every plan. Plan-only requests of any size stop once the coordinator reports it. Review-only requests use the existing diff and check evidence. Both modes stay read-only and skip reruns. A review-only verdict judges the diff, lists missing verification as a gap and approves no delivery.
 
 | Step | What happens | Who does it |
 | --- | --- | --- |
 | 1. Understand | Read the affected code and state the acceptance criteria as observable behaviors. Fill gaps from available Jira or GitHub records through read-only access before implementation or substantive handoffs. | Coordinator, with `lookup`, `context_explorer`, `jira`, or `github` if that helps |
-| 2. Plan | Choose the level. Show ordered steps with owners, paths and checks. Simple implementation can skip the plan. | Coordinator, with `architect` for a plan across components or a design choice that is costly to reverse |
+| 2. Plan | Choose the level. Show ordered steps with owners, paths and checks. Simple implementation can skip the plan. | `architect` writes the plan. The coordinator chooses the level, supplies the inputs and shows the plan. If `architect` is unavailable, it holds the plan |
 | 3. Implement | Observe the failing check for behavior changes, make the change and pass the same check. Include requested artifacts. | `coder` for Simple and Standard code or tests, `coder_pro` for Complex and Critical, and assigned specialists for other artifacts |
 | 4. Verify | Check guidance for the final paths, record the exact Git candidate and collect passing checks. | The coordinator records the candidate, the writer runs its checks, and a fresh `verifier` reruns when required |
 | 5. Review | Judge the same candidate after verification passes. | The same `verifier` for an eligible Standard change, otherwise `reviewer`, plus `risk_reviewer` for Critical |
@@ -117,7 +117,7 @@ With that justification, all required checks and accepting review dispositions r
 
 The CSV export needs the order ID that EX-11 adds to the API. EX-13 changes login instructions and can start immediately. Each story has its own branch and worktree. All three share the coordinator’s queue.
 
-`coding-teams` chooses a level per story. Every implemented Jira story needs a separate verifier and reviewer, even the EX-13 documentation update. The API story uses `service-design` and the export uses `export-checks`. The independent help update uses `guide-style` for writing and `link-checks` for verification. Each label shows an example of the guidance for that step.
+`coding-teams` chooses a level per story. `architect` plans each story and the order between them. Every implemented Jira story needs a separate verifier and reviewer, even the EX-13 documentation update. The API story uses `service-design` and the export uses `export-checks`. The independent help update uses `guide-style` for writing and `link-checks` for verification. Each label shows an example of the guidance for that step.
 
 ![EX-11 supplies the API revision for EX-12. EX-13 proceeds independently. The coordinator reports all three outcomes separately.](diagrams/stories.svg)
 

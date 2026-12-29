@@ -17,7 +17,7 @@ coding-team · Order retry
 | Step and role | Bundled skill | Project example |
 | --- | --- | --- |
 | **1. Define the outcome**<br>Coordinator | `coding-team`<br>State observable acceptance criteria. Ask only when a missing answer changes the outcome, a shared contract or what is authorized. Use clarify only on request. | A client retry after a lost reply returns the same order ID. |
-| **2. Trace and plan**<br>Coordinator · lookup · context_explorer · architect | `coding-team`<br>Assign the trace and inspect the findings against current decisions. Show the plan and continue. Use an architect for a plan across components or a design choice that is costly to reverse. | `service-design`<br>ADR 004 requires the original ID on replay. Trace who owns the retry key. |
+| **2. Trace and plan**<br>Coordinator · lookup · context_explorer · architect | `coding-team`<br>Assign the trace and inspect the findings against current decisions. The architect writes every plan. Show it and continue. | `service-design`<br>ADR 004 requires the original ID on replay. Trace who owns the retry key. |
 | **3. Reproduce the bug**<br>coder_pro | `test-first`<br>Red. Record the command and the expected and actual results before the fix. | `retry-tests`<br>Use the lost-reply fixture in docs/testing.md. Compare the duplicate with a successful first request. |
 | **4. Fix the behavior**<br>coder_pro | `test-first`<br>Implement the fix and keep the original regression assertions. | `service-implementation`<br>Reuse the existing order for a matching key, even on concurrent retries. |
 | **5. Document the change**<br>docs_writer · diagram_writer | `coding-team` · `archify`<br>Include requested prose and diagrams before freezing the candidate. | Document when a retry returns an existing order. |
@@ -34,7 +34,7 @@ coding-team · Order retry
 | Step and role | Bundled skill | Project example |
 | --- | --- | --- |
 | **1. Define the outcome**<br>Coordinator | `coding-team`<br>State observable acceptance criteria. Ask only when a missing answer changes the outcome, a shared contract or what is authorized. Use clarify only on request. | Retrying a timed-out order through the library returns the original result ID. |
-| **2. Trace and plan**<br>Coordinator · lookup · context_explorer · architect | `coding-team`<br>Assign the trace and inspect the findings against current decisions. Show the plan and continue. Use an architect for a plan across components or a design choice that is costly to reverse. | `library-design`<br>Trace ownership of the retry key across the public call and its caller. |
+| **2. Trace and plan**<br>Coordinator · lookup · context_explorer · architect | `coding-team`<br>Assign the trace and inspect the findings against current decisions. The architect writes every plan. Show it and continue. | `library-design`<br>Trace ownership of the retry key across the public call and its caller. |
 | **3. Reproduce the bug**<br>coder_pro | `test-first`<br>Red. Record the command and the expected and actual results before the fix. | `library-tests`<br>Simulate a lost reply through the public call. Retain a normal success case. |
 | **4. Fix the behavior**<br>coder_pro | `test-first`<br>Implement the fix and keep the original regression assertions. | `library-implementation`<br>Carry the original retry key across attempts and reuse the result. |
 | **5. Document the change**<br>docs_writer · diagram_writer | `coding-team` · `archify`<br>Include requested prose and diagrams before freezing the candidate. | Show callers how to reuse the retry key. |
@@ -51,7 +51,7 @@ coding-team · Order retry
 | Step and role | Bundled skill | Project example |
 | --- | --- | --- |
 | **1. Define the outcome**<br>Coordinator | `coding-team`<br>State observable acceptance criteria. Ask only when a missing answer changes the outcome, a shared contract or what is authorized. Use clarify only on request. | Retrying order submission from the command line returns the original order ID. |
-| **2. Trace and plan**<br>Coordinator · lookup · context_explorer · architect | `coding-team`<br>Assign the trace and inspect the findings against current decisions. Show the plan and continue. Use an architect for a plan across components or a design choice that is costly to reverse. | `command-design`<br>Trace how the submission key is supplied and passed on to the order API. |
+| **2. Trace and plan**<br>Coordinator · lookup · context_explorer · architect | `coding-team`<br>Assign the trace and inspect the findings against current decisions. The architect writes every plan. Show it and continue. | `command-design`<br>Trace how the submission key is supplied and passed on to the order API. |
 | **3. Reproduce the bug**<br>coder_pro | `test-first`<br>Red. Record the command and the expected and actual results before the fix. | `command-tests`<br>Run the command against a lost reply and check that a retry keeps the key. |
 | **4. Fix the behavior**<br>coder_pro | `test-first`<br>Implement the fix and keep the original regression assertions. | `command-implementation`<br>Reuse the original key for a retried submission. |
 | **5. Document the change**<br>docs_writer · diagram_writer | `coding-team` · `archify`<br>Include requested prose and diagrams before freezing the candidate. | Document how to resume a timed-out submission from the command line. |
@@ -68,7 +68,7 @@ coding-team · Order retry
 | Step and role | Bundled skill | Project example |
 | --- | --- | --- |
 | **1. Define the outcome**<br>Coordinator | `coding-team`<br>State observable acceptance criteria. Ask only when a missing answer changes the outcome, a shared contract or what is authorized. Use clarify only on request. | A client retry after a lost reply returns the same order ID. |
-| **2. Trace and plan**<br>Coordinator · lookup · context_explorer · architect | `coding-team`<br>Assign the trace and inspect the findings against current decisions. Show the plan and continue. Use an architect for a plan across components or a design choice that is costly to reverse. | Use the accepted replay decision in ADR 004. Trace the service entry point and order write. |
+| **2. Trace and plan**<br>Coordinator · lookup · context_explorer · architect | `coding-team`<br>Assign the trace and inspect the findings against current decisions. The architect writes every plan. Show it and continue. | Use the accepted replay decision in ADR 004. Trace the service entry point and order write. |
 | **3. Reproduce the bug**<br>coder_pro | `test-first`<br>Red. Record the command and the expected and actual results before the fix. | Use the project’s existing test runner and retry fixtures. |
 | **4. Fix the behavior**<br>coder_pro | `test-first`<br>Implement the fix and keep the original regression assertions. | Follow existing order-write conventions when fixing the retry path. |
 | **5. Document the change**<br>docs_writer · diagram_writer | `coding-team` · `archify`<br>Include requested prose and diagrams before freezing the candidate. | Describe the retry behavior using the repository’s documentation conventions. |
@@ -90,7 +90,7 @@ coding-teams · Related stories
 | Step and role | Bundled skill | Project example |
 | --- | --- | --- |
 | **1. Read the stories**<br>Coordinator · jira | `coding-teams`<br>Record criteria and gaps per story. Use clarify only when requested. | One story adds an order ID to the API. Another includes it in the export. |
-| **2. Map dependencies**<br>architect · context_explorer | `coding-teams`<br>Identify shared contracts and the order of work. | `service-design`<br>Trace the order ID from its source to the API and export tests. |
+| **2. Map dependencies**<br>architect · context_explorer | `coding-teams`<br>The architect writes every plan. Identify shared contracts and the order of work. | `service-design`<br>Trace the order ID from its source to the API and export tests. |
 | **3. Assign worktrees**<br>Coordinator | `coding-teams`<br>Record each base and owned paths. Record the local rules for each assignment. Use one shared queue. | Assign the independent help update to docs_writer while the order ID is implemented. |
 | **4. Implement each story**<br>coder or coder_pro | `coding-team` · `test-first`<br>Record the intended failure before fixing each behavior. | `service-implementation`<br>Pin the API revision before implementing and checking the export. |
 | **5. Document each story**<br>docs_writer · diagram_writer | `coding-team` · `archify`<br>Include requested docs and diagram exports in each story before freezing its candidate. | `guide-style`<br>Update the API and export examples and include the help changes in the docs story. |
@@ -107,7 +107,7 @@ coding-teams · Related stories
 | Step and role | Bundled skill | Project example |
 | --- | --- | --- |
 | **1. Read the stories**<br>Coordinator · jira | `coding-teams`<br>Record criteria and gaps per story. Use clarify only when requested. | One story adds a stable result ID to the library. Another adds it to a reporting adapter. |
-| **2. Map dependencies**<br>architect · context_explorer | `coding-teams`<br>Identify shared contracts and the order of work. | `library-design`<br>Trace the public return value and consumers through the adapter tests. |
+| **2. Map dependencies**<br>architect · context_explorer | `coding-teams`<br>The architect writes every plan. Identify shared contracts and the order of work. | `library-design`<br>Trace the public return value and consumers through the adapter tests. |
 | **3. Assign worktrees**<br>Coordinator | `coding-teams`<br>Record each base and owned paths. Record the local rules for each assignment. Use one shared queue. | Assign separate checkouts for the library and adapter. Assign the independent setup guide update to docs_writer. |
 | **4. Implement each story**<br>coder or coder_pro | `coding-team` · `test-first`<br>Record the intended failure before fixing each behavior. | `library-implementation`<br>Build the adapter against the recorded library revision. |
 | **5. Document each story**<br>docs_writer · diagram_writer | `coding-team` · `archify`<br>Include requested docs and diagram exports in each story before freezing its candidate. | `guide-style`<br>Document the result ID in the library and adapter guides and finish the setup guide. |
@@ -124,7 +124,7 @@ coding-teams · Related stories
 | Step and role | Bundled skill | Project example |
 | --- | --- | --- |
 | **1. Read the stories**<br>Coordinator · jira | `coding-teams`<br>Record criteria and gaps per story. Use clarify only when requested. | One story adds an order ID to structured command output. Another updates the export parser. |
-| **2. Map dependencies**<br>architect · context_explorer | `coding-teams`<br>Identify shared contracts and the order of work. | `command-design`<br>Trace the output schema through the parser and existing fixtures. |
+| **2. Map dependencies**<br>architect · context_explorer | `coding-teams`<br>The architect writes every plan. Identify shared contracts and the order of work. | `command-design`<br>Trace the output schema through the parser and existing fixtures. |
 | **3. Assign worktrees**<br>Coordinator | `coding-teams`<br>Record each base and owned paths. Record the local rules for each assignment. Use one shared queue. | Assign the independent setup instructions story to docs_writer while the output format is defined. |
 | **4. Implement each story**<br>coder or coder_pro | `coding-team` · `test-first`<br>Record the intended failure before fixing each behavior. | `command-implementation`<br>Pin the tool revision before implementing and checking the parser change. |
 | **5. Document each story**<br>docs_writer · diagram_writer | `coding-team` · `archify`<br>Include requested docs and diagram exports in each story before freezing its candidate. | `guide-style`<br>Update the command output examples and finish the setup instructions. |
@@ -141,7 +141,7 @@ coding-teams · Related stories
 | Step and role | Bundled skill | Project example |
 | --- | --- | --- |
 | **1. Read the stories**<br>Coordinator · jira | `coding-teams`<br>Record criteria and gaps per story. Use clarify only when requested. | One story adds an order ID to the API. Another includes it in the export. |
-| **2. Map dependencies**<br>architect · context_explorer | `coding-teams`<br>Identify shared contracts and the order of work. | Use repository instructions and existing API and export tests to map dependencies. |
+| **2. Map dependencies**<br>architect · context_explorer | `coding-teams`<br>The architect writes every plan. Identify shared contracts and the order of work. | Use repository instructions and existing API and export tests to map dependencies. |
 | **3. Assign worktrees**<br>Coordinator | `coding-teams`<br>Record each base and owned paths. Record the local rules for each assignment. Use one shared queue. | Use the repository’s branch and worktree conventions. |
 | **4. Implement each story**<br>coder or coder_pro | `coding-team` · `test-first`<br>Record the intended failure before fixing each behavior. | Follow existing implementation patterns and pin the API revision for the export. |
 | **5. Document each story**<br>docs_writer · diagram_writer | `coding-team` · `archify`<br>Include requested docs and diagram exports in each story before freezing its candidate. | Use project conventions to update the guides and include them in the story candidates. |

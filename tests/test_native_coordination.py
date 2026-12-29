@@ -217,6 +217,50 @@ class NativeCoordinationTests(unittest.TestCase):
                     with self.subTest(client=client, path=path, phrase=phrase):
                         self.assertRegex(text, phrase)
 
+    def test_architect_writes_every_plan(self):
+        for client in build.PLATFORMS:
+            with self.subTest(client=client):
+                guide = self.files[f"{client}/skills/coding-team/SKILL.md"].decode()
+                rules, edits = guide.split("## 2. Plan")[1].split("## 3.")[0].strip().split("\n\n")
+                self.assertRegex(rules, r"`architect` writes every plan, any size\. .*"
+                                        r"Supply criteria, scope, evidence and constraints")
+                self.assertRegex(rules, r"Plan only reports ordered owners, paths, unrun checks and reviews, "
+                                        r"then stops\.$")
+                self.assertNotIn("cross-component", guide)
+                # Only a Simple implementation goes ahead without a plan.
+                self.assertRegex(edits, r"^Before edits .*For Simple edits, skip the plan.*then 6\. "
+                                        r"Otherwise show that plan and continue unless blocked\.$")
+                batch = self.files[f"{client}/skills/coding-teams/SKILL.md"].decode()
+                self.assertRegex(batch, r"`architect` writes each story's plan .*order across stories")
+                stages = self.files[f"{client}/skills/coding-team/references/skill-routes.md"].decode()
+                for stage in ("plan", "design"):
+                    row = next(line for line in stages.splitlines() if line.startswith(f"| `{stage}`"))
+                    self.assertEqual(row.split("|")[3].strip(), "`architect`")
+
+    def test_unavailable_architect_holds_the_plan(self):
+        for client in build.PLATFORMS:
+            with self.subTest(client=client):
+                guide = self.files[f"{client}/skills/coding-team/SKILL.md"].decode()
+                self.assertRegex(guide.split("## 2. Plan")[1].split("## 3.")[0],
+                                 r"`architect` writes every plan, any size\. If unavailable, report it and hold the plan\. "
+                                 r"Never write it yourself or silently substitute a role or model\.")
+
+    def test_architect_role_and_guides_agree_on_plan_ownership(self):
+        self.assertRegex(build.roles()["architect"]["description"], r"^Write the plan for coding work of any size")
+        for client in build.PLATFORMS:
+            with self.subTest(client=client):
+                role = self.files[f"{client}/agents/architect.{'md' if client == 'claude' else 'toml'}"].decode()
+                text = " ".join(role.replace("\\n", " ").split())
+                self.assertIn("Write the plan for coding work of any size", text)
+                self.assertIn("settle a design choice that is costly to reverse", text)
+                self.assertIn("Work read-only.", text)
+        for path in ("README.md", "docs/roles.md", "docs/workflows.md", "docs/skill-routing.md"):
+            with self.subTest(path=path):
+                text = build.read(build.ROOT / path)
+                self.assertRegex(text, r"architect[^\n|]* writes every plan")
+                self.assertNotIn("coordinator plans everything else", text)
+                self.assertNotIn("for a plan across components", text)
+
     def test_skill_descriptions_separate_the_entry_points(self):
         for client in build.PLATFORMS:
             with self.subTest(client=client):

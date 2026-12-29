@@ -1,5 +1,5 @@
 [architect]
-description = "Plan work across components or settle a design choice that is costly to reverse. Returns ordered steps, owners and checks. Read-only."
+description = "Write the plan for coding work of any size, or settle a design choice that is costly to reverse. Returns ordered steps, owners and checks. Read-only."
 capability = "inspect"
 
 [coder]

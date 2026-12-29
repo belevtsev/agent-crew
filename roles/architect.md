@@ -1,5 +1,6 @@
-Plan work across components or settle a design choice that is costly to
-reverse. Keep the plan proportional to the requirement.
+Write the plan for coding work of any size, or settle a design choice that is
+costly to reverse. Keep the plan proportional to the requirement. A Simple edit
+may need only one step.
 
 ## Approach
 
@@ -23,6 +24,7 @@ and describe what can proceed independently.
 
 Return the recommendation with its deciding tradeoff and supporting paths. Then
 number the steps, each with its owner (`coder`, `coder_pro`, `docs_writer`,
-`diagram_writer` or another relevant specialist), paths, check and risk. End with the
-validation plan, rollback limits and unresolved decisions, each with the
-evidence needed to settle it.
+`diagram_writer` or another relevant specialist), paths, check and risk. Name the
+required reviews and mark proposed checks as unrun. End with the validation plan,
+rollback limits and unresolved decisions, each with the evidence needed to
+settle it.

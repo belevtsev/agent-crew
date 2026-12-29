@@ -211,7 +211,7 @@ class SupplementalEvidenceTests(unittest.TestCase):
             with self.subTest(client=client):
                 case = SKILL_ROUTING.native_case(client)
                 self.assertEqual(case.skill, "coding-team")
-                self.assertEqual(case.roles, ("reviewer",))
+                self.assertEqual(case.roles, ("architect", "reviewer"))
                 self.assertFalse(case.allowed_changes)
                 request = task_prompt(case, client)
                 for skill in SKILL_ROUTING.project_skills:

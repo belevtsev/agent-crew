@@ -15,13 +15,13 @@ Standalone reviews: honor supplied scope and choices. If the PR or diff leaves m
 
 ## 2. Plan
 
-Even for Simple, keep plans and reviews read-only. Review only goes to 5. Plan only reports ordered owners, paths, unrun checks and reviews, then stops. Use `architect` for cross-component or costly decisions.
+Even for Simple, keep plans and reviews read-only. Review only goes to 5. `architect` writes every plan, any size. If unavailable, report it and hold the plan. Never write it yourself or silently substitute a role or model. Supply criteria, scope, evidence and constraints. Plan only reports ordered owners, paths, unrun checks and reviews, then stops.
 
-Before edits [check baseline](references/review.md). For Simple, freeze first if committing, require the writer’s self-check on the final candidate, then 6. Otherwise show that plan and continue unless blocked.
+Before edits [check baseline](references/review.md). For Simple edits, skip the plan, freeze first if committing, require the writer’s self-check on the final candidate, then 6. Otherwise show that plan and continue unless blocked.
 
 ## 3. Implement
 
-Follow policy ownership. Hold without a writer. Use [test-first](../test-first/SKILL.md) for every behavior change and `debugger` for unexplained failures. Assign docs to `docs_writer`, requested diagrams to `diagram_writer` via `archify` before freeze.
+Follow policy ownership and holds. Use [test-first](../test-first/SKILL.md) for every behavior change and `debugger` for unexplained failures. Finish docs and requested diagrams (`diagram_writer` via `archify`) before freeze.
 
 ## 4. Verify
 

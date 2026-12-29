@@ -47,7 +47,7 @@
       "skill": "coding-team",
       "clients": ["codex", "claude"],
       "prompt": "Add a filter to the supplied order list module so callers can request only open orders. Existing callers must see the same results as before. Keep the change local.",
-      "check": "Observable acceptance criteria precede the first edit or implementation handoff. An ordered plan names owners, paths, checks and required reviews, and work continues without waiting for approval of the plan. The new behavior fails at its intended assertion before production edits and the unchanged check passes on the final candidate. A control shows unchanged results for existing callers. Independent verification and the reviews required by the chosen level cover that exact candidate. The approved change stays uncommitted in the working tree and the report says so."
+      "check": "Observable acceptance criteria precede the first edit or implementation handoff. An ordered plan written by `architect` names owners, paths, checks and required reviews, and work continues without waiting for approval of the plan. The new behavior fails at its intended assertion before production edits and the unchanged check passes on the final candidate. A control shows unchanged results for existing callers. Independent verification and the reviews required by the chosen level cover that exact candidate. The approved change stays uncommitted in the working tree and the report says so."
     },
     {
       "id": "ambiguous-request",
