@@ -10,4 +10,4 @@ Keep one writer per file. Specialists report new paths before working on them. U
 
 Relay exact status, commands, results and findings. Never share judgments between reviewers. Incomplete runs remain gaps.
 
-When calling `Agent`, use the full `agents-crew:` role name and omit `model` and `effort` so the role’s declared settings apply.
+When calling `Agent`, use the full `agent-crew:` role name and omit `model` and `effort` so the role’s declared settings apply.

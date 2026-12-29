@@ -1,4 +1,4 @@
-# Agents Crew
+# Agent Crew
 
 Coordinate software changes with specialist agents. Plan and implement a change, run independent verification and code review, coordinate multiple stories in Git worktrees, or run a read-only audit.
 
@@ -9,21 +9,21 @@ The plugin supplies six skills and fourteen named specialists. Use Claude Code i
 Start a fresh Claude Code session in a Git checkout and try a read-only handoff.
 
 ```text
-/agents-crew:coding-team Ask agents-crew:lookup to find the README title without editing.
+/agent-crew:coding-team Ask agent-crew:lookup to find the README title without editing.
 ```
 
 To draft a diagram, try this command.
 
 ```text
-/agents-crew:archify Draft a Mermaid flowchart of the build process.
+/agent-crew:archify Draft a Mermaid flowchart of the build process.
 ```
 
-[Setup and verification](https://github.com/belevtsev/agents-crew/blob/4111b47a8a49dbe28cafeded565bfc985368d9d3/docs/install.md#lightweight-claude-directory-plugin)
+[Setup and verification](https://github.com/belevtsev/agent-crew/blob/dd0749b4d35766a77f6de42f33c7691319d9172e/docs/install.md#lightweight-claude-directory-plugin)
 
 ## Local tools and data
 
 The plugin includes no hooks, executable helpers or automatic downloads. Diagrams default to editable Mermaid source and need no renderer. Archify rendering is optional and requires an existing, trusted installation and your explicit request.
 
-Workflows can use Git, the local shell and your project's tests. The GitHub and Jira workflows use your existing client connections or command-line tools when requested, and those actions can send relevant data to those services. Agents includes no hosted backend, MCP server, or telemetry collector.
+Workflows can use Git, the local shell and your project's tests. The GitHub and Jira workflows use your existing client connections or command-line tools when requested, and those actions can send relevant data to those services. Agent Crew includes no hosted backend, MCP server, or telemetry collector.
 
-[Source](https://github.com/belevtsev/agents-crew/tree/4111b47a8a49dbe28cafeded565bfc985368d9d3) · [Support](https://github.com/belevtsev/agents-crew/issues)
+[Source](https://github.com/belevtsev/agent-crew/tree/dd0749b4d35766a77f6de42f33c7691319d9172e) · [Support](https://github.com/belevtsev/agent-crew/issues)

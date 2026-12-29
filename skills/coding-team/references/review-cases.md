@@ -2,7 +2,7 @@
 
 ## Challenge proposed removals
 
-Before accepting a material code removal or dropping a check, ask a fresh `agents-crew:reviewer`, or `agents-crew:risk-reviewer` when the removal is high risk, to look for an overlooked consumer. Inspect configuration, build and installation scripts, generated consumers, dynamic loading, downstream contracts and supported configurations. Compare behavior in an isolated fixture. Reject or narrow the removal when it breaks a consumer. Record an uncertainty when usage cannot be established. A test with unknown coverage requires evidence before removal.
+Before accepting a material code removal or dropping a check, ask a fresh `agent-crew:reviewer`, or `agent-crew:risk-reviewer` when the removal is high risk, to look for an overlooked consumer. Inspect configuration, build and installation scripts, generated consumers, dynamic loading, downstream contracts and supported configurations. Compare behavior in an isolated fixture. Reject or narrow the removal when it breaks a consumer. Record an uncertainty when usage cannot be established. A test with unknown coverage requires evidence before removal.
 
 ## Learn from a reproducible failure
 
