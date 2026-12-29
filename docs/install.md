@@ -4,14 +4,14 @@
 
 Install for Codex, Claude Code, or both on macOS or Linux. The public downloads require no repository clone, GitHub token, or administrator access. You need a signed-in client with access to the selected models to run the skills. Codex users can also install the skills from the [release marketplace](#codex-release-marketplace). A checkout can be installed through [a local marketplace](#install-from-a-local-marketplace) for either client.
 
-The project is now named Agent Crew. v1.0.2 is the latest published release and keeps the earlier names, such as `agents.tar.gz` and `agents@belevtsev-agents`. This checkout builds v2.0.0, which is not published yet and uses `agent-crew` names. To move an existing installation, see [Upgrade from v1.0.2](#upgrade-from-v102).
+The project has been named Agent Crew since v2.0.0. v1.0.2 used the earlier names, such as `agents.tar.gz` and `agents@belevtsev-agents`. To move an existing installation, see [Upgrade from v1.0.2](#upgrade-from-v102).
 
 ## Inspect and install
 
-Download the published v1.0.2 installer to an empty directory. The [release page](https://github.com/belevtsev/agent-crew/releases/tag/v1.0.2) contains the matching archive. Use the [checkout instructions](#try-a-checkout) to try a branch or pull request.
+Download the published v2.0.0 installer to an empty directory. The [release page](https://github.com/belevtsev/agent-crew/releases/tag/v2.0.0) contains the matching archive. Use the [checkout instructions](#try-a-checkout) to try a branch or pull request.
 
 ```sh
-curl -fsSL https://github.com/belevtsev/agent-crew/releases/download/v1.0.2/install.sh -o install.sh
+curl -fsSL https://github.com/belevtsev/agent-crew/releases/download/v2.0.0/install.sh -o install.sh
 ```
 
 ```sh
@@ -36,7 +36,7 @@ sh install.sh --target both --balanced --check
 sh install.sh --target both --balanced --list-roles
 ```
 
-The script verifies the SHA-256 digest of its versioned `agents.tar.gz` before installation. Use [the latest release command](../README.md#install-or-update) to track updates, or keep this script and its matching archive to reproduce a specific setup.
+The script verifies the SHA-256 digest of its versioned `agent-crew.tar.gz` before installation. Use [the latest release command](../README.md#install-or-update) to track updates, or keep this script and its matching archive to reproduce a specific setup.
 
 An older installer can downgrade a newer installation without warning. Before applying it to an existing profile, compare its `--version` with the version you previously installed.
 
@@ -111,7 +111,19 @@ After reviewing the preview, run the same command without `--dry-run`. Append `-
 
 ## Upgrade from v1.0.2
 
-This section applies to v2.0.0, which this checkout builds. v2.0.0 is not published yet, so [build it first](#try-a-checkout) and pass `--bundle dist/agent-crew.tar.gz` as shown here.
+This section applies to v2.0.0 and uses the published v2.0.0 installer, saved as `install.sh`. For a [checkout build](#try-a-checkout), use `dist/install.sh` instead, and add `--bundle dist/agent-crew.tar.gz` to preview and installation commands. Rollback does not take `--bundle`.
+
+An `install.sh` you saved earlier may be another version. Check it before you run it.
+
+```sh
+sh install.sh --version
+```
+
+If it does not print `v2.0.0`, download v2.0.0 again.
+
+```sh
+curl -fsSL https://github.com/belevtsev/agent-crew/releases/download/v2.0.0/install.sh -o install.sh
+```
 
 v2.0.0 keeps receipts and backups in `agent-crew` instead of `belevtsev-agents` under `$XDG_STATE_HOME`. The installer does not move them for you. Keep a copy of the v1.0.2 installer. You need it to finish an interrupted installation or to return to v1.0.2.
 
@@ -122,7 +134,7 @@ curl -fsSL https://github.com/belevtsev/agent-crew/releases/download/v1.0.2/inst
 Close your client sessions and preview the upgrade with the targets and profile directories you used before.
 
 ```sh
-sh dist/install.sh --target both --bundle dist/agent-crew.tar.gz --dry-run
+sh install.sh --target both --dry-run
 ```
 
 When the old directory holds an active installation, the installer changes nothing and prints an `mv` command with full, quoted paths. Run the line exactly as printed. Then preview again, and run the installer command without `--dry-run`. Add `--balanced` if you want the main session settings. With [separate state directories](#multiple-profiles), repeat these steps for each one.
@@ -148,7 +160,7 @@ If the old directory has no active installation, the installer continues and not
 
 Plugin and marketplace names change too, so remove the old entries and then add the new ones. Skill and role prefixes become `agent-crew:`. Update saved prompts that use `agents:`.
 
-For the Codex release marketplace, wait until the release branch serves the renamed catalog. Until then it still serves v1.0.2. Moving from `belevtsev-agents` to v2.0.0 needs removal and a new add. Do not use `marketplace upgrade` for it.
+The Codex release marketplace branch now serves the renamed catalog. If you registered it as `belevtsev-agents`, `codex plugin marketplace upgrade` cannot move you to v2.0.0. In a test with Codex CLI 0.180.0 against a local mirror of the branch, the installed v1.0.2 plugin and its skills kept loading, each app server start warned that the marketplace name `agent-crew` does not match `belevtsev-agents`, and the upgrade command failed for the same reason. The interactive interface was not tested. Remove the old plugin and marketplace, then add the new ones.
 
 ```sh
 codex plugin remove agents@belevtsev-agents
@@ -180,6 +192,18 @@ claude plugin marketplace remove belevtsev-agents
 
 ### Return to v1.0.2
 
+The steps below run the v2.0.0 installer as `install.sh`. Your file of that name may be another version, so check it first.
+
+```sh
+sh install.sh --version
+```
+
+If it does not print `v2.0.0`, download v2.0.0 again.
+
+```sh
+curl -fsSL https://github.com/belevtsev/agent-crew/releases/download/v2.0.0/install.sh -o install.sh
+```
+
 Before any rollback, check for an unfinished v2.0.0 transaction, with the same `XDG_STATE_HOME` value that the installation used.
 
 ```sh
@@ -196,11 +220,11 @@ If v2.0.0 completed no installation since you moved the state, skip the rollback
 Otherwise, use the v2.0.0 installer to undo each installation it completed since the move, newest first. One rollback undoes the latest change of every client it selects, so give it the same `--target` as the installation it undoes. A `--target both` installation takes one rollback. Separate Codex and Claude Code installations take one each, with `--target codex` and `--target claude`. Selecting a client that v2.0.0 did not change rolls back its v1.0.2 installation. For a `--roles-only` installation, use `--target codex`. Preview each rollback first. The [preference protection](#backups-and-recovery) applies.
 
 ```sh
-sh dist/install.sh --target both --rollback --dry-run
+sh install.sh --target both --rollback --dry-run
 ```
 
 ```sh
-sh dist/install.sh --target both --rollback
+sh install.sh --target both --rollback
 ```
 
 Then move the state back, with the same `XDG_STATE_HOME` value that the installation used. The command does nothing while `agent-crew/pending` exists, and prints `State moved back` only when the move happened. A `pending` file means that v2.0.0 has an unfinished transaction, which v1.0.2 cannot recover. Finish it as described above before you move the state.
@@ -217,6 +241,12 @@ test ! -s "$old/heads.tsv" && test ! -e "$old/pending" && test ! -e "$old.inacti
 ```
 
 If it does not print `Old directory set aside`, inspect the directory. Never move one with a `pending` file. Finish that transaction with the installer that started it. If `old.inactive` already exists, choose another unused name. The set-aside directory can hold private backups.
+
+The remaining steps use `install-v1.0.2.sh`. If you did not keep it, download it.
+
+```sh
+curl -fsSL https://github.com/belevtsev/agent-crew/releases/download/v1.0.2/install.sh -o install-v1.0.2.sh
+```
 
 If an extra rollback removed v1.0.2, run `install-v1.0.2.sh` again after the move, with the same options as your original v1.0.2 installation, including `--roles-only` or `--balanced`.
 
@@ -238,7 +268,19 @@ codex plugin remove agent-crew@agent-crew
 codex plugin marketplace remove agent-crew
 ```
 
-Once the `codex-marketplace` branch serves the renamed catalog, it no longer offers the v1.0.2 plugin. Install the v1.0.2 skills with the standalone installer instead of the plugin. Preview, install, and run the check again with `--target codex`. Do not also enable a v1.0.2 plugin.
+Then check whether the v1.0.2 plugin, `agents@belevtsev-agents`, is still installed.
+
+```sh
+codex plugin list
+```
+
+If it is installed, keep it and skip the standalone skill installation below, which would add a second copy of each skill. Check the roles instead. Add `--balanced` if your v1.0.2 installation used it.
+
+```sh
+sh install-v1.0.2.sh --target codex --roles-only --check
+```
+
+If it is not installed, install the v1.0.2 skills with the standalone installer, because the `codex-marketplace` branch no longer offers the plugin. Preview, install, and run the full check again with `--target codex`. Do not enable a v1.0.2 plugin from another source as well.
 
 ```sh
 sh install-v1.0.2.sh --target codex --dry-run
@@ -248,11 +290,11 @@ sh install-v1.0.2.sh --target codex --dry-run
 sh install-v1.0.2.sh --target codex
 ```
 
-Until the branch changes, you can add the v1.0.2 plugin again with the [marketplace commands](#codex-release-marketplace) and check the roles with `--target codex --roles-only --check`. Restore Claude Code plugins and local marketplaces by hand.
+Restore Claude Code plugins and local marketplaces by hand.
 
 ## Codex release marketplace
 
-The [release marketplace branch](https://github.com/belevtsev/agent-crew/tree/codex-marketplace) tracks verified releases starting at v1.0.2. The published v1.0.2 marketplace is named `belevtsev-agents` and its plugin `agents`. From v2.0.0, both are named `agent-crew`, as is the local marketplace built from a checkout. Enable only one source per profile.
+The [release marketplace branch](https://github.com/belevtsev/agent-crew/tree/codex-marketplace) tracks verified releases starting at v1.0.2. From v2.0.0, the marketplace and its plugin are both named `agent-crew`, as is the local marketplace built from a checkout. In v1.0.2 they were named `belevtsev-agents` and `agents`. Enable only one source per profile.
 
 Register the release marketplace and install the published plugin.
 
@@ -261,26 +303,26 @@ codex plugin marketplace add belevtsev/agent-crew --ref codex-marketplace
 ```
 
 ```sh
-codex plugin add agents@belevtsev-agents
+codex plugin add agent-crew@agent-crew
 ```
 
 For later releases under the same marketplace name, refresh the marketplace to update the installed skills. Moving from `belevtsev-agents` to v2.0.0 is not a refresh. [Remove it and add it again](#plugins-and-marketplaces).
 
 ```sh
-codex plugin marketplace upgrade belevtsev-agents
+codex plugin marketplace upgrade agent-crew
 ```
 
 Check the installed version after installation or refresh.
 
 ```sh
-codex plugin list --marketplace belevtsev-agents
+codex plugin list --marketplace agent-crew
 ```
 
 ### Match the native roles to the plugin
 
-The plugin supplies the skills. Use `--roles-only` to install the 14 named specialists for Codex. Download `install.sh` and `agents.tar.gz` from the [release matching your installed plugin version](https://github.com/belevtsev/agent-crew/releases). For plugin version 1.0.2, use [release v1.0.2](https://github.com/belevtsev/agent-crew/releases/tag/v1.0.2). Repeat the role setup when upgrading the plugin. If the standalone installer previously managed loose skills, the preview shows which files it will back up and remove.
+The plugin supplies the skills. Use `--roles-only` to install the 14 named specialists for Codex. Download `install.sh` and `agent-crew.tar.gz` from the [release matching your installed plugin version](https://github.com/belevtsev/agent-crew/releases). For plugin version 2.0.0, use [release v2.0.0](https://github.com/belevtsev/agent-crew/releases/tag/v2.0.0). For 1.0.2, use [release v1.0.2](https://github.com/belevtsev/agent-crew/releases/tag/v1.0.2), where the archive is `agents.tar.gz`. Repeat the role setup when upgrading the plugin. If the standalone installer previously managed loose skills, the preview shows which files it will back up and remove.
 
-The archive and skill names depend on the version. The commands below are for v1.0.2. For v2.0.0, replace `agents.tar.gz` with `agent-crew.tar.gz` in each one.
+The archive and skill names depend on the version. The commands below are for v2.0.0. For v1.0.2, replace `agent-crew.tar.gz` with `agents.tar.gz` in each one.
 
 | Plugin version | Archive | Skill |
 | --- | --- | --- |
@@ -288,15 +330,15 @@ The archive and skill names depend on the version. The commands below are for v1
 | 2.0.0 | `agent-crew.tar.gz` | `agent-crew:coding-team` |
 
 ```sh
-sh install.sh --target codex --roles-only --bundle agents.tar.gz --dry-run
+sh install.sh --target codex --roles-only --bundle agent-crew.tar.gz --dry-run
 ```
 
 ```sh
-sh install.sh --target codex --roles-only --bundle agents.tar.gz
+sh install.sh --target codex --roles-only --bundle agent-crew.tar.gz
 ```
 
 ```sh
-sh install.sh --target codex --roles-only --bundle agents.tar.gz --check
+sh install.sh --target codex --roles-only --bundle agent-crew.tar.gz --check
 ```
 
 Include `--balanced` in all three commands to set and verify the coordinator model and effort. Start a new Codex session and select the skill for your plugin version.
@@ -413,9 +455,9 @@ The [`claude-directory` branch](https://github.com/belevtsev/agent-crew/tree/cla
 
 The directory package contains no scripts, hooks, mods, MCP servers, archives, or automatic downloads. [Launch Claude Code with Sonnet 5.6 High](#claude-code-plugin) to coordinate work through the namespaced skills. The workflows use Claude’s native tools and your project’s existing checks. Git delivery pauses if the session cannot verify the exact candidate and the required Git safeguards. GitHub and Jira tasks use your existing tools and permissions and may send relevant project data to those services when authorized.
 
-The directory listing is not live yet. From v2.0.0 the package is named `agent-crew`. Until the `claude-directory` branch serves the renamed package, it holds the v1.0.2 package, which uses the `agents-crew:` prefix. The directory plugin and the local Claude Code plugin share the `agent-crew` name, so enable only one.
+The directory listing is not live yet. The `claude-directory` branch tracks verified releases. From v2.0.0, the package is named `agent-crew`. The v1.0.2 package used the `agents-crew:` prefix. The directory plugin and the local Claude Code plugin share the `agent-crew` name, so enable only one.
 
-After installing a v2.0.0 package from the Claude directory, try a read-only handoff in a new Claude Code session.
+After installing the package from the Claude directory, try a read-only handoff in a new Claude Code session.
 
 ```text
 /agent-crew:coding-team Ask agent-crew:lookup to find the README title. Return its file and line without editing.
@@ -425,7 +467,7 @@ After installing a v2.0.0 package from the Claude directory, try a read-only han
 
 ## What changes
 
-The public v1.0.2 release installs `coding-team`, `coding-teams`, `team-audit`, `archify`, `test-first`, and `clarify` plus 14 native specialist roles for each selected client. The release archive bundles Archify 3.4.0. The installer checks its files without starting Node.js. To draw a diagram, have Node.js 18 or newer available in the client’s environment. A local Chromium browser enables browser verification. See [the diagram quick check](tools.md#archify-diagrams).
+The public v2.0.0 release installs `coding-team`, `coding-teams`, `team-audit`, `archify`, `test-first`, and `clarify` plus 14 native specialist roles for each selected client. The release archive bundles Archify 3.4.0. The installer checks its files without starting Node.js. To draw a diagram, have Node.js 18 or newer available in the client’s environment. A local Chromium browser enables browser verification. See [the diagram quick check](tools.md#archify-diagrams).
 
 If you already manage any of these skills, inspect the preview before installing. Differing files at managed paths require explicit replacement. Keep a separate copy of customizations you want to preserve. Rollback restores files the installer replaced.
 
@@ -433,19 +475,19 @@ The optional `--balanced` flag sets the main session’s model and effort for ea
 
 | Client | Skills | Specialists | With `--balanced` |
 | --- | --- | --- | --- |
-| Codex | `~/.agents/skills/` | `~/.codex/agents/*.toml` | `~/.codex/config.toml` gets `model = "gpt-6.1-terra"` and `model_reasoning_effort = "high"` in v1.0.2. |
+| Codex | `~/.agents/skills/` | `~/.codex/agents/*.toml` | `~/.codex/config.toml` gets `model = "gpt-6.1-terra"` and `model_reasoning_effort = "high"` |
 | Claude Code | `~/.claude/skills/` | `~/.claude/agents/*.md` | `~/.claude/settings.json` gets `model` set to `claude-sonnet-5-6` and `modelSettings["claude-sonnet-5-6"].effortLevel` set to `high` |
 
-The table shows default paths. The installer respects `CODEX_HOME` and `CLAUDE_CONFIG_DIR`. v1.0.2 detects the active Codex skills directory. v2.0.0 always installs Codex skills in `~/.agents/skills/`. Preview to see the actual destinations. Resolve duplicate definitions in other discovery paths before installing.
+The table shows default paths. The installer respects `CODEX_HOME` and `CLAUDE_CONFIG_DIR`. v2.0.0 always installs Codex skills in `~/.agents/skills/`. v1.0.2 detected the active Codex skills directory. Preview to see the actual destinations. Resolve duplicate definitions in other discovery paths before installing.
 
-For Claude Code, `--balanced` adds [a user rule](https://code.claude.com/docs/en/memory#organize-rules-with-clauderules) in the Claude configuration directory. v1.0.2 writes `rules/belevtsev-agents.md`, and v2.0.0 writes `rules/agent-crew.md`. It tells the coordinator to use each installed role’s own assignment, even if a general instruction favors one model. It leaves `CLAUDE.md` and unrelated agents alone. The main model uses [per-model effort](https://code.claude.com/docs/en/model-config#adjust-effort-level).
+For Claude Code, `--balanced` adds [a user rule](https://code.claude.com/docs/en/memory#organize-rules-with-clauderules) in the Claude configuration directory. v2.0.0 writes `rules/agent-crew.md`, and v1.0.2 wrote `rules/belevtsev-agents.md`. It tells the coordinator to use each installed role’s own assignment, even if a general instruction favors one model. It leaves `CLAUDE.md` and unrelated agents alone. The main model uses [per-model effort](https://code.claude.com/docs/en/model-config#adjust-effort-level).
 
 ## Verify in fresh sessions
 
 1. Run `--check` and `--list-roles` as shown above. Include `--balanced` to check the coordinator settings too. These commands inspect local files without invoking models.
-2. Open a new session in each installed client. Check the model and effort in the client’s status or model controls. With `--balanced` in v1.0.2, expect **Terra 6.1 High** in Codex and **Sonnet 5.6 High** in Claude Code.
+2. Open a new session in each installed client. Check the model and effort in the client’s status or model controls. With `--balanced` in v2.0.0, expect **Terra 6.1 High** in Codex and **Sonnet 5.6 High** in Claude Code.
 3. In a Git checkout, try `$coding-team Ask lookup to find the README title. Return its file and line without editing.` In Claude Code, start with `/coding-team`. Check the child’s role and model in the client’s execution details where available.
-4. Compare the observed settings with the role catalog for your installation. Project configuration, organization policy, environment variables, and explicit launch options can override user defaults. A missing observation leaves that setting unverified. [v1.0.2 role catalog](https://github.com/belevtsev/agent-crew/blob/v1.0.2/README.md#balanced-role-catalog) · [Checkout role catalog](../README.md#balanced-role-catalog)
+4. Compare the observed settings with the role catalog for your installation. Project configuration, organization policy, environment variables, and explicit launch options can override user defaults. A missing observation leaves that setting unverified. [Role catalog](../README.md#balanced-role-catalog)
 
 ## Use the team by default
 
@@ -489,7 +531,7 @@ Optional [local live evaluation](live-evaluation.md) requires separate explicit 
 
 ## Backups and recovery
 
-v1.0.2 keeps receipts and backups under `$XDG_STATE_HOME/belevtsev-agents`, normally `~/.local/state/belevtsev-agents`. v2.0.0 uses `agent-crew` in the same parent directory. **Keep this directory private.** Backups can contain sensitive settings and remain on disk after rollback. If installation is interrupted, repeat the same command to recover.
+v2.0.0 keeps receipts and backups under `$XDG_STATE_HOME/agent-crew`, normally `~/.local/state/agent-crew`. v1.0.2 used `belevtsev-agents` in the same parent directory. **Keep these directories private.** Backups can contain sensitive settings and remain on disk after rollback. If installation is interrupted, repeat the same command to recover.
 
 To undo an installation, use the same target selection, profile directories and state directory. Review the preview before applying the restore.
 
