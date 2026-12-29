@@ -44,7 +44,8 @@ jobs:
           python -m pip install 'shellcheck-py==0.11.0.1'
           sh -n installer/install.sh.in
           sh -n tools/verify_public.sh
-          shellcheck -s sh installer/install.sh.in tools/verify_public.sh skills/coding-team/scripts/*.sh
+          sh -n tools/disposable.sh
+          shellcheck -s sh installer/install.sh.in tools/verify_public.sh tools/disposable.sh skills/coding-team/scripts/*.sh
       - name: Check native packages, installer recovery, and offline behavior
         shell: bash
         env:
