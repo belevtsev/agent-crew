@@ -204,8 +204,11 @@ class NativeCoordinationTests(unittest.TestCase):
             ),
             "agents/github": (r"push-scope\.sh",
                               r"denied, refused or blocked"),
-            "agents/verifier": (r"material user-visible effect",),
-            "agents/reviewer": (r"review-only request",),
+            "agents/verifier": (r"material user-visible effect",
+                                r"Never rerun a passing check only for details"),
+            "agents/reviewer": (r"review-only request",
+                                r"removed step, check or warning served",
+                                r"Do not stop at the first blocker"),
             "agents/risk_reviewer": (r"review-only request",),
         }
         for client in build.PLATFORMS:

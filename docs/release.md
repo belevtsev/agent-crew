@@ -95,7 +95,7 @@ Released packages link to three install guide headings on `main`: [Match the nat
 
 Update the marketplace instructions only after `directory-plugins` passes, because they depend on the branch that job pushes. Update the commands for adding, installing, upgrading and listing, which use plugin `agent-crew@agent-crew` and marketplace `agent-crew`. In the same step, update the version and archive name in the [role setup](install.md#match-the-native-roles-to-the-plugin), which is `agent-crew.tar.gz`, because they must match the plugin version that the branch serves. Also remove or update any path, such as in [Return to v1.0.2](install.md#return-to-v102), that depends on the branch still serving an earlier version.
 
-Run `python3 -m unittest discover -s tests -p test_build.py -v` and check the public examples against the verified bundle. This change advances the instructions for the next checkout. Keep the published tag and evidence attached to their original commit.
+Run the tests for [documentation-only changes](../AGENTS.md#documentation-only-changes) and check the public examples against the verified bundle. This change advances the instructions for the next checkout. Keep the published tag and evidence attached to their original commit.
 
 ## 5. Update the plugin directories
 
