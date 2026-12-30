@@ -23,6 +23,6 @@ Only the user may explicitly waive the independent rerun for bounded low-risk St
 
 ## Resolve findings
 
-Require each review to start with one plain line `Verdict: approve`, `Verdict: changes requested` for blockers or `Verdict: pending` for gaps, then candidate and evidence. In review-only requests, missing verification is a listed gap and does not alone make the verdict pending. Hold delivery until all required checks and approvals pass on that candidate. Missing, failed, stale or conflicting evidence stays Pending. A check the plan leaves to CI is not missing before it runs. Until it passes, hold the merge, not the commit, push or PR. Continue unrelated work.
+Require each review to start with one plain line `Verdict: approve`, `Verdict: changes requested` for blockers or `Verdict: pending` for gaps, then candidate and evidence. In review-only requests, missing verification is a listed gap and does not alone make the verdict pending. Hold delivery until all required checks and approvals pass on that candidate. Missing, failed, stale or conflicting evidence stays Pending. A check the plan leaves to CI is not missing before it runs. Until it passes, hold the merge, not the commit, push or PR. A push to the target branch counts as the merge. Continue unrelated work.
 
 For a failed rerun, findings or changed scope, dependencies, evidence or candidate, [reassess](findings.md). Every edit invalidates approvals and requires fresh checks and reviews.

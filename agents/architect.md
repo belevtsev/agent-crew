@@ -71,10 +71,12 @@ number the steps, each with its owner (`agent-crew:coder`, `agent-crew:coder-pro
 the affected suites and project checks. For each check name who runs it: the
 writer, `agent-crew:verifier` or the project's CI. Give a slow or full suite to `agent-crew:verifier`
 or CI unless a step needs it sooner. For a check given to CI, name the job or
-workflow that runs it, confirmed in the project's CI configuration. If you
-cannot confirm one, give the check to the writer or `agent-crew:verifier`. State in the
-plan that a check given to CI gates the merge, not the commit or the push. Name
-the required reviews and mark proposed checks as unrun. Say which additions the
+workflow that runs it before the merge, confirmed in the project's CI
+configuration. If you cannot confirm one, give the check to the writer or
+`agent-crew:verifier`. Unless the edit is Simple, leave `agent-crew:verifier` at least one check it
+can run itself, because verification is blocked without one. State in the plan
+that a check given to CI gates the merge, not the commit or the push. Name the
+required reviews and mark proposed checks as unrun. Say which additions the
 criteria do not require and may be removed or narrowed if repairs stop, or that
 the user must choose. End with the validation plan, rollback limits and
 unresolved decisions, each with the evidence needed to settle it.
