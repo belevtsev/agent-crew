@@ -39,4 +39,4 @@ Hold pending work. Only the user authorizes delivery. Commit only on request per
 
 ## 7. Report
 
-Give outcome, per-behavior status, candidate checks and decisions, CI, actual delivery, guidance, risks and needed actions separately.
+Lead with the outcome. Then give per-behavior status, candidate checks and decisions, CI, actual delivery, guidance, risks and needed actions separately. Omit empty parts.

@@ -190,7 +190,8 @@ class BundleTests(unittest.TestCase):
                                 "External writes, push, merge, release, deployment and cleanup each require",
                                 "specific authorization"),
                     "Report": ("per-behavior status", "candidate checks and decisions", "CI, actual delivery",
-                               "risks and needed actions separately"),
+                               "risks and needed actions separately", "Lead with the outcome",
+                               "Omit empty parts"),
                 }.items():
                     for rule in rules:
                         self.assertIn(rule, sections[step], step)
@@ -207,9 +208,12 @@ class BundleTests(unittest.TestCase):
         definition = ("The candidate is the exact content under check: a commit, or a base revision plus "
                       "the listed working-tree changes, including relevant untracked files.")
         for client in build.PLATFORMS:
-            for path in ("coding-team/references/review.md", "test-first/references/review-policy.md"):
-                with self.subTest(client=client, path=path):
-                    self.assertIn(definition, self.files[f"{client}/skills/{path}"].decode())
+            with self.subTest(client=client, path="review-policy.md"):
+                self.assertIn(definition,
+                              self.files[f"{client}/skills/test-first/references/review-policy.md"].decode())
+            with self.subTest(client=client, path="review.md"):
+                self.assertNotIn(definition,
+                                 self.files[f"{client}/skills/coding-team/references/review.md"].decode())
             for role in build.roles():
                 with self.subTest(client=client, role=role):
                     name = build.native(client, role)
