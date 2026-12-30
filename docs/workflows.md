@@ -13,7 +13,7 @@ These examples use fictional tasks and project skills. The diagrams use Codex ro
 | 1. Understand | Read the affected code and state the acceptance criteria as observable behaviors. Fill gaps from available Jira or GitHub records through read-only access before implementation or substantive handoffs. | Coordinator, with `lookup`, `context_explorer`, `jira`, or `github` if that helps |
 | 2. Plan | Choose the level. Show ordered steps with owners, paths and checks. Simple implementation skips the plan. | `architect` writes the plan. The coordinator chooses the level, supplies the inputs and shows the plan. If `architect` is unavailable, it holds the plan and any edits that need it |
 | 3. Implement | Observe the failing check for behavior changes, make the change and pass the same check. Include requested artifacts. | `coder` for Simple and Standard code or tests, `coder_pro` for Complex and Critical, and assigned specialists for other artifacts |
-| 4. Verify | Check guidance for the final paths, record the exact Git candidate and collect passing checks. | The coordinator records the candidate. From v2.2.0 the writer runs the focused check, the control and the checks the plan gives it, or the affected suites and project checks if it gets none, and the plan can give a slow suite to `verifier` or to CI, where it gates the merge. A fresh `verifier` reruns when required |
+| 4. Verify | Check guidance for the final paths, record the exact Git candidate and collect passing checks. | The coordinator records the candidate. From v2.2.0 the writer runs the focused check, the control and the checks the plan gives it, or the affected suites and project checks if it gets none, and the plan can give a slow suite to `verifier` or to CI, where it gates the merge and does not count as a missing check before that. A fresh `verifier` reruns when required |
 | 5. Review | Judge the same candidate after verification passes. | The same `verifier` for an eligible Standard change, otherwise `reviewer`, plus `risk_reviewer` for Critical |
 | 6. Deliver | Carry out only the delivery you authorized. | The coordinator routes delivery and `github` handles authorized Git operations |
 | 7. Report | From v2.2.0, lead with the outcome, then give the status of each behavior, checks and verdicts, delivery state and open risks. Empty parts are left out. | Coordinator |
@@ -136,6 +136,8 @@ The [sample CI runs](../tools/live_cases.py) measure two things. Elapsed time is
 ![Elapsed time drops from 120 to 85 seconds, while total runner time rises from 130 to 190 seconds. A reviewer checks the comparison before the team reports that billing impact is unknown.](diagrams/audit.svg)
 
 **Can we claim savings?** Developers waited 35 seconds less, while the jobs used 60 more runner seconds. To estimate the bill, check the runner types, applicable rates, and billing rules. The audit stops at the report. It leaves the workflow and repository unchanged.
+
+From v2.2.0, `team-audit` can also score a test suite by planting bugs in disposable copies and recording which ones the tests catch.
 
 [CI audit guidance](../skills/team-audit/references/audit-playbook.md#cicd) · [Skill instructions](../skills/team-audit/SKILL.md) · [Editable diagram](diagrams/audit.archify.json)
 
