@@ -19,15 +19,11 @@ import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
 PLATFORMS = {"codex": "codex", "claude": "claude-code"}
-SKILLS = {
-    "coding-team": "Take one change from request to reviewed result",
-    "coding-teams": "Coordinate several stories in isolated checkouts",
-    "team-audit": "Inspect eight areas without changing the repository",
-    "archify": "Draw and verify editable diagrams with bundled Archify",
-    "test-first": "Prove one behavior change with red, green and a rerun",
-    "clarify": "Turn an open question into a testable brief",
-}
-EXPLICIT_ONLY = {"team-audit", "clarify"}
+SKILL_NAME = "agent-crew"
+SKILLS = {SKILL_NAME}
+SKILL_DIR = f"skills/{SKILL_NAME}"
+PLUGIN_SKILL = f"agent-crew:{SKILL_NAME}"
+ARCHIFY_DIR = f"{SKILL_DIR}/archify"
 ARCHIFY_SHA256 = "5a50e2d3e0dff35dda30d6926e6fbb7439e30546ab9a8088fee0c3edc514febd"
 EFFORTS = {"low", "medium", "high", "xhigh", "max"}
 VERSION = re.compile(r"v(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)")
@@ -133,38 +129,35 @@ def role_files(client: str, settings: dict, catalog: dict, prompts: dict[str, st
 
 
 def skill_files(client: str, catalog: dict) -> dict[str, str]:
-    files = {}
-    for name, summary in SKILLS.items():
-        base = ROOT / "skills" / name
-        dest = f"{client}/skills/{name}"
-        entry = read(base / "SKILL.md")
-        if not entry.startswith("---\n") or "\n---\n" not in entry[4:]:
-            raise ValueError(f"missing frontmatter: {name}")
-        meta, body = entry[4:].split("\n---\n", 1)
-        header = yaml.safe_load(meta)
-        if (set(header) != {"name", "description"} or header["name"] != name
-                or not 1 <= len(header["description"].strip()) <= 1024):
-            raise ValueError(f"invalid skill metadata for {name}")
-        if client == "codex":
-            files[f"{dest}/agents/openai.yaml"] = yaml.safe_dump({
-                "interface": {"display_name": name.replace("-", " ").title(),
-                              "short_description": summary},
-                "policy": {"allow_implicit_invocation": name not in EXPLICIT_ONLY},
-            }, sort_keys=False)
-        elif name in EXPLICIT_ONLY:
-            header["disable-model-invocation"] = True
-        files[f"{dest}/SKILL.md"] = frontmatter(header, render_text(body, client, catalog))
-        if name == "coding-team":
-            for script in ("find-guidelines.mjs", "route-skills.mjs", "candidate.sh", "push-scope.sh"):
-                files[f"{dest}/scripts/{script}"] = read(base / "scripts" / script)
-        if name == "archify":
-            files[f"{dest}/UPSTREAM.md"] = read(base / "UPSTREAM.md")
-            launcher = read(base / "bin/archify.mjs")
-            if f"const expected = '{ARCHIFY_SHA256}';" not in launcher:
-                raise ValueError("Archify launcher does not match the pinned runtime")
-            files[f"{dest}/bin/archify.mjs"] = launcher
-        for path in sorted(base.glob("references/*.md")):
-            files[f"{dest}/references/{path.name}"] = render_text(read(path), client, catalog)
+    base = ROOT / SKILL_DIR
+    dest = f"{client}/{SKILL_DIR}"
+    entry = read(base / "SKILL.md")
+    if not entry.startswith("---\n") or "\n---\n" not in entry[4:]:
+        raise ValueError(f"missing frontmatter: {SKILL_NAME}")
+    meta, body = entry[4:].split("\n---\n", 1)
+    header = yaml.safe_load(meta)
+    if (not isinstance(header, dict) or header.keys() != {"name", "description"}
+            or header["name"] != SKILL_NAME or not isinstance(header["description"], str)
+            or not 1 <= len(header["description"].strip()) <= 1024):
+        raise ValueError(f"invalid skill metadata for {SKILL_NAME}")
+
+    files = {f"{dest}/SKILL.md": frontmatter(header, render_text(body, client, catalog))}
+    if client == "codex":
+        files[f"{dest}/agents/openai.yaml"] = yaml.safe_dump({
+            "interface": {"display_name": "Agent Crew",
+                          "short_description": "Coordinate coding and review with specialist agents"},
+            "policy": {"allow_implicit_invocation": True},
+        }, sort_keys=False)
+    for script in ("find-guidelines.mjs", "route-skills.mjs", "candidate.sh", "push-scope.sh"):
+        files[f"{dest}/scripts/{script}"] = read(base / "scripts" / script)
+    archify = ROOT / ARCHIFY_DIR
+    launcher = read(archify / "bin/archify.mjs")
+    if f"const expected = '{ARCHIFY_SHA256}';" not in launcher:
+        raise ValueError("Archify launcher does not match the pinned runtime")
+    files[f"{client}/{ARCHIFY_DIR}/bin/archify.mjs"] = launcher
+    files[f"{client}/{ARCHIFY_DIR}/UPSTREAM.md"] = read(archify / "UPSTREAM.md")
+    for path in sorted(base.glob("references/*.md")):
+        files[f"{dest}/references/{path.name}"] = render_text(read(path), client, catalog)
     for path, content in files.items():
         for link in re.findall(r"\]\(([^)#\s]+)(?:#[^)]*)?\)", content):
             resolved = posixpath.normpath(posixpath.join(posixpath.dirname(path), link))
@@ -215,7 +208,7 @@ def payload(profile: str = "balanced") -> dict[str, bytes]:
         agents, table = role_files(client, settings[client], catalog, prompts)
         files.update(agents)
         files.update(skill_files(client, catalog))
-        files[f"{client}/skills/coding-team/references/roles.tsv"] = table
+        files[f"{client}/{SKILL_DIR}/references/roles.tsv"] = table
         rows.append(table)
     files["roles.tsv"] = "".join(rows)
     result = {path: content.encode() for path, content in files.items()}
@@ -223,14 +216,14 @@ def payload(profile: str = "balanced") -> dict[str, bytes]:
     if license_file.is_symlink() or not license_file.is_file() or not license_file.stat().st_size:
         raise ValueError("expected a nonempty local LICENSE")
     result["LICENSE"] = license_file.read_bytes()
-    runtime = ROOT / "skills/archify/runtime.tar.gz"
+    runtime = ROOT / ARCHIFY_DIR / "runtime.tar.gz"
     if runtime.is_symlink() or not runtime.resolve().is_relative_to(ROOT):
         raise ValueError("expected a local Archify runtime")
     archive_bytes = runtime.read_bytes()
     if digest(archive_bytes) != ARCHIFY_SHA256:
         raise ValueError("Archify runtime checksum mismatch")
     for client in PLATFORMS:
-        result[f"{client}/skills/archify/runtime.tar.gz"] = archive_bytes
+        result[f"{client}/{ARCHIFY_DIR}/runtime.tar.gz"] = archive_bytes
     result["manifest.tsv"] = "".join(
         f"{digest(result[path])}\t{path}\n" for path in sorted(result)
     ).encode()
@@ -293,17 +286,17 @@ def render(version: str, files: dict[str, bytes]) -> tuple[bytes, bytes]:
     return script.encode(), bundle
 
 
-def plugin_content(path: str, data: bytes, names: set[str]) -> bytes:
-    """Scope references, leaving the component names and relative file paths intact."""
-    if path == "claude/skills/coding-team/references/roles.tsv":
+def plugin_content(path: str, data: bytes, roles: set[str]) -> bytes:
+    """Scope Claude's role references while retaining component names and file paths."""
+    if path == f"claude/{SKILL_DIR}/references/roles.tsv":
         return b"".join(row.replace(b"claude\t", b"claude\tagent-crew:", 1)
                         for row in data.splitlines(keepends=True))
     if not path.endswith(".md") or path.endswith("/UPSTREAM.md"):
         return data
     text = data.decode()
-    for name in names:
+    for name in roles:
         text = text.replace(f"`{name}`", f"`agent-crew:{name}`")
-    if path == "claude/skills/coding-team/references/assignments.md":
+    if path == f"claude/{SKILL_DIR}/references/assignments.md":
         text += ("\nWhen calling `Agent`, use the full `agent-crew:` role name and omit `model` and `effort` "
                  "so the role’s declared settings apply.\n")
     return text.encode()
@@ -341,8 +334,9 @@ def plugin_archive(version: str, files: dict[str, bytes]) -> bytes:
         "codex": "Use the matching installer and archive for the native roles. Preview the change with "
                  "`--dry-run` first, especially when replacing a standalone installation.\n\n"
                  "```sh\nsh install.sh --target codex --roles-only --bundle agent-crew.tar.gz\n```\n\n"
-                 "Start a new Codex session and choose the `agent-crew:coding-team` skill.",
-        "claude": "Start a new Claude Code session and run `/agent-crew:coding-team` with a request. "
+                 f"Start a new Codex session and choose **Agent Crew** in the `$` menu "
+                 f"or enter `${PLUGIN_SKILL}` with your request.",
+        "claude": f"Start a new Claude Code session and run `/agent-crew` or `/{PLUGIN_SKILL}` with your request. "
                   "The plugin supplies the specialist roles, including `agent-crew:reviewer`.",
     }
     for client, instructions in setup.items():
@@ -353,11 +347,10 @@ def plugin_archive(version: str, files: dict[str, bytes]) -> bytes:
             f"stories, or run a read-only audit.\n\n{instructions}\n\n"
             f"[Installation and verification]({repository}/blob/main/docs/install.md#install-from-a-local-marketplace)\n"
         ).encode()
-    skill_names = set(SKILLS)
-    claude_names = skill_names | {native("claude", role) for role in roles()}
+    claude_names = {native("claude", role) for role in roles()}
     for path, data in files.items():
         if path.startswith("codex/skills/"):
-            members["plugins/" + path] = plugin_content(path, data, skill_names)
+            members["plugins/" + path] = data
         elif path.startswith(("claude/agents/", "claude/skills/")):
             members["plugins/" + path] = plugin_content(path, data, claude_names)
 

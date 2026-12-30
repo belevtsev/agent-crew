@@ -46,8 +46,9 @@ jobs:
           sh -n installer/install.sh.in
           sh -n tools/verify_public.sh
           sh -n tools/disposable.sh
-          shellcheck -s sh installer/install.sh.in tools/verify_public.sh tools/disposable.sh skills/coding-team/scripts/*.sh
+          shellcheck -s sh installer/install.sh.in tools/verify_public.sh tools/disposable.sh skills/agent-crew/scripts/*.sh
       - name: Check native packages, installer recovery, and offline behavior
+        id: offline_tests
         shell: bash
         env:
           PART: ${{ matrix.part }}
@@ -65,9 +66,20 @@ jobs:
             modules=$(python tools/ci_scope.py --part "$PART" --full)
           fi
           echo "Selected: $modules"
+          if [[ "$PART" == rest && " $modules " == *" test_integrated_plugins "* ]]; then
+            echo "real_plugin_build=true" >> "$GITHUB_OUTPUT"
+          fi
           if [ "$modules" = none ]; then exit 0; fi
           # shellcheck disable=SC2086 # The list is split into test names.
           python -m unittest -v $modules
+      - name: Check real integrated plugin builds
+        if: steps.offline_tests.outputs.real_plugin_build == 'true'
+        shell: bash
+        run: |
+          go -C visualizer mod download
+          go -C visualizer mod verify
+          GOPROXY=off GOTOOLCHAIN=local AGENT_CREW_TEST_REAL_PLUGIN_BUILD=1 PYTHONPATH=tests \
+            python -m unittest -v test_integrated_plugins.IntegratedPlugins
       - name: Check reproducible release assets
         if: matrix.part == 'rest'
         shell: bash

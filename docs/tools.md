@@ -2,7 +2,7 @@
 
 [Overview](../README.md) · [Install and verify](install.md) · [Models and reasoning](../README.md#balanced-role-catalog)
 
-Start with a signed-in Codex or Claude Code session in a repository. For a local review you can use the client’s own file reader and search. The installer supplies the skills and role definitions in each selected client. The installer also supplies a bundled Archify renderer. Global commands, service logins, and repository permissions come from your environment.
+Start with a signed-in Codex or Claude Code session in a repository. For a local review you can use the client’s own file reader and search. The standalone installer supplies the skills and role definitions in each selected client and bundles Archify for Diagram Writer. Global commands, service logins, and repository permissions come from your environment.
 
 ## Choose tools by task
 
@@ -57,10 +57,10 @@ With the [downloaded installer](install.md#inspect-and-install), run `sh install
 
 ### Project guideline candidates
 
-The coordinator uses the client’s native search for [project guidelines](custom-skills.md#project-guidelines). The installed `coding-team` skill includes an optional read-only filename helper that requires Git and Node.js 18 or newer. Run it from the checkout root, replacing `<coding-team>` with the installed skill directory for your client. Pass one literal checkout-relative directory, or `.` for the root.
+The coordinator uses the client’s native search for [project guidelines](custom-skills.md#project-guidelines). The installed Agent Crew skill includes an optional read-only filename helper that requires Git and Node.js 18 or newer. Run it from the checkout root, replacing `<agent-crew>` with the installed skill directory for your client. Pass one literal checkout-relative directory, or `.` for the root.
 
 ```sh
-node "<coding-team>/scripts/find-guidelines.mjs" services/orders
+node "<agent-crew>/scripts/find-guidelines.mjs" services/orders
 ```
 
 The helper lists checkout-relative candidate paths from tracked and non-ignored untracked files, skipping symlinks. It reads no document contents and assumes no project language or toolchain. The coordinator uses native search when the helper is unavailable or its results are incomplete, then reads the relevant sections and determines status and scope.
@@ -79,31 +79,33 @@ Local Git replacements and grafts can make two people see different files or par
 
 Use a clean Git worktree when the checkout has unrelated or staged edits that could affect the result. If you already staged `notes.md` and ask the team to change `count.py`, the coordinator routes the work to an isolated checkout. The original staging stays in place. If your edits and the task share a path, work pauses until ownership is resolved. The review level determines who checks the change. The checkout and test inputs determine where checks run.
 
-Both clients run the installed [candidate script](../skills/coding-team/scripts/candidate.sh) with POSIX `sh` and Git. The short [command guide](../skills/coding-team/references/direct-git.md) covers intake, freezing, drift checks and commits. Use the copy in the installed skill. The coordinator needs the command and its result, so it can skip loading the script source into the conversation. Building the package and merging custom settings have separate Python requirements.
+Both clients run the installed [candidate script](../skills/agent-crew/scripts/candidate.sh) with POSIX `sh` and Git. The short [command guide](../skills/agent-crew/references/direct-git.md) covers intake, freezing, drift checks and commits. Use the copy in the installed skill. The coordinator needs the command and its result, so it can skip loading the script source into the conversation. Building the package and merging custom settings have separate Python requirements.
 
-Isolated work stays in its worktree. A requested commit runs on a dedicated task branch you authorize, so Git hooks see the intended branch. The team reports the worktree location and commit, or the uncommitted files when no branch was authorized. You can still approve a new branch at that point, and the finished checks and reviews stay valid. It never moves the original branch or copies files back. Integrate the task branch through your normal review process. A merge or other unfinished Git operation in the original checkout stays intact. [See the isolation procedure](../skills/coding-team/references/isolated-git.md).
+Isolated work stays in its worktree. A requested commit runs on a dedicated task branch you authorize, so Git hooks see the intended branch. The team reports the worktree location and commit, or the uncommitted files when no branch was authorized. You can still approve a new branch at that point, and the finished checks and reviews stay valid. It never moves the original branch or copies files back. Integrate the task branch through your normal review process. A merge or other unfinished Git operation in the original checkout stays intact. [See the isolation procedure](../skills/agent-crew/references/isolated-git.md).
 
 ### Archify diagrams
 
-The [lightweight Claude directory plugin](install.md#lightweight-claude-directory-plugin) drafts editable Mermaid diagrams without a renderer. The following launcher instructions apply to the standalone installation.
+The standalone installer and full plugins bundle [Archify 3.4.0](../skills/agent-crew/archify/UPSTREAM.md) for Diagram Writer. The [lightweight Claude directory plugin](install.md#lightweight-claude-directory-plugin) drafts editable Mermaid diagrams by default.
 
-Ask `$coding-team Use diagram_writer to draw how a request moves through the cache. Include the cache miss, the response, and an editable source.` In Claude Code use `/coding-team` and `diagram-writer`. The coordinator gives the diagram writer the launcher paths and passes the finished artifact paths to the documentation writer. If the diagram writer cannot find the launcher, it reports that it is blocked.
+Start [Agent Crew](install.md#use-the-team-by-default) and ask “Draw how a request moves through the cache. Include the cache miss, the response, and an editable source.” The coordinator gives the diagram writer the launcher path and passes the finished artifact paths to the documentation writer. If the renderer cannot be located, the specialist reports which work is blocked.
 
-The diagram writer and the direct `$archify` or `/archify` skill use [Archify 3.4.0](../skills/archify/UPSTREAM.md) bundled with the installation. The role needs Node.js 18 or newer and `tar`. A local Chromium browser enables browser checks. When you only need a source draft, ask for that explicitly.
+Rendering requires Node.js 18 or newer and `tar`. A local Chromium browser enables browser checks. When you only need a source draft, ask for that explicitly.
 
-The launcher verifies the packaged runtime before every call, runs it from a temporary directory, and keeps the project as the working directory. It disables the upstream update check. Use the team installer for updates. To check the launcher in a default installation, choose the skill directory for the client you installed.
+The launcher verifies the packaged runtime before every call, runs it from a temporary directory, and keeps the project as the working directory. It disables the upstream update check. Update the renderer by updating Agent Crew. To check a standalone installation built from this checkout, choose the launcher path for your client.
 
 For Codex, the default launcher path is below.
 
 ```sh
-archify="$HOME/.agents/skills/archify/bin/archify.mjs"
+archify="$HOME/.agents/skills/agent-crew/archify/bin/archify.mjs"
 ```
 
 For Claude Code, use its configured skills directory.
 
 ```sh
-archify="${CLAUDE_CONFIG_DIR:-$HOME/.claude}/skills/archify/bin/archify.mjs"
+archify="${CLAUDE_CONFIG_DIR:-$HOME/.claude}/skills/agent-crew/archify/bin/archify.mjs"
 ```
+
+For the published v2.3.0 standalone installer, use `$HOME/.agents/skills/archify/bin/archify.mjs` in Codex or `${CLAUDE_CONFIG_DIR:-$HOME/.claude}/skills/archify/bin/archify.mjs` in Claude Code.
 
 Run the launcher check in the same shell.
 
@@ -158,7 +160,7 @@ The viewer and SVG are in `$work/docs/diagrams`.
 1. **`jira` reads and operates.** It checks the site, issue, fields, and current state. For an authorized change, it applies the exact approved text or transition and reads back the result.
 2. **`jira_writer` drafts.** It turns supplied facts into a story, acceptance criteria, bug report, or status update. It can work entirely from the prompt. It never posts the draft.
 
-For example, ask `/coding-team Draft a Jira bug report from this reproduction. Mark missing facts and leave the draft here.` No Jira connection is needed for that request.
+For example, ask Agent Crew “Draft a Jira bug report from this reproduction. Mark missing facts and leave the draft here.” No Jira connection is needed for that request.
 
 When a Jira issue or GitHub record supplies missing acceptance criteria, the coordinator reads the available metadata before implementation or substantive handoffs. Use the Jira or GitHub specialist, or authorized read access available to the coordinator. Report remaining gaps if access is unavailable. This intake is read-only.
 
@@ -168,7 +170,7 @@ The `github` role uses `gh` to gather the base, head, diff, and check results fo
 
 Reviewers assess the recorded revision independently. If the head moves, the coordinator refreshes the evidence. Plan-only and review-only requests use read-only tools and skip check reruns. A review-only verdict judges the diff and lists missing verification as a gap. For a write, the operator checks the exact target and separate authorization, then verifies what happened before considering a retry.
 
-The coordinator assigns requested commits and pushes to `github`. The installed push scope script reads the live branch at the actual push destination. It lists full commit IDs, including merged history. The coordinator shows you any unapproved commits and waits for approval. [Push scope script](../skills/coding-team/scripts/push-scope.sh)
+The coordinator assigns requested commits and pushes to `github`. The installed push scope script reads the live branch at the actual push destination. It lists full commit IDs, including merged history. The coordinator shows you any unapproved commits and waits for approval. [Push scope script](../skills/agent-crew/scripts/push-scope.sh)
 
 The role rechecks that list immediately before pushing. For an existing branch the approved commit must descend from the approved tip. A Git lease requires the destination to still have that exact tip at the moment of the update. The team never rewrites remote history.
 

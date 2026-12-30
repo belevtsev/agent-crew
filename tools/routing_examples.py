@@ -18,7 +18,8 @@ def render():
         "# One coordinator, different project rules", "",
         "[One change](#one-change) · [Several stories](#several-stories) · [Read-only audit](#read-only-audit)",
         "",
-        "Expand a module to see which skills guide each assignment. Project names are examples. "
+        "Start with Agent Crew and describe the work. Expand a module to see the workflow and "
+        "project guidance for each assignment. Project names are examples. "
         "The last option shows the same workflow without a matching project skill. "
         "A missing required skill holds the affected step.",
         "",
@@ -34,14 +35,13 @@ def render():
         for module, examples in data["examples"].items():
             lines.extend([
                 "<details>", f"<summary>{escape(labels[module])}</summary>", "",
-                "| Step and role | Bundled skill | Project example |", "| --- | --- | --- |",
+                "| Step and role | Workflow guidance | Project example |", "| --- | --- | --- |",
             ])
             for i, (step, example) in enumerate(zip(steps, examples[key], strict=True), 1):
-                title, role, skill, task = step
+                title, role, guidance, task = step
                 name, outcome = example
                 project = f"`{name}`<br>" if name else ""
-                skills = " · ".join(f"`{s}`" for s in skill.split(" · "))
-                lines.append(f"| **{i}. {title}**<br>{role} | {skills}<br>{task} | {project}{outcome} |")
+                lines.append(f"| **{i}. {title}**<br>{role} | **{guidance}**<br>{task} | {project}{outcome} |")
             lines.extend(["", "</details>", ""])
     return "\n".join(lines).rstrip() + "\n"
 

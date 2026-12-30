@@ -9,9 +9,9 @@
     "legend": { "mode": "hidden" }
   },
   "lanes": [
-    { "id": "orders", "label": "Shared contract · coding-team per story" },
-    { "id": "coord", "label": "Coordinator · coding-teams" },
-    { "id": "help", "label": "Independent story · coding-team" }
+    { "id": "orders", "label": "Shared contract · linked stories" },
+    { "id": "coord", "label": "Coordinator · Agent Crew" },
+    { "id": "help", "label": "Independent story" }
   ],
   "nodes": [
     { "id": "intake", "col": 0, "lane": "coord", "type": "frontend", "icon": "person", "label": "Read stories", "sublabel": "Match per module" },

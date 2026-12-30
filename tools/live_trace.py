@@ -17,13 +17,15 @@ from activity import (
     active_window, additional_agent_input, launch_refused, peak_active, relative_windows,
     reviewer_launches, root_dispatches,
 )
-from live_cases import parse_fixture_facts
+from live_cases import PUBLIC_SKILL, parse_fixture_facts
 
 
 TOKEN = re.compile(r"^[a-zA-Z0-9_.:/-]{1,180}$")
 EFFORTS = {"minimal", "low", "medium", "high", "xhigh", "max", "ultra"}
 FAILED_STATES = ("failed", "error", "errored", "interrupted", "aborted", "stopped", "cancelled", "canceled")
 REVIEW_ROLES = {"reviewer", "risk_reviewer", "risk-reviewer"}
+_AGENT_CREW_SKILLS = {PUBLIC_SKILL, "coding-team", "coding-teams", "team-audit", "test-first", "clarify", "archify"}
+_AGENT_CREW_SKILL_IDS = _AGENT_CREW_SKILLS | {f"{PUBLIC_SKILL}:{name}" for name in _AGENT_CREW_SKILLS}
 _CLAUDE_TOOL_SUMMARY = re.compile(r"  <tools-used-before-summary>(\w+(?:, \w+)*)</tools-used-before-summary>")
 _CLAUDE_SUMMARY_TAG = re.compile(r"<\s*(?:/\s*)?tools-used-before-summary\b", re.I)
 _CLAUDE_READ_TOOLS = {"Read", "Glob", "Grep"}
@@ -187,7 +189,7 @@ class Trace:
     root_model: str | None = None
     root_effort: str | None = None
     completion: bool = False
-    skills: set[str] | None = None
+    skills: list[str] | None = None
     catalog: set[str] | None = None
     agents: dict[str, Agent] = field(default_factory=dict)
     open_agents: set[str] = field(default_factory=set)
@@ -369,10 +371,7 @@ class Trace:
         kind = event.get("type")
         subtype = event.get("subtype")
         if kind == "system" and subtype == "init":
-            self.root = token(event.get("session_id"))
-            self._selected_root_model = token(event.get("model"))
-            self.catalog = token_set(event.get("agents"))
-            self.skills = token_set(event.get("skills"))
+            self.claude_init(event)
         if kind == "system" and subtype in ("task_started", "task_updated", "task_notification"):
             self.claude_task(event)
         if kind in ("assistant", "user"):
@@ -384,6 +383,20 @@ class Trace:
             self.record_usage(event.get("usage"), "claude_result_report")
             if (cost := safe_number(event.get("total_cost_usd"))) is not None:
                 self.usage["estimated_total_cost_usd"] = cost
+
+    def claude_init(self, event: dict[str, Any]) -> None:
+        session = token(event.get("session_id"))
+        if event.get("parent_tool_use_id") is not None or (self.root is not None and session != self.root):
+            return
+        self.root = session
+        if (model := token(event.get("model"))) is not None:
+            self._selected_root_model = model
+        if (roles := token_set(event.get("agents"))) is not None:
+            self.catalog = roles
+        skills = event.get("skills")
+        if isinstance(skills, list) and (self.skills is None or self.skills == [PUBLIC_SKILL]):
+            # Preserve multiplicity within a root observation and keep its first conflict.
+            self.skills = [name for name in skills if isinstance(name, str) and name in _AGENT_CREW_SKILL_IDS]
 
     def _claude_fail(self, tool_id: str, *, conflict: bool = False) -> None:
         self.agents[tool_id].fail()

@@ -28,6 +28,9 @@ SH = "/bin/sh"
 FIRST = "v1.0.0"
 SECOND = "v1.1.0"
 SKILLS = ("coding-team", "coding-teams", "team-audit")
+FIVE_PREDECESSOR_SKILLS = ("coding-team", "coding-teams", "team-audit", "test-first", "clarify")
+SIX_PREDECESSOR_SKILLS = (*FIVE_PREDECESSOR_SKILLS, "archify")
+ARCHIFY_RESOURCE = Path("agent-crew/archify")
 REPOSITORY = "https://github.com/belevtsev/agent-crew"
 LATEST = f"{REPOSITORY}/releases/latest/download/install.sh"
 NATIVE_VARIANTS = {"codex": ".toml", "claude": ".md"}
@@ -196,6 +199,39 @@ class InstallerTests(unittest.TestCase):
             source.replace("@VERSION@", version).replace("@SHA256@", digest(bundle.read_bytes())),
         )
         return installer, bundle, files
+
+    def skill_predecessor(self, skills: tuple[str, ...]) -> tuple[Path, Path, dict[str, bytes]]:
+        entry = "archify" if skills == SIX_PREDECESSOR_SKILLS else "coding-team/archify"
+        extra = {
+            f"{target}/skills/{entry}/{name}": data
+            for target in NATIVE_VARIANTS
+            for name, data in (
+                ("bin/archify.mjs", b"console.log('Legacy Archify fixture');\n"),
+                ("runtime.tar.gz", b"Legacy Archify runtime fixture\n"),
+                ("UPSTREAM.md", b"# Legacy Archify notice fixture\n"),
+            )
+        }
+        for name in skills:
+            extra[f"codex/skills/{name}/agents/openai.yaml"] = (
+                f"interface:\n  display_name: {name}\n".encode()
+            )
+        return self.fixture(FIRST, skills=skills, extra=extra, label=str(len(skills)))
+
+    def build_release(self, version: str, directory: str) -> tuple[Path, Path, dict[str, bytes]]:
+        output = self.root / directory
+        built = self.run_command(
+            [sys.executable, str(BUILD), "--version", version, "--output", str(output)], cwd=ROOT,
+        )
+        self.assertEqual(built.returncode, 0, built.stdout + built.stderr)
+        bundle = output / "agent-crew.tar.gz"
+        with tarfile.open(bundle, "r:gz") as archive:
+            files = {}
+            for member in archive:
+                self.assertTrue(member.isfile(), member.name)
+                stream = archive.extractfile(member)
+                self.assertIsNotNone(stream, member.name)
+                files[member.name] = stream.read()
+        return output / "install.sh", bundle, files
 
     def install(
         self,
@@ -472,6 +508,99 @@ class InstallerTests(unittest.TestCase):
         self.assertEqual(path_snapshot(self.home), before)
         self.assertEqual(self.committed_heads(), heads)
         self.install(prior, "--check")
+
+    def test_upgrade_from_six_entries_retires_only_managed_skills(self) -> None:
+        self.assert_single_skill_upgrade(SIX_PREDECESSOR_SKILLS)
+
+    def test_upgrade_from_five_entries_retires_only_managed_skills(self) -> None:
+        self.assert_single_skill_upgrade(FIVE_PREDECESSOR_SKILLS)
+
+    def assert_single_skill_upgrade(self, skills: tuple[str, ...]) -> None:
+        previous = self.skill_predecessor(skills)
+        current = self.build_release(SECOND, "upgraded release")
+        self.install(previous)
+        self.install(previous, "--check")
+        retired = [
+            path
+            for target in NATIVE_VARIANTS
+            for path in self.staged_paths(previous[2], target)
+            if path.is_relative_to(self.skill_base(target))
+        ]
+        notes = [self.put(self.skill_base(target) / name / "local.md", "Local notes\n")
+                 for target in NATIVE_VARIANTS for name in skills]
+        # Personal declarations of retired names in another discovery root are unmanaged.
+        personal = [self.put(self.skill_base("codex", profile=True) / name / "SKILL.md",
+                             f"---\nname: {name}\n---\nPersonal skill\n")
+                    for name in SIX_PREDECESSOR_SKILLS]
+        unmanaged = {path: path.read_bytes() for path in (*notes, *personal)}
+        home, state = path_snapshot(self.home), path_snapshot(self.state)
+        heads = self.committed_heads()
+        preview = self.install(current, "--dry-run")
+        roots = [self.skill_base(target) for target in NATIVE_VARIANTS]
+        self.assertCountEqual(
+            [path for action, path in (line.split("\t", 1) for line in preview.stdout.splitlines())
+             if action == "remove" and any(Path(path).is_relative_to(root) for root in roots)],
+            [str(path) for path in retired],
+        )
+        self.assertEqual(path_snapshot(self.home), home)
+        self.assertEqual(path_snapshot(self.state), state)
+
+        self.install(current)
+        self.install(current, "--check")
+        for path in retired:
+            self.assertFalse(path.exists(), f"Retired file remains at {path}")
+        for path, content in unmanaged.items():
+            self.assertEqual(path.read_bytes(), content)
+        for target in NATIVE_VARIANTS:
+            self.assertEqual(
+                {entry.relative_to(self.skill_base(target)).as_posix()
+                 for entry in self.skill_base(target).rglob("SKILL.md")},
+                {"agent-crew/SKILL.md"},
+            )
+        upgraded_heads = self.committed_heads()
+        self.install(current)
+        self.assertEqual(self.committed_heads(), upgraded_heads)
+
+        self.install(current, "--rollback", local_bundle=False)
+        self.assertEqual(path_snapshot(self.home), home)
+        self.assertEqual(self.committed_heads(), heads)
+        for entry in personal:
+            entry.unlink()
+            entry.parent.rmdir()
+        self.install(previous, "--check")
+
+    def test_retiring_five_entries_protects_local_edits_and_rolls_back_replace(self) -> None:
+        previous = self.skill_predecessor(FIVE_PREDECESSOR_SKILLS)
+        current = self.build_release(SECOND, "upgraded release")
+        self.install(previous)
+        edited = [self.put(self.skill_base("codex") / "clarify/SKILL.md", "Local skill instructions\n"),
+                  self.put(self.skill_base("claude") / "coding-team/archify/bin/archify.mjs",
+                           "// Local launcher edit\n")]
+        home, heads = path_snapshot(self.home), self.committed_heads()
+        refused = self.install(current, success=False)
+        for path in edited:
+            self.assertIn(f"Managed file was changed locally at {path}", refused.stderr)
+        self.assertEqual(path_snapshot(self.home), home)
+        self.assertEqual(self.committed_heads(), heads)
+
+        self.install(current, "--replace")
+        self.install(current, "--check")
+        for path in edited:
+            self.assertFalse(path.exists(), f"Retired file remains at {path}")
+        self.install(current, "--rollback", local_bundle=False)
+        self.assertEqual(path_snapshot(self.home), home)
+        self.assertEqual(self.committed_heads(), heads)
+
+    def test_upgrade_refuses_a_personal_declaration_of_agent_crew(self) -> None:
+        previous = self.skill_predecessor(FIVE_PREDECESSOR_SKILLS)
+        current = self.build_release(SECOND, "upgraded release")
+        self.install(previous)
+        copy = self.put(self.skill_base("codex", profile=True) / "personal/SKILL.md",
+                        "---\nname: agent-crew\n---\nPersonal skill\n")
+        # Decline the conflict in every mode, including a preview and explicit replacement.
+        for arguments in (("--dry-run",), (), ("--replace",)):
+            self.assertIn(f"Duplicate skills name agent-crew at {copy}",
+                          self.refused(current, *arguments))
 
     @property
     def old_state(self) -> Path:
@@ -1309,18 +1438,20 @@ fi
                                   "--output", str(output)], cwd=ROOT)
         self.assertEqual(built.returncode, 0, built.stderr)
         script, bundle = output / "install.sh", output / "agent-crew.tar.gz"
-        previous = self.fixture(FIRST, skills=("coding-agent-team", "multi-story-coding", "repo-health-audit"))
+        previous = self.skill_predecessor(SIX_PREDECESSOR_SKILLS)
         calls = self.fake_curl((script, bundle, {}), version=SECOND, previous=previous)
         check = [SH, str(ROOT / "tools" / "verify_public.sh"), SECOND]
         expected_script, expected_bundle = digest(script.read_bytes()), digest(bundle.read_bytes())
+        previous_hashes = [digest(path.read_bytes()) for path in previous[:2]]
         for wrong in ((expected_script, "0" * 64), ("0" * 64, expected_bundle)):
-            self.assertNotEqual(self.run_command([*check, *wrong]).returncode, 0)
+            invalid = self.run_command([*check, *wrong, FIRST, *previous_hashes])
+            self.assertNotEqual(invalid.returncode, 0)
         calls.write_text("")
         current_hashes = [expected_script, expected_bundle]
-        previous_hashes = [digest(path.read_bytes()) for path in previous[:2]]
         run = self.run_command([*check, *current_hashes, FIRST, *previous_hashes], timeout=90)
         self.assertEqual(run.returncode, 0, run.stdout + run.stderr)
         self.assertIn(f"Verified upgrade from {FIRST} to {SECOND}", run.stdout)
+        self.assertIn(f"Verified rollback to {FIRST}", run.stdout)
         urls = calls.read_text().splitlines()
         self.assertEqual(urls.count(LATEST), 1)
         self.assertEqual(urls.count(f"{REPOSITORY}/releases/download/{SECOND}/install.sh"), 1)
@@ -1332,41 +1463,32 @@ fi
         self.assertNotIn(f"Verified upgrade from {FIRST} to {SECOND}", bad_upgrade.stdout)
         self.assertEqual(path_snapshot(self.home), {})
 
-    def test_real_builder_output_installs_six_skills_and_native_role_definitions(self) -> None:
-        output = self.root / "actual built release"
-        repeat = self.root / "repeated built release"
-        for destination in (output, repeat):
-            built = self.run_command(
-                [sys.executable, str(BUILD), "--version", FIRST, "--output", str(destination)],
-                cwd=ROOT,
-            )
-            self.assertEqual(built.returncode, 0, built.stdout + built.stderr)
-        for filename in ("install.sh", "agent-crew.tar.gz"):
+    def test_real_builder_output_installs_one_skill_and_native_role_definitions(self) -> None:
+        script, bundle, files = release = self.build_release(FIRST, "actual built release")
+        repeated_script, repeated_bundle, _ = self.build_release(FIRST, "repeated built release")
+        for first, repeat in ((script, repeated_script), (bundle, repeated_bundle)):
             self.assertEqual(
-                (output / filename).read_bytes(), (repeat / filename).read_bytes(),
-                f"Building the same release changed {filename}",
+                first.read_bytes(), repeat.read_bytes(), f"Building the same release changed {first.name}",
             )
-        with tarfile.open(output / "agent-crew.tar.gz", "r:gz") as archive:
-            files = {}
-            for member in archive:
-                self.assertTrue(member.isfile(), member.name)
-                stream = archive.extractfile(member)
-                self.assertIsNotNone(stream, member.name)
-                files[member.name] = stream.read()
-        release = (output / "install.sh", output / "agent-crew.tar.gz", files)
         self.install(release)
         for target in NATIVE_VARIANTS:
             self.assert_installed(files, target)
+            self.assertEqual(
+                {entry.relative_to(self.skill_base(target)).as_posix()
+                 for entry in self.skill_base(target).rglob("SKILL.md")},
+                {"agent-crew/SKILL.md"},
+            )
             for script in ("candidate.sh", "push-scope.sh"):
-                relative = f"coding-team/scripts/{script}"
+                relative = f"agent-crew/scripts/{script}"
                 installed = self.skill_base(target) / relative
                 self.assertEqual(installed.read_bytes(), (ROOT / "skills" / relative).read_bytes())
-            for guide in ("direct-git.md", "isolated-git.md"):
-                self.assertTrue((self.skill_base(target) / "coding-team/references" / guide).is_file(), target)
-            self.assertEqual(
-                {entry.parent.name for entry in self.skill_base(target).glob("*/SKILL.md")},
-                {*SKILLS, "archify", "test-first", "clarify"},
-            )
+            for guide in ("direct-git.md", "isolated-git.md", "batch.md", "clarify.md", "audit.md", "test-first.md"):
+                self.assertTrue((self.skill_base(target) / "agent-crew/references" / guide).is_file(), target)
+            for name in ("bin/archify.mjs", "runtime.tar.gz", "UPSTREAM.md"):
+                self.assertTrue((self.skill_base(target) / ARCHIFY_RESOURCE / name).is_file(), target)
+            self.assertFalse(any(name.startswith(f"{target}/skills/{old}/")
+                                 for name in files for old in SIX_PREDECESSOR_SKILLS))
+            self.assertNotIn(f"{target}/skills/{ARCHIFY_RESOURCE}/agents/openai.yaml", files)
             self.assertEqual(len(list(self.role_base(target).glob("*"))), 14)
         self.install(release, "--check")
         listed = self.install(release, "--list-roles")

@@ -1,0 +1,286 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Workflow visualizer · Agent Crew</title>
+  <link rel="stylesheet" href="/app.css">
+  <link rel="stylesheet" href="/plan.css">
+  <script src="/characters.js" defer></script>
+  <script src="/local.js" defer></script>
+  <script src="/plan.js" defer></script>
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <a class="skip" href="#workspace">Skip to workflow</a>
+  <header class="topbar">
+    <div class="frame topbar-inner">
+      <h1 class="brand"><span class="brand-mark"><svg class="pixel-icon" viewBox="0 0 16 16" fill="currentColor" shape-rendering="crispEdges" aria-hidden="true" focusable="false"><path d="M6 1h4v1h1v3h-1v1H6V5H5V2h1zM1 5h3v4H1V8H0V6h1zM12 5h3v1h1v2h-1v1h-3zM5 8h6v1h1v6H4V9h1zM0 11h3v4H0zM13 11h3v4h-3z"/></svg></span>Agent Crew</h1>
+      <section id="session-bar" aria-label="Recorded session" hidden>
+        <div class="session-select">
+          <label for="session-picker">Recorded session</label>
+          <div class="select-shell">
+            <select id="session-picker" disabled><option value="">Select a session</option></select>
+            <svg class="pixel-icon select-icon" viewBox="0 0 16 16" fill="currentColor" shape-rendering="crispEdges" aria-hidden="true" focusable="false"><path d="M3 5h2v2h2v2h2V7h2V5h2v3h-2v2H9v2H7v-2H5V8H3z"/></svg>
+          </div>
+        </div>
+        <button id="replay-toggle" class="secondary-button" type="button" aria-expanded="false" aria-controls="playback">Replay</button>
+        <div id="session-pages" class="session-pages" hidden>
+          <div id="session-page-navigation" class="session-page-navigation" role="group" aria-label="Recording pages" hidden>
+            <button id="newer-sessions" class="secondary-button" type="button" disabled>Newer sessions</button>
+            <button id="older-sessions" class="secondary-button" type="button" disabled>Older sessions</button>
+          </div>
+          <p id="session-page-notice" role="status" hidden>Recording list unavailable.</p>
+          <button id="retry-sessions" class="secondary-button" type="button" hidden>Retry recordings</button>
+        </div>
+        <div id="playback" class="playback" aria-label="Replay" hidden>
+          <div class="playback-labels">
+            <label for="timeline">Replay</label>
+            <output id="position" for="timeline">No session selected</output>
+          </div>
+          <div class="playback-controls">
+            <button id="previous" class="icon-button" type="button" aria-label="Previous recorded event" title="Previous recorded event" disabled><svg class="pixel-icon" viewBox="0 0 16 16" fill="currentColor" shape-rendering="crispEdges" aria-hidden="true" focusable="false"><path d="M3 3h2v10H3zm8 0h2v10h-2v-2H9V9H7V7h2V5h2z"/></svg></button>
+            <input id="timeline" type="range" min="0" max="0" value="0" disabled>
+            <button id="next" class="icon-button" type="button" aria-label="Next recorded event" title="Next recorded event" disabled><svg class="pixel-icon" viewBox="0 0 16 16" fill="currentColor" shape-rendering="crispEdges" aria-hidden="true" focusable="false"><path d="M11 3h2v10h-2zM3 3h2v2h2v2h2v2H7v2H5v2H3z"/></svg></button>
+            <button id="return-live" class="live-button" type="button" disabled><svg class="pixel-icon" viewBox="0 0 16 16" fill="currentColor" shape-rendering="crispEdges" aria-hidden="true" focusable="false"><path d="M3 6h2V4h5V2h3v3h-2v2H6v2H4v2h2v2h5v-2h2v3h-2v1H5v-2H3z"/></svg><span>Return to live</span></button>
+          </div>
+        </div>
+      </section>
+      <output id="mode" class="mode">Local viewer</output>
+    </div>
+  </header>
+  <main id="workspace" class="frame" tabindex="-1">
+    <section id="visualization-feedback" class="visualization-feedback" aria-label="Visualization settings" hidden>
+      <div id="visualization-confirm" hidden>
+        <p>Turning off visualization deletes recordings on this installation.</p>
+        <button id="visualization-disable" class="secondary-button" type="button">Turn off and delete recordings</button>
+        <button id="visualization-cancel" class="secondary-button" type="button">Cancel</button>
+      </div>
+      <output id="visualization-notice" role="status" hidden></output>
+    </section>
+    <section id="connection" class="connection" aria-labelledby="connection-heading">
+      <div class="connection-copy">
+        <div class="connection-glyph" aria-hidden="true"><svg class="pixel-icon" viewBox="0 0 16 16" fill="currentColor" shape-rendering="crispEdges" aria-hidden="true" focusable="false"><path d="M1 2h14v10H9v2h3v1H4v-1h3v-2H1zm2 2v6h10V4z"/></svg></div>
+        <h2 id="connection-heading">Connecting to the viewer</h2>
+        <p id="notice" role="status">Looking for recorded sessions…</p>
+        <button id="retry-view" class="secondary-button" type="button" hidden>Retry activity</button>
+        <div id="visualization-inactive-slot">
+          <button id="visualization-toggle" class="secondary-button" type="button" hidden>Enable visualization</button>
+        </div>
+        <noscript><p>Enable JavaScript in your browser to use the workflow visualizer.</p></noscript>
+      </div>
+      <img id="empty-office-art" src="/office.png" width="1672" height="941" alt="" hidden>
+    </section>
+    <div id="session-workspace" hidden>
+      <div class="workspace-floor">
+          <section class="office" aria-labelledby="office-heading">
+            <header class="panel-heading">
+              <h2 id="office-heading"><svg class="pixel-icon" viewBox="0 0 16 16" fill="currentColor" shape-rendering="crispEdges" aria-hidden="true" focusable="false"><path d="M1 2h14v10H9v2h3v1H4v-1h3v-2H1zm2 2v6h10V4z"/></svg>Workspace</h2>
+              <dl id="office-stats" class="office-stats" aria-label="Recorded session totals">
+                <div><dt>Agents</dt><dd id="game-agents">—</dd></div>
+                <div><dt>Completed</dt><dd id="game-completed">—</dd></div>
+                <div><dt id="game-handoff-label">Handoffs</dt><dd id="game-handoffs">—</dd></div>
+                <div id="recorded-token-stat" title="Total tokens reported in this recording. Usage may be partial." hidden><dt>Recorded tokens</dt><dd id="game-tokens"></dd></div>
+              </dl>
+              <div id="visualization-active-slot"></div>
+            </header>
+            <p id="activity-window" role="status" hidden></p>
+            <div class="office-room">
+              <div class="office-scene" id="office-scene">
+                <img id="office-art" src="/office.png" width="1672" height="941" alt="">
+                <svg class="office-board-indicator" viewBox="0 0 28 16" fill="currentColor" shape-rendering="crispEdges" aria-hidden="true" focusable="false">
+                  <path d="M2 3h3v2h2v2h2v2H7v2H5v2H2v-3h3V6H2zM11 10h7v3h-7z"/>
+                  <path fill="#627eab" d="M12 3h14v2H12zM20 10h6v2h-6z"/>
+                </svg>
+                <button id="session-desk" class="office-station session-desk" type="button" aria-pressed="true">
+                  <svg class="desk-avatar" viewBox="0 0 30 30" aria-hidden="true" shape-rendering="crispEdges"></svg>
+                  <span class="station-tag">
+                    <strong>Coordinator / session</strong>
+                    <span>identity not recorded</span>
+                  </span>
+                </button>
+                <div class="office-seats" id="office-seats" role="group" aria-label="Occupied agent desks"></div>
+              </div>
+              <div class="office-board" id="office-board" role="region" aria-label="Session wall display">
+                <div id="board-request-row" hidden>
+                  <strong>Latest recorded request</strong>
+                  <span id="board-request"></span>
+                </div>
+                <div class="board-activity">
+                  <div class="board-activity-heading">
+                    <strong>Last recorded activity</strong>
+                    <time id="board-time" hidden></time>
+                  </div>
+                  <span id="board-position"></span>
+                </div>
+              </div>
+            </div>
+            <section id="coordinator-plan" aria-label="Coordinator plan" hidden></section>
+            <section class="context" aria-labelledby="context-title">
+              <div id="context-body" class="context-body">
+                <div id="context-avatar" class="context-avatar" aria-hidden="true"></div>
+                <div class="dialogue-copy">
+                  <div class="context-heading">
+                    <h3 id="context-title" tabindex="-1">Coordinator / session</h3>
+                    <p id="context-settings" class="context-settings" hidden></p>
+                    <p id="context-observed" class="context-observed" hidden></p>
+                  </div>
+                  <div id="context-incoming" class="context-incoming" aria-live="polite">
+                    <div class="dialogue-meta">
+                      <strong id="context-incoming-label"></strong>
+                      <span id="context-message-kind" hidden></span>
+                      <time id="context-message-time" hidden></time>
+                      <span id="context-message-sender" class="visually-hidden" hidden>Actor not recorded</span>
+                    </div>
+                    <p id="context-incoming-text"></p>
+                  </div>
+                  <div class="context-jumps">
+                    <button id="context-recipient" class="secondary-button" type="button" hidden></button>
+                    <button id="context-sender" class="secondary-button" type="button" hidden></button>
+                  </div>
+                  <button id="context-more" class="secondary-button" type="button" aria-expanded="false" aria-controls="context-incoming-text" hidden>Read full message</button>
+                  <div id="request-inspector" class="request-inspector" hidden></div>
+                </div>
+              </div>
+            </section>
+            <footer class="office-footer">
+              <div class="office-caption">
+                <p id="office-caption" aria-live="polite" hidden></p>
+              </div>
+              <button id="view-request" class="secondary-button" type="button" aria-expanded="false" hidden>View request</button>
+              <div id="office-pagination" class="room-controls" role="group" aria-label="Desk pages" hidden>
+                <button id="office-previous" class="secondary-button" type="button" aria-label="Previous desks"><svg class="pixel-icon" viewBox="0 0 16 16" fill="currentColor" shape-rendering="crispEdges" aria-hidden="true" focusable="false"><path d="M9 3h3v2h-2v2H8v2h2v2h2v2H9v-2H7V9H5V7h2V5h2z"/></svg></button>
+                <output id="office-page"></output>
+                <button id="office-next" class="secondary-button" type="button" aria-label="Next desks"><svg class="pixel-icon" viewBox="0 0 16 16" fill="currentColor" shape-rendering="crispEdges" aria-hidden="true" focusable="false"><path d="M4 3h3v2h2v2h2v2H9v2H7v2H4v-2h2V9h2V7H6V5H4z"/></svg></button>
+              </div>
+            </footer>
+          </section>
+          <div class="game-extras">
+            <aside class="sidebar" aria-labelledby="team-heading">
+              <header class="panel-heading sidebar-heading">
+                <h2 id="team-heading"><svg class="pixel-icon" viewBox="0 0 16 16" fill="currentColor" shape-rendering="crispEdges" aria-hidden="true" focusable="false"><path d="M6 1h4v1h1v3h-1v1H6V5H5V2h1zM1 5h3v4H1V8H0V6h1zM12 5h3v1h1v2h-1v1h-3zM5 8h6v1h1v6H4V9h1zM0 11h3v4H0zM13 11h3v4h-3z"/></svg>Team <span id="agent-count" class="count"></span></h2>
+                <button id="team-toggle" class="team-toggle" type="button" aria-controls="team-content" aria-expanded="false">
+                  <span id="team-toggle-label">Show team</span><svg class="pixel-icon" viewBox="0 0 16 16" fill="currentColor" shape-rendering="crispEdges" aria-hidden="true" focusable="false"><path d="M3 5h2v2h2v2h2V7h2V5h2v3h-2v2H9v2H7v-2H5V8H3z"/></svg>
+                </button>
+              </header>
+              <div class="team-content" id="team-content" hidden>
+                <button id="overview" class="overview-button" type="button" aria-pressed="true">
+                  <svg class="pixel-icon" viewBox="0 0 16 16" fill="currentColor" shape-rendering="crispEdges" aria-hidden="true" focusable="false"><path d="M5 1h6v2h3v12H2V3h3zm0 4H4v8h8V5h-1v1H5zm2-2v1h2V3zM6 7h4v1H6zm0 3h4v1H6z"/></svg>
+                  Session overview
+                </button>
+                <h3 class="team-label">Observed agents</h3>
+                <ul id="team-statuses" class="team-statuses" role="list" aria-label="Observed agent statuses"></ul>
+                <p id="team-empty" class="empty">No agent desks at this position.</p>
+                <ul id="team" role="list"></ul>
+                <details id="replay-issues" class="sidebar-details" hidden>
+                  <summary id="issue-summary">Recording notes</summary>
+                  <ul id="issue-list"></ul>
+                </details>
+              </div>
+            </aside>
+            <details id="game-history" class="game-history">
+              <summary id="history-toggle">History</summary>
+            <div class="history-content">
+              <details id="transfer-history" class="technical" hidden>
+                <summary>Transfer history</summary>
+                <section id="session-dispatches" class="dispatches" aria-labelledby="dispatch-heading" hidden>
+                  <header>
+                    <h4 id="dispatch-heading">Session dispatches &amp; handoffs</h4>
+                    <p id="dispatch-order" hidden>Newest first</p>
+                  </header>
+                  <p id="dispatch-empty" class="empty">No session-level dispatches or handoffs at this position.</p>
+                  <ol id="dispatch-list" aria-label="Session-level dispatches and handoffs, newest first"></ol>
+                  <div id="dispatch-pagination" class="room-controls" role="group" aria-label="Session activity pages" hidden>
+                    <button id="dispatch-newer" class="secondary-button" type="button" aria-label="Newer session activity"><svg class="pixel-icon" viewBox="0 0 16 16" fill="currentColor" shape-rendering="crispEdges" aria-hidden="true" focusable="false"><path d="M9 3h3v2h-2v2H8v2h2v2h2v2H9v-2H7V9H5V7h2V5h2z"/></svg></button>
+                    <output id="dispatch-page"></output>
+                    <button id="dispatch-older" class="secondary-button" type="button" aria-label="Older session activity"><svg class="pixel-icon" viewBox="0 0 16 16" fill="currentColor" shape-rendering="crispEdges" aria-hidden="true" focusable="false"><path d="M4 3h3v2h2v2h2v2H9v2H7v2H4v-2h2V9h2V7H6V5H4z"/></svg></button>
+                  </div>
+                </section>
+              </details>
+              <details class="technical" id="technical" hidden>
+                <summary>Recording details</summary>
+                <dl class="facts" id="session-meta" hidden>
+                  <div><dt>Client</dt><dd id="client"></dd></div>
+                  <div><dt>Started</dt><dd id="started"></dd></div>
+                  <div><dt>Last activity</dt><dd id="last-activity"></dd></div>
+                </dl>
+                <dl class="facts" id="agent-meta" hidden>
+                  <div><dt>Parent</dt><dd id="agent-parent"></dd></div>
+                  <div><dt>Last action</dt><dd id="agent-latest"></dd></div>
+                  <div><dt>Last action time</dt><dd id="agent-time"></dd></div>
+                </dl>
+                <div class="context-messages">
+                  <div class="assignment" id="assignment" hidden>
+                    <h3 id="assignment-heading">Latest recorded request</h3>
+                    <p id="assignment-text"></p>
+                    <p id="assignment-source" class="assignment-source" hidden></p>
+                  </div>
+                  <div class="assignment" id="handoff" hidden>
+                    <h3>Latest incoming handoff</h3>
+                    <p id="handoff-text"></p>
+                    <p id="handoff-source" class="assignment-source"></p>
+                  </div>
+                </div>
+                <dl class="metadata">
+                  <dt>Session ID</dt><dd id="session-id"></dd>
+                  <dt id="agent-id-label" hidden>Agent ID</dt><dd id="agent-id" hidden></dd>
+                </dl>
+              </details>
+              <section class="activity" id="activity" aria-labelledby="activity-heading">
+                <header class="panel-heading activity-header">
+                  <h2 id="activity-heading"><svg class="pixel-icon" viewBox="0 0 16 16" fill="currentColor" shape-rendering="crispEdges" aria-hidden="true" focusable="false"><path d="M1 2h3v3H1zm5 0h9v2H6zM1 7h3v3H1zm5 0h9v2H6zm-5 5h3v3H1zm5 0h9v2H6z"/></svg>Activity <span id="activity-count" class="count"></span></h2>
+                  <div class="view-switch" role="group" aria-label="Activity view">
+                    <button id="show-activity-list" type="button" aria-pressed="true">List</button>
+                    <button id="show-agent-timeline" type="button" aria-pressed="false">Agent timeline</button>
+                  </div>
+                </header>
+                <div id="activity-body" class="activity-body">
+                  <p id="activity-filter" hidden></p>
+                  <p class="empty" id="activity-empty">No activity at this position.</p>
+                  <p class="activity-order" id="activity-order" hidden>Newest first</p>
+                  <ol id="activity-list" role="list" aria-label="Recorded events, newest first"></ol>
+                  <button id="older" class="secondary-button" type="button" hidden>Show older activity</button>
+                  <section id="agent-timeline" aria-label="Agent timeline" hidden>
+                    <div class="map-header">
+                      <p id="map-caption">Recorded events</p>
+                      <div class="map-controls" role="group" aria-label="Timeline window">
+                        <button id="map-older" class="secondary-button" type="button">Older</button>
+                        <button id="map-newer" class="secondary-button" type="button">Newer</button>
+                      </div>
+                    </div>
+                    <div class="map-scroll" id="map-scroll" tabindex="0" role="region" aria-label="Scrollable event timeline">
+                      <table id="map-table" aria-describedby="map-caption"></table>
+                    </div>
+                  </section>
+                  <section class="inspector" id="inspector" aria-label="Recorded event details" hidden>
+                    <dl class="metadata" id="inspect-values"></dl>
+                    <h3 id="inspect-excerpt-label" tabindex="-1" hidden>Recorded excerpt</h3>
+                    <pre id="inspect-text" hidden></pre>
+                    <p id="inspect-missing" class="excerpt-missing" hidden>No excerpt was recorded for this event.</p>
+                    <div id="trace-navigation" class="trace-navigation" hidden>
+                      <div id="trace-endpoints" class="trace-endpoints" role="group" aria-label="Recorded transfer endpoints">
+                        <button id="trace-sender" class="trace-button" type="button" hidden></button>
+                        <button id="trace-recipient" class="trace-button" type="button" hidden></button>
+                        <button id="trace-session" class="trace-button" type="button" hidden>Session desk · actor not recorded</button>
+                      </div>
+                      <div id="trace-steps" class="trace-steps" role="group" aria-label="Browse related transfers">
+                        <button id="trace-earlier" class="trace-button" type="button" hidden></button>
+                        <button id="trace-later" class="trace-button" type="button" hidden></button>
+                        <button id="trace-return" class="trace-button" type="button" hidden>Return to original transfer</button>
+                      </div>
+                    </div>
+                    <details id="inspect-technical">
+                      <summary>Technical details</summary>
+                      <dl class="metadata" id="inspect-ids"></dl>
+                    </details>
+                  </section>
+                </div>
+              </section>
+            </div>
+          </details>
+          </div>
+      </div>
+    </div>
+  </main>
+</body>
+</html>

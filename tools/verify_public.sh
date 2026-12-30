@@ -59,24 +59,30 @@ fetch() {
 }
 
 check_layout() {
-    for name in coding-team coding-teams team-audit archify test-first clarify; do
-        test -f "$HOME/.agents/skills/$name/SKILL.md"
-        test -f "$CLAUDE_CONFIG_DIR/skills/$name/SKILL.md"
+    codex_skills="$HOME/.agents/skills"
+    claude_skills="$CLAUDE_CONFIG_DIR/skills"
+    for file in archify/bin/archify.mjs archify/runtime.tar.gz archify/UPSTREAM.md references/archify.md; do
+        test -s "$codex_skills/agent-crew/$file"
+        cmp "$codex_skills/agent-crew/$file" "$claude_skills/agent-crew/$file"
     done
-    for file in bin/archify.mjs runtime.tar.gz UPSTREAM.md; do
-        test -s "$HOME/.agents/skills/archify/$file"
-        cmp "$HOME/.agents/skills/archify/$file" "$CLAUDE_CONFIG_DIR/skills/archify/$file"
+    for skill_root in "$codex_skills" "$claude_skills"; do
+        entry="$skill_root/agent-crew/SKILL.md"
+        test -s "$entry"
+        entries=$(find "$skill_root" -name SKILL.md -print)
+        test "$entries" = "$entry"
+        # Retirement may leave empty directories in these disposable profiles.
+        leftovers=$(find "$skill_root" ! -type d ! -path "$skill_root/agent-crew/*" -print)
+        test -z "$leftovers"
+        test ! -e "$skill_root/agent-crew/archify/agents/openai.yaml"
+        for guide in direct-git isolated-git skill-routing skill-routes batch clarify audit test-first; do
+            test -s "$skill_root/agent-crew/references/$guide.md"
+        done
+        for script in find-guidelines.mjs route-skills.mjs candidate.sh push-scope.sh; do
+            test -s "$skill_root/agent-crew/scripts/$script"
+        done
     done
-    for skill_root in "$HOME/.agents/skills" "$CLAUDE_CONFIG_DIR/skills"; do
-        test -s "$skill_root/coding-team/references/direct-git.md"
-        test -s "$skill_root/coding-team/references/isolated-git.md"
-        test -s "$skill_root/coding-team/references/skill-routing.md"
-        test -s "$skill_root/coding-team/references/skill-routes.md"
-        test -s "$skill_root/coding-team/scripts/find-guidelines.mjs"
-        test -s "$skill_root/coding-team/scripts/route-skills.mjs"
-        test -s "$skill_root/coding-team/scripts/candidate.sh"
-        test -s "$skill_root/coding-team/scripts/push-scope.sh"
-    done
+    test -s "$codex_skills/agent-crew/agents/openai.yaml"
+    test ! -e "$claude_skills/agent-crew/agents/openai.yaml"
     set -- "$CODEX_HOME"/agents/*.toml
     [ "$#" = 14 ]
     set -- "$CLAUDE_CONFIG_DIR"/agents/*.md
@@ -86,6 +92,24 @@ check_layout() {
         claude_role=$(printf '%s' "$role" | tr '_' '-')
         test -f "$CLAUDE_CONFIG_DIR/agents/$claude_role.md"
     done
+}
+
+snapshot_inventory() {
+    find "$HOME/.agents/skills" "$CLAUDE_CONFIG_DIR/skills" \
+        "$CODEX_HOME/agents" "$CLAUDE_CONFIG_DIR/agents" ! -type d -print > "$root/paths"
+    LC_ALL=C sort "$root/paths" > "$1"
+}
+
+save_predecessor() {
+    cp "$heads" "$root/previous-heads"
+    snapshot_inventory "$root/previous-inventory"
+}
+
+check_predecessor() {
+    cmp "$root/previous-heads" "$heads"
+    snapshot_inventory "$root/restored-inventory"
+    cmp "$root/previous-inventory" "$root/restored-inventory"
+    sh "$root/previous.sh" --target both --check --bundle "$root/previous.tar.gz"
 }
 
 check_classic() {
@@ -170,26 +194,29 @@ new_profile upgrade
 [ "$(sh "$root/previous.sh" --version)" = "$previous" ]
 sh "$root/previous.sh" --target both --bundle "$root/previous.tar.gz"
 check_classic
+save_predecessor
 candidate --target both --balanced
 check_layout
 check_balanced
 sh -c "$installer" install.sh --target both --check --balanced --bundle "$root/agent-crew.tar.gz"
+sh "$root/latest.sh" --target both --rollback
+check_predecessor
+check_classic
 test ! -e "$AGENTS_PUBLIC_FORBIDDEN_EXEC"
 
 # Rehearse recovery and custom settings only before inference. The separate
 # public download check above must never invoke a client or Python.
 check_restored() {
-    cmp "$root/custom-heads" "$heads"
+    check_predecessor
     cmp "$root/original.toml" "$CODEX_HOME/config.toml"
     cmp "$root/original.json" "$CLAUDE_CONFIG_DIR/settings.json"
     test ! -e "$CLAUDE_CONFIG_DIR/rules/agent-crew.md"
-    sh "$root/previous.sh" --target both --check --bundle "$root/previous.tar.gz"
 }
 
 if [ -n "$local_assets" ]; then
     new_profile custom
     sh "$root/previous.sh" --target both --bundle "$root/previous.tar.gz"
-    cp "$heads" "$root/custom-heads"
+    save_predecessor
     printf '%s\n' 'model = "custom"' 'approval_policy = "on-request"' > "$root/original.toml"
     printf '%s\n' '{"model":"custom","env":{"CUSTOM":"preserved"}}' > "$root/original.json"
     cp "$root/original.toml" "$CODEX_HOME/config.toml"
@@ -245,4 +272,5 @@ fi
 
 test ! -e "$AGENTS_PUBLIC_FORBIDDEN_EXEC"
 printf 'Verified upgrade from %s to %s\n' "$previous" "$version"
+printf 'Verified rollback to %s\n' "$previous"
 printf 'Verified classic and balanced installs and repeat installs of %s on %s\n' "$version" "$(uname -s)"

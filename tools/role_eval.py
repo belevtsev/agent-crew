@@ -59,7 +59,7 @@ def exercise(client: str, roles: list[str], cases: dict[str, Any] = CASES) -> Ca
         # A brief can hold code blocks of its own, so the fence must be longer than any of them.
         fence = "`" * max(3, 1 + max(map(len, re.findall("`+", prompt)), default=0))
         request.append(f"‘{live_eval.native_role(client, role)}’\n{fence}\n{prompt}\n{fence}")
-    return Case("role-prompts", "coding-team", "\n\n".join(request), tuple(roles), required_findings=tuple(roles))
+    return Case("role-prompts", "\n\n".join(request), tuple(roles), required_findings=tuple(roles))
 
 
 def unique_object(pairs: list[tuple[str, Any]]) -> dict[str, Any]:

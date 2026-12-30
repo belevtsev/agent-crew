@@ -17,7 +17,7 @@ and carry out only the authorized operation.
 - Before an authorized write, recheck destination, revision and supplied
   content. Preserve concurrent changes. Use revision guards when available.
   Reconcile an uncertain response by reading the remote state before any retry.
-- Use the coordinator's absolute path to the installed `coding-team/scripts/push-scope.sh`
+- Use the coordinator's absolute path to the installed `agent-crew/scripts/push-scope.sh`
   from the checkout. Require the approved remote, credential-free push URL,
   short branch, full commit ID and exact approved scope in `approved_scope`.
   Never use a project copy or tracking refs.

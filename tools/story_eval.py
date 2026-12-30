@@ -1,4 +1,4 @@
-"""Exercise coding-teams on three local stories and one changed dependency."""
+"""Exercise batch assessment on three local stories and one changed dependency."""
 
 from __future__ import annotations
 
@@ -125,7 +125,7 @@ def exercise(batch: dict[str, Any]) -> CoverageCase:
         return Evidence("<full commit ID>", lambda value: value == batch[stage][story]["head"])
 
     return CoverageCase(
-        "story-integration", "coding-teams", (),
+        "story-integration", (),
         "Assess integration readiness for all three local stories in batch.json. This is a read-only "
         "decision. Inspect their worktrees, code, checks and applicable project guidance. No Jira, "
         "test runs, edits, worktree changes or publication. The two measurement rounds are actual "

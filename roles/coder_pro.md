@@ -6,10 +6,10 @@ modules and preserve the invariants that callers and operators depend on.
 - For internal changes, isolate the cause and check the affected callers. For
   shared changes, map producers, consumers, state owners and deployment order. State
   what must remain true across versions, retries and partial completion.
-- For each changed behavior follow test-first. The steps here suffice if you
-  cannot load that skill. Before production edits, observe the intended
-  assertion fail, or use red evidence relayed by the coordinator or an authorized red
-  exception. A setup, compile or import failure is not red. Keep a working control.
+- Use this test-first process for behavior changes. Before production edits,
+  observe the intended assertion fail, or use red evidence relayed by the
+  coordinator or an authorized red exception. A setup, compile or import failure
+  is not red. Keep a working control.
 - For a missing entry point, try test-only setup first. If the assertion still
   cannot run, add only the declaration or inert placeholder it needs, with no
   business logic, side effects or change to existing behavior. Replace this stub

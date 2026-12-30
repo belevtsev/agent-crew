@@ -107,7 +107,7 @@ python3 tools/build.py --version "$(cat VERSION)" --output dist
 sh dist/install.sh --target both --balanced --bundle dist/agent-crew.tar.gz --dry-run
 ```
 
-After reviewing the preview, run the same command without `--dry-run`. Append `--check` to verify the installation. Start fresh client sessions to discover the skills.
+After reviewing the preview, run the same command without `--dry-run`. Append `--check` to verify the installation. Start fresh client sessions. Use `$agent-crew` in Codex or `/agent-crew` in Claude Code and describe the work.
 
 ## Codex release marketplace
 
@@ -159,6 +159,115 @@ Include `--balanced` in all three commands to set and verify the coordinator mod
 
 `architect` writes every plan in `coding-team` and `coding-teams`. Without the installed roles or access to its model, plan requests and changes at Standard or above in those skills stop before any edit. To continue, install the matching roles, restore access to the model or explicitly approve a substitute, then ask again.
 
+### Published v2.3.0 workflows
+
+The [published v2.3.0 release](https://github.com/belevtsev/agent-crew/releases/tag/v2.3.0) uses separate shortcuts. Start with `$coding-team` in standalone Codex or `/coding-team` in standalone Claude Code for one change. In the Codex marketplace plugin, select `agent-crew:coding-team`. The same package exposes `coding-teams` for batches, `team-audit` for audits, `clarify` for requirements, `test-first` for test-first work, and `archify` for diagrams.
+
+A build from this checkout takes the same requests through Agent Crew. Replace saved references to the earlier shortcuts with the Agent Crew entry point for the package you use.
+
+## Agent Crew with visualization
+
+Build the local plugin for an Apple silicon Mac and install it in Codex, Claude Code, or both. Each plugin coordinates Agent Crew workflows and includes an optional pixel office. Visualization starts off in each client.
+
+### Build the local package
+
+Use Python 3.11 or newer with the [development dependencies](../README.md#development) and the Go version in [visualizer/go.mod](../visualizer/go.mod). The build uses the version in [VERSION](../VERSION) and may download Go modules if they are missing from your cache. From the repository root, use a new output directory.
+
+```sh
+python3 tools/build_integrated_plugins.py --output "$PWD/dist-integrated"
+```
+
+The builder writes `agent-crew-integrated-macos-arm64.zip` and an `agent-crew-integrated-macos-arm64` marketplace folder. Use the folder directly, or extract the ZIP and register its marketplace folder on another Apple silicon Mac. Keep the registered folder at a persistent path. Both plugins include the Go executable and embedded viewer assets. Claude Code runs a small JavaScript adapter in its own mod runtime. The office needs neither Node.js nor npm. Archify diagram rendering has [its own optional runtime requirements](tools.md#archify-diagrams).
+
+### Register the marketplace and install the plugin
+
+The marketplace is registered as `agent-crew` in each client, and the plugin ID is `agent-crew@agent-crew`. If that marketplace is already registered, check its source and follow [Replace or remove the plugin](#replace-or-remove-the-plugin) before registering this folder. Use one source of Agent Crew skills per client. If you have a standalone install, save custom settings and skill edits before switching. For Claude Code, use the standalone install's [rollback preview and recovery instructions](#backups-and-recovery). For Codex, the [matching roles-only installer](#install-matching-codex-roles-from-this-checkout) previews which installer-managed loose skills it will back up and remove.
+
+Set the absolute path to the marketplace folder. The example uses the output directory above.
+
+```sh
+marketplace_dir="$PWD/dist-integrated/agent-crew-integrated-macos-arm64"
+```
+
+For Codex, use the CLI for the profile you open in the app.
+
+```sh
+codex plugin marketplace add "$marketplace_dir"
+codex plugin add agent-crew@agent-crew
+codex plugin list --marketplace agent-crew
+```
+
+If you use native Codex roles, [install matching roles from this checkout](#install-matching-codex-roles-from-this-checkout) before starting a fresh session and selecting **Agent Crew** in the `$` picker (or typing `$agent-crew:agent-crew`). Codex prefers named native roles when available. If you plan to use the built-in fallback for eligible roles, you can skip native role setup. The fallback subagent's model, effort and appearance can differ from the native role. Jira drafting requires the native `jira_writer` role with its tool restrictions. [Codex subagents](https://learn.chatgpt.com/docs/agent-configuration/subagents)
+
+For Claude Code, install the plugin in your user scope.
+
+```sh
+claude plugin marketplace add "$marketplace_dir" --scope user
+claude plugin install agent-crew@agent-crew --scope user
+claude plugin list --json
+```
+
+Start a fresh interactive session and use `/agent-crew`. The plugin includes all 14 named Claude Code specialists. In either client, try a read-only request such as “Ask lookup to find the README title and report its file and line.” The native plugin commands leave your coordinator model and effort settings in place. For recording controls, see the [visualization guide](visualizer.md).
+
+### Install matching Codex roles from this checkout
+
+For an integrated plugin install or upgrade that uses native Codex roles, build the roles from the same checkout as the plugin, even when the displayed versions match. From the repository root, build the matching installer and bundle. If you built the integrated plugin in a different output directory, use that directory in place of `dist-integrated`.
+
+```sh
+python3 tools/build.py --version "$(cat VERSION)" --output "$PWD/dist-integrated/codex-roles"
+```
+
+In the same shell, preview which roles and installer-managed loose skills the installer will change. The roles-only setup keeps your existing coordinator model and effort settings.
+
+```sh
+roles_dir="$PWD/dist-integrated/codex-roles"
+sh "$roles_dir/install.sh" --target codex --roles-only --bundle "$roles_dir/agent-crew.tar.gz" --dry-run
+```
+
+After reviewing the preview, install the roles and check the result.
+
+```sh
+sh "$roles_dir/install.sh" --target codex --roles-only --bundle "$roles_dir/agent-crew.tar.gz"
+```
+
+```sh
+sh "$roles_dir/install.sh" --target codex --roles-only --bundle "$roles_dir/agent-crew.tar.gz" --check
+```
+
+### Replace or remove the plugin
+
+If the installed plugin includes an office, [turn visualization off and confirm cleanup](visualizer.md#turn-off-visualization) before replacing, disabling, or uninstalling it. Turning visualization off deletes recordings. Decide whether to keep the recordings before proceeding. Repeat for each client you are changing. Keep the old marketplace folder or its original source, and save any installer and bundle that supplied its native Codex roles.
+
+If you updated native Codex roles and want to return to the previous plugin, restore the previous role setup before removing the current plugin or marketplace. Use the role installer from the build you are undoing. Set `roles_dir` to that build's role installer directory and use the same Codex profile and installer state directory as the upgrade.
+
+```sh
+sh "$roles_dir/install.sh" --target codex --rollback --dry-run
+```
+
+Confirm the preview identifies the role update you intend to undo and restores the expected files. Stop if the transaction differs or if the preview flags unexpected changes. Preserve your current settings and follow [Backups and recovery](#backups-and-recovery) if the installer reports configuration drift.
+
+```sh
+sh "$roles_dir/install.sh" --target codex --rollback
+```
+
+If you used the plugin without updating native roles, skip the role rollback. For a first-time installation, you can remove the plugin without restoring an older marketplace. If you also want to undo its role setup, preview the matching transaction and apply its rollback before removing the plugin.
+
+For Codex, remove the plugin before removing its marketplace registration.
+
+```sh
+codex plugin remove agent-crew@agent-crew
+codex plugin marketplace remove agent-crew
+```
+
+For a user-scoped Claude Code installation, use the same scope for removal. Match the original scope if it was installed for a project instead.
+
+```sh
+claude plugin uninstall agent-crew@agent-crew --scope user
+claude plugin marketplace remove agent-crew --scope user
+```
+
+To upgrade, build into a new directory, then register that folder and install it using the same client steps. If you use native Codex roles, [install matching roles from the same checkout](#install-matching-codex-roles-from-this-checkout) even when the displayed versions match. To go back, register the saved marketplace source and reinstall its plugin. If the saved Codex setup used native roles, confirm that the restored roles match that plugin build and that the GitHub role can use the push-scope helper in that plugin. Keep a single active copy of Agent Crew in each client. Start a fresh session after either change.
+
 ## Install from a local marketplace
 
 The checkout build creates `agent-crew-plugins.zip` alongside `install.sh` and `agent-crew.tar.gz`. The ZIP contains a local marketplace for both clients. Build it from the repository root with Python 3.11 or newer and the [development dependencies installed](#try-a-checkout). Use the [standalone installer](#inspect-and-install) or the [Codex release marketplace](#codex-release-marketplace) for a published release.
@@ -209,7 +318,7 @@ sh dist/install.sh --target codex --roles-only --bundle dist/agent-crew.tar.gz
 sh dist/install.sh --target codex --roles-only --bundle dist/agent-crew.tar.gz --check
 ```
 
-Add `--balanced` to the preview, install, and check commands if you want the installer to set and verify the coordinator's model and effort too. Start a fresh Codex session in a Git checkout, select the plugin's `agent-crew:coding-team` skill in the picker, and try a read-only handoff.
+Add `--balanced` to the preview, install, and check commands if you want the installer to set and verify the coordinator's model and effort too. Start a fresh Codex session in a Git checkout, select **Agent Crew** in the `$` picker (or type `$agent-crew:agent-crew`), and try a read-only handoff.
 
 ```text
 Ask lookup to find the README title. Return its file and line without editing.
@@ -235,29 +344,35 @@ From the target Git checkout, start a fresh session with Sonnet 5.6 High to coor
 claude --model claude-sonnet-5-6 --effort high
 ```
 
-Start the namespaced skill. The coordinator assigns work to named specialists and reads their results. Each specialist uses the model and effort from its own definition.
+Start Agent Crew with `/agent-crew` (qualified `/agent-crew:agent-crew`). The coordinator assigns work to named specialists and reads their results. Each specialist uses the model and effort from its own definition.
 
 ```text
-/agent-crew:coding-team Ask agent-crew:lookup to find the README title. Return its file and line without editing.
+/agent-crew Ask agent-crew:lookup to find the README title. Return its file and line without editing.
 ```
 
 Check the child session for the scoped role `agent-crew:lookup` on Haiku 5.5 at low effort.
 
 ### Undo plugin and role setup
 
-For Codex, roll back the role setup before removing the plugin. Plugin removal can edit `config.toml`, which the installer checks against the configuration saved by `--balanced`. If you edited the configuration after installation, follow [the recovery instructions](#backups-and-recovery) before continuing. Complete all three steps before starting another Codex session.
+For Codex, undo any native role setup before removing the plugin. Plugin removal can edit `config.toml`, which the installer checks against the configuration saved by `--balanced`. Use the installer from the role build you are undoing and the same profile and state directory. If you edited the configuration after installation, follow [the recovery instructions](#backups-and-recovery) before continuing.
 
 ```sh
 sh dist/install.sh --target codex --rollback --dry-run
 ```
 
+Confirm the preview shows the intended role transaction and expected files. Stop on unexpected changes.
+
 ```sh
 sh dist/install.sh --target codex --rollback
 ```
 
+When the matching rollback finishes, remove the plugin. If you installed only the plugin, start here.
+
 ```sh
 codex plugin remove agent-crew@agent-crew
 ```
+
+If you are restoring a previous marketplace plugin with native roles, use the roles restored for that build and confirm its GitHub role can use that plugin's push-scope helper before starting a fresh session.
 
 For Claude Code, uninstall the plugin through the client.
 
@@ -267,23 +382,25 @@ claude plugin uninstall agent-crew@agent-crew
 
 ## Lightweight Claude directory plugin
 
-The [`claude-directory` branch](https://github.com/belevtsev/agent-crew/tree/claude-directory) supplies all six skills and 14 specialists as guidance for Claude. Availability through the Claude directory depends on Anthropic’s review.
+The lightweight directory build from this checkout supplies one Agent Crew skill and 14 specialists. The [`claude-directory` branch](https://github.com/belevtsev/agent-crew/tree/claude-directory) tracks verified releases. Availability through the Claude directory depends on Anthropic’s review.
 
-The directory package contains no scripts, hooks, mods, MCP servers, archives, or automatic downloads. [Launch Claude Code with Sonnet 5.6 High](#claude-code-plugin) to coordinate work through the namespaced skills. The workflows use Claude’s native tools and your project’s existing checks. Git delivery pauses if the session cannot verify the exact candidate and the required Git safeguards. GitHub and Jira tasks use your existing tools and permissions and may send relevant project data to those services when authorized.
+The directory package contains no scripts, hooks, mods, MCP servers, archives, or automatic downloads. [Launch Claude Code with Sonnet 5.6 High](#claude-code-plugin) to coordinate work through `/agent-crew`. The workflows use Claude’s native tools and your project’s existing checks. Git delivery pauses if the session cannot verify the exact candidate and the required Git safeguards. GitHub and Jira tasks use your existing tools and permissions and may send relevant project data to those services when authorized.
 
-The directory listing is not live yet. The `claude-directory` branch tracks verified releases. The package is named `agent-crew`. The directory plugin and the local Claude Code plugin share the `agent-crew` name, so enable only one.
+The directory listing is not live yet. The package is named `agent-crew`. The directory plugin and the local Claude Code plugin share the `agent-crew` name, so enable only one.
 
 After installing the package from the Claude directory, try a read-only handoff in a new Claude Code session.
 
 ```text
-/agent-crew:coding-team Ask agent-crew:lookup to find the README title. Return its file and line without editing.
+/agent-crew Ask agent-crew:lookup to find the README title. Return its file and line without editing.
 ```
 
-`agent-crew:archify` and `agent-crew:diagram-writer` draft Mermaid by default. On explicit request, they can update editable sources or use an already installed, trusted Archify renderer when available. For the bundled Archify runtime and Git and routing helpers, use the [offline installer](#try-a-checkout) or the [local Claude Code plugin](#claude-code-plugin).
+Ask `/agent-crew` to draw a diagram. The coordinator assigns `agent-crew:diagram-writer`. The specialist drafts Mermaid by default. On explicit request, it can update editable sources or use an already installed, trusted Archify renderer when available. For the bundled Archify runtime and Git and routing helpers, use the [offline installer](#try-a-checkout) or the [local Claude Code plugin](#claude-code-plugin).
 
 ## What changes
 
-The public v2.3.0 release installs `coding-team`, `coding-teams`, `team-audit`, `archify`, `test-first`, and `clarify` plus 14 native specialist roles for each selected client. The release archive bundles Archify 3.4.0. The installer checks its files without starting Node.js. To draw a diagram, have Node.js 18 or newer available in the client’s environment. A local Chromium browser enables browser verification. See [the diagram quick check](tools.md#archify-diagrams).
+The standalone installer built from this checkout installs `agent-crew` plus 14 native specialist roles per selected client. The coordinator routes requests for a change, batch, audit, clarification, test-first work, or a diagram. The installer and full plugins bundle Archify 3.4.0 inside the Agent Crew skill for Diagram Writer.
+
+The public v2.3.0 release installs `coding-team`, `coding-teams`, `team-audit`, `archify`, `test-first`, and `clarify` plus 14 native specialist roles for each selected client. Its standalone installer places the renderer under the `archify` skill directory. The v2.3.0 Codex marketplace plugin supplies the six skills. Install its native specialists separately with the [matching roles-only installer](#match-the-native-roles-to-the-plugin). See the [diagram quick check](tools.md#archify-diagrams) for both standalone layouts and the rendering requirements.
 
 If you already manage any of these skills, inspect the preview before installing. Differing files at managed paths require explicit replacement. Keep a separate copy of customizations you want to preserve. Rollback restores files the installer replaced.
 
@@ -302,17 +419,17 @@ For Claude Code, `--balanced` adds [a user rule](https://code.claude.com/docs/en
 
 1. Run `--check` and `--list-roles` as shown above. Include `--balanced` to check the coordinator settings too. These commands inspect local files without invoking models.
 2. Open a new session in each installed client. Check the model and effort in the client’s status or model controls. With `--balanced` in v2.3.0, expect **Terra 6.1 High** in Codex and **Sonnet 5.6 High** in Claude Code.
-3. In a Git checkout, try `$coding-team Ask lookup to find the README title. Return its file and line without editing.` In Claude Code, start with `/coding-team`. Check the child’s role and model in the client’s execution details where available.
+3. In a Git checkout, start Agent Crew and ask “Find the README title and return its file and line without editing.” For the checkout standalone build use `$agent-crew` in Codex or `/agent-crew` in Claude Code. Use the [version-specific shortcuts](#published-v230-workflows) for v2.3.0. Check the child’s role and model in the client’s execution details where available.
 4. Compare the observed settings with the role catalog for your installation. Project configuration, organization policy, environment variables, and explicit launch options can override user defaults. A missing observation leaves that setting unverified. [Role catalog](../README.md#balanced-role-catalog)
 
 ## Use the team by default
 
-Start a request with `$coding-team` in Codex or `/coding-team` in Claude Code to be sure the skill runs. [Codex CLI 0.176.0 and later](https://learn.chatgpt.com/docs/build-skills) gives the model skill names and locations without descriptions, so it can miss a skill whose name does not match your request.
+Select Agent Crew explicitly when you want it to coordinate the request. Use `$agent-crew` for standalone Codex, **Agent Crew** in the `$` picker for Codex plugins, and `/agent-crew` for Claude Code. [Codex CLI 0.176.0 and later](https://learn.chatgpt.com/docs/build-skills) gives the model skill names and locations without descriptions, so it can miss a skill whose name does not match your request.
 
 To avoid typing it, add this line to the project’s `AGENTS.md` for Codex or `CLAUDE.md` for Claude Code.
 
 ```markdown
-In the main session, use the `coding-team` skill for any change to behavior. Specialists follow their assignment and do not start it again.
+In the main session, use the Agent Crew skill for any change to behavior. Specialists follow their assignment and do not start it again.
 ```
 
 You can also restore the descriptions in Codex. This is optional and affects every skill you have installed. Descriptions count toward the context budget of the skill list, and Codex shortens them first when the list is too long. Add it to `~/.codex/config.toml` and restart Codex. If you installed with `--balanced`, the installer recorded that file, and [rollback](#backups-and-recovery) stops until you undo the later edit.

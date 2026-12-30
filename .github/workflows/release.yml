@@ -181,13 +181,13 @@ jobs:
           fi
           if [ "$(jq length <<< "$releases")" = 0 ]; then
             {
-              echo 'Use six skills and 14 specialists in Codex or Claude Code. The package includes Archify, test-first development and requirements clarification.'
+              echo 'Use one Agent Crew skill and 14 specialists in Codex or Claude Code. Describe the work and the coordinator selects the workflow. Diagram Writer can use the bundled Archify renderer by tt-a1i.'
               echo
               echo 'Archify runs locally with Node.js 18 or newer. Browser checks use a local Chromium browser.'
               echo
               echo 'Add --balanced to opt in to the recommended model and reasoning settings for the selected clients.'
               echo
-              echo 'In coding-team and coding-teams, the architect specialist writes every plan. Codex plugin users need the matching roles from install.sh --roles-only.'
+              echo 'The architect specialist writes every plan. Codex plugin users need the matching roles from install.sh --roles-only.'
               echo
               echo "Reviewed source at $GITHUB_SHA"
               echo

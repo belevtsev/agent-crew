@@ -12,11 +12,12 @@ else:
 
 
 TEMPLATES = build.ROOT / "platforms/claude-code/directory"
-REFERENCES = "skills/coding-team/references"
+REFERENCES = f"{build.SKILL_DIR}/references"
 OMIT = {
-    "skills/archify/UPSTREAM.md", "skills/archify/bin/archify.mjs", "skills/archify/runtime.tar.gz",
-    "skills/coding-team/scripts/candidate.sh", "skills/coding-team/scripts/push-scope.sh",
-    "skills/coding-team/scripts/find-guidelines.mjs", "skills/coding-team/scripts/route-skills.mjs",
+    f"{build.ARCHIFY_DIR}/UPSTREAM.md", f"{build.ARCHIFY_DIR}/bin/archify.mjs",
+    f"{build.ARCHIFY_DIR}/runtime.tar.gz",
+    f"{build.SKILL_DIR}/scripts/candidate.sh", f"{build.SKILL_DIR}/scripts/push-scope.sh",
+    f"{build.SKILL_DIR}/scripts/find-guidelines.mjs", f"{build.SKILL_DIR}/scripts/route-skills.mjs",
     f"{REFERENCES}/direct-git.md", f"{REFERENCES}/isolated-git.md", f"{REFERENCES}/roles.tsv",
 }
 
@@ -35,11 +36,8 @@ def component(path: str, data: bytes) -> tuple[dict, str]:
         name = PurePosixPath(path).stem
         expected.update({"model", "effort", "tools"})
     else:
-        name = PurePosixPath(path).parent.name
-        if name in build.EXPLICIT_ONLY:
-            expected.add("disable-model-invocation")
-    if (not isinstance(fields, dict) or fields.keys() != expected or fields["name"] != name
-            or fields.get("disable-model-invocation", True) is not True):
+        name = build.SKILL_NAME
+    if not isinstance(fields, dict) or fields.keys() != expected or fields["name"] != name:
         raise ValueError(f"unexpected Claude frontmatter: {path}")
     return fields, body.strip()
 
@@ -50,16 +48,14 @@ def instructions(files: dict[str, bytes], manifest: dict) -> dict[str, bytes]:
     catalog = build.roles()
     roles = {build.native("claude", role) for role in catalog}
     entries = {f"agents/{role}.md" for role in roles}
-    entries.update(f"skills/{skill}/SKILL.md" for skill in build.SKILLS)
-    replacements = {"review", "operations", "skill-routing", "skill-routes"}
+    entries.add(f"{build.SKILL_DIR}/SKILL.md")
+    replacements = {"archify", "review", "operations", "skill-routing", "skill-routes"}
     keep = entries | {
         ".claude-plugin/plugin.json", "LICENSE", "README.md",
-        f"{REFERENCES}/assignments.md", f"{REFERENCES}/review-cases.md",
-        "skills/coding-teams/references/batch-execution.md",
-        "skills/team-audit/references/audit-playbook.md",
-        "skills/test-first/references/exceptions.md", "skills/test-first/references/findings.md",
-        "skills/test-first/references/review-policy.md",
-    } | {f"{REFERENCES}/{name}.md" for name in replacements}
+    } | {f"{REFERENCES}/{name}.md" for name in replacements | {
+        "assignments", "audit", "audit-playbook", "batch", "batch-execution", "clarify",
+        "exceptions", "findings", "review-cases", "review-policy", "test-first",
+    }}
     if changed := (keep - files.keys()) | (files.keys() - keep - OMIT):
         raise ValueError(f"missing or unexpected Claude marketplace files: {sorted(changed)}")
     result = {path: files[path] for path in keep}
@@ -76,14 +72,11 @@ def instructions(files: dict[str, bytes], manifest: dict) -> dict[str, bytes]:
         result[target] = text.encode()
 
     common = build.render_text(build.read(build.ROOT / "roles/common.md").strip(), "claude", catalog)
-    common = build.plugin_content("claude/agents/common.md", common.encode(), roles | build.SKILLS.keys()).decode()
+    common = build.plugin_content("claude/agents/common.md", common.encode(), roles).decode()
     for path in entries:
         fields, body = component(path, files[path])
         name = fields["name"]
-        if path == "skills/archify/SKILL.md":
-            result[path] = build.read(TEMPLATES / "archify.md").encode()
-            component(path, result[path])
-        elif path in {"agents/diagram-writer.md", "agents/github.md"}:
+        if path in {"agents/diagram-writer.md", "agents/github.md"}:
             if not body.startswith(common + "\n\n"):
                 raise ValueError(f"unexpected Claude role prelude in {path}")
             if name == "diagram-writer":

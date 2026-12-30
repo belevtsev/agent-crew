@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>MCP Apps mock host</title>
+<style>body { margin: 0 } iframe { display: block; width: 100%; height: 100vh; border: 0 }</style>
+<iframe id="office" title="Office" sandbox="allow-scripts allow-same-origin"></iframe>
+<iframe id="other" title="Other" hidden></iframe>
+<script>
+  const fixture = /* fixture data */;
+  const office = document.getElementById('office');
+  const status = { enabled: Boolean(fixture.bounded || fixture.paged), cleanupConfirmed: true, planTitlesAuthorized: false };
+  const calls = [];
+  let connected = true;
+  let initialized = false;
+  let holdThrough = null;
+  let heldReply;
+  let teardownReply = false;
+  let empty = false;
+  let failCleanup = false;
+  let supportsCleanupRetry = true;
+  let holdNextCleanup = false;
+  let heldCleanup;
+  let freshRecording = false;
+  let failureCode = 'view_too_large';
+  let reverseRecent = false;
+  let pageFailure = false;
+  let holdPage = false;
+  let heldPageReply;
+  let expiredSession = null;
+  function send(body) { office.contentWindow.postMessage({ jsonrpc: '2.0', ...body }, '*'); }
+  function result(id, data, isError = false) {
+    return { jsonrpc: '2.0', id, result: { content: [], structuredContent: data, isError } };
+  }
+  function cleanupRequest(action) {
+    if (!holdNextCleanup) { action(); return; }
+    holdNextCleanup = false;
+    heldCleanup = action;
+  }
+  window.addEventListener('message', ({source, data}) => {
+    if (source !== office.contentWindow || data?.jsonrpc !== '2.0') return;
+    if (data.id === 'mock-teardown' && data.result) teardownReply = true;
+    if (data.method === 'ui/initialize') {
+      if (data.params?.protocolVersion !== '2026-01-26' || data.params?.appInfo?.name !== 'Agent Crew' || !data.params?.appCapabilities) return;
+      send({ id: data.id, result: {
+        protocolVersion: '2026-01-26', hostCapabilities: { serverTools: {} },
+        hostInfo: { name: 'Office mock host', version: '1' }, hostContext: { displayMode: 'fullscreen' },
+      }});
+    }
+    if (data.method === 'ui/notifications/initialized') initialized = true;
+    if (data.method !== 'tools/call') return;
+    calls.push(data.params);
+    if (!initialized || !connected) return;
+    const args = data.params.arguments;
+    const latest = fixture.views['86'];
+    switch (data.params.name) {
+      case 'office_status': send(result(data.id, status)); break;
+      case 'office_sessions':
+      case 'office_view': {
+        if (!status.enabled) {
+          send(result(data.id, { code: 'disabled' }, true));
+          break;
+        }
+        if (data.params.name === 'office_sessions') {
+          if (fixture.paged) {
+            const { recent, older, cursor } = fixture.paged;
+            if (args.cursor && pageFailure) { send(result(data.id, { code: 'sessions_unavailable' }, true)); break; }
+            const selectedSession = [...recent, ...older].find(session => session.id === args.selected && session.id !== expiredSession);
+            const page = args.cursor === cursor ? older : (reverseRecent ? [...recent].reverse() : recent);
+            const reply = result(data.id, {
+              sessions: page.filter(session => session.id !== expiredSession),
+              nextCursor: args.cursor ? '' : cursor,
+              selectedSession,
+            });
+            if (args.cursor && holdPage) heldPageReply = reply;
+            else send(reply);
+            break;
+          }
+          const sessions = fixture.bounded ? [fixture.bounded.latest.session, fixture.bounded.small.session] : [latest.session];
+          send(result(data.id, { sessions: empty ? [] : sessions }));
+          break;
+        }
+        if (fixture.paged) {
+          const view = fixture.views[args.through ?? '86'];
+          if (view) send(result(data.id, { ...view, session: { ...view.session, id: args.session, through: '86' } }));
+          break;
+        }
+        if (fixture.bounded) {
+          if (args.session === 'session-B') send(result(data.id, fixture.bounded.small));
+          else if (args.through === '24') send(result(data.id, { code: failureCode }, true));
+          else {
+            const reply = result(data.id, args.through === '12' ? fixture.bounded.earlier : fixture.bounded.latest);
+            if (args.through === holdThrough) heldReply = reply;
+            else send(reply);
+          }
+          break;
+        }
+        if (args.session !== 'session-A') break;
+        const reply = result(data.id, fixture.views[args.through ?? '86']);
+        if (args.through === holdThrough) heldReply = reply;
+        else send(reply);
+        break;
+      }
+      case 'settings_update':
+        if (args.set.visualization) {
+          status.enabled = true;
+          status.cleanupConfirmed = true;
+          status.planTitlesAuthorized = true;
+          send(result(data.id, { values: { visualization: true } }));
+        } else cleanupRequest(() => {
+          status.enabled = false;
+          status.cleanupConfirmed = !failCleanup;
+          status.planTitlesAuthorized = false;
+          freshRecording = false;
+          if (status.cleanupConfirmed) send(result(data.id, { values: { visualization: false } }));
+          else send(result(data.id, { code: 'cleanup_unconfirmed', values: { visualization: false } }, true));
+        });
+        break;
+      case 'office_retry_cleanup':
+        if (!supportsCleanupRetry || !args || Object.keys(args).length) {
+          send({ id: data.id, error: { code: -32602, message: 'Unknown tool or invalid arguments' } });
+          break;
+        }
+        cleanupRequest(() => {
+          if (!status.enabled) status.cleanupConfirmed = !failCleanup;
+          if (status.enabled || status.cleanupConfirmed) send(result(data.id, status));
+          else send(result(data.id, { ...status, code: 'cleanup_unconfirmed' }, true));
+        });
+        break;
+    }
+  });
+  function notify() {
+    send({ method: 'ui/notifications/tool-result', params: { structuredContent: { enabled: true } } });
+  }
+  function spoofHeldReply() {
+    const sibling = document.getElementById('other').contentWindow;
+    sibling.eval('parent.document.getElementById("office").contentWindow.postMessage(' + JSON.stringify(heldReply) + ', "*")');
+  }
+  function app(id) { return office.contentDocument?.getElementById(id); }
+  office.srcdoc = fixture.html;
+</script>

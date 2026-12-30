@@ -12,23 +12,19 @@ Use the main session to coordinate a single change, run several Jira stories in 
 
 [![Validate](https://github.com/belevtsev/agent-crew/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/belevtsev/agent-crew/actions/workflows/ci.yml)
 
-## Choose a workflow
+## Start with [Agent Crew](skills/agent-crew/SKILL.md)
 
-- **[One change](skills/coding-team/SKILL.md)** — Plan a feature or fix, run focused checks, and review the diff.
-- **[Several stories](skills/coding-teams/SKILL.md)** — Coordinate Jira stories with separate worktrees, dependencies, and verification for each story.
-- **[Read-only audit](skills/team-audit/SKILL.md)** — Investigate code quality, CI, or agent effectiveness and get ranked findings.
+Describe what you want the team to do. The coordinator chooses the workflow and assigns specialists for a change, a review, several stories, a read-only audit, requirements clarification, test-first work, or a diagram.
 
-- **[Diagramming](skills/archify/SKILL.md)** — Draw a workflow, sequence, or architecture diagram with editable source.
-- **[Test-first development](skills/test-first/SKILL.md)** — Reproduce a behavior change with a failing test, then verify the fix.
-- **[Requirements clarification](skills/clarify/SKILL.md)** — Turn a request into acceptance criteria and identify decisions that need your input.
-
-[Release v2.3.0](https://github.com/belevtsev/agent-crew/releases/tag/v2.3.0) includes **6 skills and 14 roles** per client. The [lightweight Claude directory package](docs/install.md#lightweight-claude-directory-plugin) drafts diagrams in Mermaid and makes Archify rendering optional.
+Builds from this checkout include **1 skill and 14 roles** per client. The standalone installer and full plugins bundle Archify for Diagram Writer. The [lightweight Claude directory package](docs/install.md#lightweight-claude-directory-plugin) drafts diagrams in Mermaid by default. The published [v2.3.0 release](https://github.com/belevtsev/agent-crew/releases/tag/v2.3.0) includes **6 skills and 14 roles** per client.
 
 ## Install or update
 
+On an Apple silicon Mac, [build and install the local Agent Crew plugin with optional visualization](docs/install.md#agent-crew-with-visualization) for Codex or Claude Code. Follow the [local replacement instructions](docs/install.md#replace-or-remove-the-plugin) to update it.
+
 On macOS or Linux, download the latest published installer from an empty directory. If the release assets are still being verified, use the [checkout instructions](docs/install.md#try-a-checkout).
 
-If you use the Agent Crew plugin in Codex, do not run the installer below with `--target both` or `--target codex`, because it would add a second copy of each skill. Update the plugin through the [Codex release marketplace](docs/install.md#codex-release-marketplace) instead. You can still use `--target claude` for a standalone Claude Code setup.
+If you use the Agent Crew plugin in Codex, use `--target claude` for a standalone Claude Code setup to avoid duplicate skills in Codex. Update the published Codex plugin through the [Codex release marketplace](docs/install.md#codex-release-marketplace) instead.
 
 ```sh
 curl -fsSL https://github.com/belevtsev/agent-crew/releases/latest/download/install.sh -o agent-crew-install.sh
@@ -48,60 +44,29 @@ Use [`--doctor`](docs/install.md#diagnose-a-local-setup) to inspect settings, sk
 
 ## Try it in a repository
 
-Paste one of these into your agent chat. Skill names start with `$` in Codex and `/` in Claude Code. Name the skill to start it reliably, or [set it as your default](docs/install.md#use-the-team-by-default). Replace the sample Jira keys with your own.
+Open a fresh chat in your repository and select Agent Crew for the package you installed.
 
-**Fix and review a bug · Codex**
+| Checkout package | Codex | Claude Code |
+| --- | --- | --- |
+| Standalone installer | `$agent-crew` | `/agent-crew` |
+| Local marketplace or integrated plugin | Select **Agent Crew** in the `$` picker, or use `$agent-crew:agent-crew` | `/agent-crew` (qualified `/agent-crew:agent-crew`) |
+| Lightweight directory plugin | | `/agent-crew` |
 
-```text
-$coding-team Fix the CSV parser so it accepts quoted headers. Add a regression test and review the diff.
-```
+Then describe the work in your own words. Replace the sample Jira keys with your own.
 
-**Plan several stories · Claude Code**
+| Request | Example |
+| --- | --- |
+| Fix a bug | Fix the CSV parser so it accepts quoted headers. Add a regression test and review the diff. |
+| Plan a change | Plan the CSV export and list its required checks. Keep the checkout read-only. |
+| Review a change | Review the staged CSV parser change for correctness. Report findings only. |
+| Work through several stories | Implement EX-11 and EX-12 in separate worktrees. Report dependencies and verification per story. |
+| Audit CI | Compare the last ten comparable CI runs and identify bottlenecks. Report only. |
+| Clarify a request | Clarify the CSV export requirements. Read the API and ask about unresolved decisions. |
+| Start with a test | Reproduce the duplicate order on retry with a failing test, then fix it and rerun the order tests. |
+| Propose a test | Draft a failing retry test and its passing control. Leave both unrun. |
+| Draw a workflow | Draw the order retry flow. Show the lost reply and include the editable source. |
 
-```text
-/coding-teams Plan EX-11 and EX-12. Identify shared files and decide which story can start first.
-```
-
-**Audit CI · Codex**
-
-```text
-$team-audit Find the slowest steps in the last ten comparable CI runs. Report only.
-```
-
-**Audit CI · Claude Code**
-
-```text
-/team-audit Find the slowest steps in the last ten comparable CI runs. Report only.
-```
-
-<details>
-<summary>More examples</summary>
-
-**Implement and commit locally · Codex**
-
-```text
-$coding-team Add a CSV export to the order list. Commit it on a new branch and keep it local.
-```
-
-**Draw a workflow · Claude Code**
-
-```text
-/archify Draw the order retry flow. Show the lost reply and keep the editable source.
-```
-
-**Reproduce a bug first · Codex**
-
-```text
-$test-first Reproduce the duplicate order on retry, then fix it and run the order tests.
-```
-
-**Clarify a request · Claude Code**
-
-```text
-/clarify Review the CSV export request. Resolve questions from the existing API and ask about any remaining decisions.
-```
-
-</details>
+The [published v2.3.0 installer and Codex marketplace](docs/install.md#published-v230-workflows) use the earlier workflow shortcuts. For checkout builds, carry the same request over to Agent Crew.
 
 ## How the team works
 
@@ -122,7 +87,7 @@ You authorize external actions separately, including opening a pull request, mer
 
 ### Verification and review
 
-The coordinator selects the [highest applicable level](skills/test-first/references/review-policy.md) and reassesses it if scope changes. `architect` writes every plan in `coding-team` and `coding-teams`. Simple edits skip it. Plan-only and review-only requests stay read-only. The skill instructions guide the clients, and you can check agent compliance against the evidence each run returns.
+The coordinator selects the [highest applicable level](skills/agent-crew/references/review-policy.md) and reassesses it if scope changes. `architect` writes every plan. Simple edits can skip planning. Plan-only and review-only requests stay read-only. The skill instructions guide the clients, and you can check agent compliance against the evidence each run returns.
 
 | Level | Example | Checks |
 | --- | --- | --- |
@@ -215,6 +180,14 @@ python3 -m pip install -r requirements-dev.txt
 python3 -m unittest discover -s tests -v
 ```
 
+The offline suite runs the integrated plugin fixture tests, even with an empty Go module cache. The two tests that compile the real plugin are opt-in. With Go installed, run these commands from the repository root to prepare the cache and run the compiler tests. Only `mod download` fetches modules during preparation.
+
+```sh
+go -C visualizer mod download
+go -C visualizer mod verify
+GOPROXY=off GOTOOLCHAIN=local AGENT_CREW_TEST_REAL_PLUGIN_BUILD=1 PYTHONPATH=tests python3 -m unittest -v test_integrated_plugins.IntegratedPlugins
+```
+
 **Build the package**
 
 ```sh
@@ -239,4 +212,4 @@ See how the [plugins handle project data](PRIVACY.md).
 
 ## License
 
-The [MIT License](LICENSE) covers this project’s own source, prompts, skills, documentation and Archify launcher, including the project-owned material in the original Agents v1.1.0 release. The v1.1.0 tag and release archive omitted the `LICENSE` file. The v1.2.0 tag and release archive include it. The bundled Archify runtime retains its [upstream licenses and notices](skills/archify/UPSTREAM.md).
+The [MIT License](LICENSE) covers this project’s own source, prompts, skills, documentation and Archify launcher, including the project-owned material in the original Agents v1.1.0 release. The v1.1.0 tag and release archive omitted the `LICENSE` file. The v1.2.0 tag and release archive include it. The bundled Archify runtime retains its [upstream licenses and notices](skills/agent-crew/archify/UPSTREAM.md).

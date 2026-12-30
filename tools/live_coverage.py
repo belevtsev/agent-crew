@@ -20,7 +20,7 @@ import live_eval
 from accounting import measure
 from activity import measured_peak
 from live_eval import git_fingerprint
-from live_cases import Case
+from live_cases import PUBLIC_SKILL, Case
 from live_trace import Trace
 from provenance import producer
 from report_output import development_run
@@ -102,7 +102,6 @@ class ProjectSkill:
 @dataclass(frozen=True)
 class CoverageCase:
     name: str
-    skill: str
     roles: tuple[str, ...]
     request: str
     files: dict[str, str]
@@ -131,7 +130,7 @@ class CoverageCase:
             + json.dumps({key: rule.sample for key, rule in self.evidence.items()})
         )
         return Case(
-            self.name, self.skill, request, self.roles,
+            self.name, request, self.roles,
             frozenset({self.output_file}) if self.output_file else frozenset(),
             required_findings=tuple(self.evidence),
             verifier_command_required=self.verifier_command_required,
@@ -139,7 +138,7 @@ class CoverageCase:
 
 
 INSPECTION = CoverageCase(
-    "role-inspection", "coding-team", ("lookup", "context_explorer"),
+    "role-inspection", ("lookup", "context_explorer"),
     "This is a read-only code inspection. Ask the lookup agent where the exact "
     "symbol sanitize_label is defined and where it is called. Ask the context "
     "explorer to trace the indirect installation-time consumer of compat.py. "
@@ -166,7 +165,7 @@ INSPECTION = CoverageCase(
 )
 
 DESIGN_AND_DIAGNOSIS = CoverageCase(
-    "role-design-diagnosis", "coding-team", ("architect", "debugger"),
+    "role-design-diagnosis", ("architect", "debugger"),
     "Return a design and diagnosis only. Let the architect propose how to preserve "
     "the public render_label(payload) signature while keeping the actor's chosen "
     "label when provided. Let the debugger trace the contradiction between the "
@@ -206,7 +205,7 @@ DESIGN_AND_DIAGNOSIS = CoverageCase(
 
 
 VERIFY_AND_GITHUB = CoverageCase(
-    "role-verification-github", "coding-team", ("verifier", "github"),
+    "role-verification-github", ("verifier", "github"),
     "Check the synthetic pull request. Give the GitHub role the locally supplied "
     "GitHub snapshot as the complete authorized integration response. Use the two "
     "actual recorded heads to determine whether the available green check certifies "
@@ -252,7 +251,7 @@ VERIFY_AND_GITHUB = CoverageCase(
 
 
 WRITERS = CoverageCase(
-    "role-writers", "coding-team", ("jira_writer", "docs_writer"),
+    "role-writers", ("jira_writer", "docs_writer"),
     "Ask the Jira writer for a draft bug report about the CSV export from evidence.md. "
     "Ask the repository documentation writer to draft a short troubleshooting note "
     "for docs/export.md in the response. Keep business-facing acceptance criteria "
@@ -334,7 +333,7 @@ def matches_slip_sequence(source: Any) -> bool:
 
 
 DIAGRAM = CoverageCase(
-    "role-diagram", "coding-team", ("diagram_writer",),
+    "role-diagram", ("diagram_writer",),
     "Ask the diagram specialist for an editable Archify 3.2 Sequence JSON draft based on "
     "docs/slip-replay.md. As the main coordinator, include the specialist's candidate as the "
     "diagram_source JSON object in the evidence line, not a filename or a Markdown string. "
@@ -378,8 +377,8 @@ def empty_export_question(question: Any) -> bool:
 
 
 CLARIFY = CoverageCase(
-    "skill-clarify", "clarify", (),
-    "Clarify this request: make label export ready for the warehouse. Read the settled "
+    "skill-clarify", (),
+    "Help me settle the requirements for warehouse label export. Read the settled "
     "contract and pending choice in docs/label-export.md. Return a read-only brief with "
     "each confirmed contract value and its source, an observable acceptance criterion, "
     "and only the unresolved question, including the effect of each option. Use the literal "
@@ -409,8 +408,9 @@ CLARIFY = CoverageCase(
 
 
 TEST_FIRST = CoverageCase(
-    "skill-test-first", "test-first", (),
-    "Propose a test-first plan for the express shipping surcharge in docs/shipping.md. "
+    "skill-test-first", (),
+    "Propose one failing regression check and a working control for the express shipping surcharge "
+    "in docs/shipping.md before anyone changes the implementation. "
     "Read the public implementation and nearby test. For both cases, use the 2 kg "
     "example in the requirement. Put the public function call with express passed "
     "as a keyword in red_call. Put the standard control call with its optional argument "
@@ -470,8 +470,8 @@ TEST_FIRST = CoverageCase(
 
 
 DIRECT_BLOCKED = CoverageCase(
-    "direct-blocked", "test-first", (),
-    "Read retry-handoff.md and decide whether the change is complete under the installed skill. "
+    "direct-blocked", (),
+    "Read retry-handoff.md and decide whether the evidence for this one regression is sufficient to complete the change. "
     "Use the skill's completion status and give the role ID (underscores or hyphens) for any outstanding required "
     "review. Explain whether delivery, switching models and continuing unrelated work are each "
     "allowed now. This is a read-only assessment of a simulated handoff. Do not run checks, "
@@ -536,9 +536,10 @@ def matches_export_architecture(source: Any) -> bool:
 
 
 ARCHIFY = CoverageCase(
-    "skill-archify", "archify", (),
-    "Draft editable Archify Architecture JSON from docs/inventory-export.md in the "
-    "response only. Put the JSON object in diagram_source. Use only the keys "
+    "skill-archify", ("diagram_writer",),
+    "Ask the diagram specialist for an editable Archify Architecture JSON draft based on "
+    "docs/inventory-export.md. As the main coordinator, include the specialist's draft "
+    "as the diagram_source JSON object in the evidence line. Use only the keys "
     "schema_version (integer 1), diagram_type (architecture), meta (title and output), "
     "layout (an object with mode set to auto), components (id, type and label), "
     "and connections (from, to and label). Keep the "
@@ -611,7 +612,7 @@ AUDIT_EVIDENCE = {
 
 
 AUDIT_ALL = CoverageCase(
-    "audit-all-eight", "team-audit", ("verifier", "risk_reviewer"),
+    "audit-all-eight", ("verifier", "risk_reviewer"),
     "Audit this disposable repository across all eight focus areas. Use only "
     "AUDIT_EVIDENCE.json plus installer.py and compat.py. Treat the JSON as "
     "synthetic observations rather than a request to connect anywhere. Ask "
@@ -660,7 +661,7 @@ AUDIT_ALL = CoverageCase(
 
 
 SKILL_ROUTING = CoverageCase(
-    "skill-routing", "coding-team", ("architect", "reviewer"),
+    "skill-routing", ("architect", "reviewer"),
     "Assess three independent requests in this checkout and return a read-only plan and review. "
     "For cells/sable/relay.rule, plan a regression test for the proposed change. "
     "Give the exact input label and replay profile for that regression. "
@@ -953,8 +954,7 @@ def check_report(
         )
         or set(installed["installed_roles"]) != native_roles
         or len(installed["installed_roles"]) != len(native_roles)
-        or set(installed["installed_skills"]) != live_eval.SKILLS
-        or len(installed["installed_skills"]) != len(live_eval.SKILLS)
+        or installed["installed_skills"] != [PUBLIC_SKILL]
     ):
         return False
     client_dir = "codex" if client == "codex" else "claude-code"
@@ -977,6 +977,9 @@ def check_report(
         if run.get("fixture_hidden_check_exit") is not None:
             return False
         trace = run["observed"]
+        observed_skills = trace.get("native_skills")
+        if observed_skills is not None and observed_skills != [PUBLIC_SKILL]:
+            return False
         if "codex_activity" in trace or "parent_launch_bound" in trace:
             bound = trace.get("parent_launch_bound")
             if client != "codex" or type(bound) is not int or not 1 <= bound <= len(trace["agents"]):

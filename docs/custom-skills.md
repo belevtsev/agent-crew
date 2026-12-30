@@ -27,18 +27,18 @@ Start with a skill that describes **what it does, which module it covers, and wh
 
 Start without a configuration file. For example, a project skill could describe itself as “Review changes under services/orders for duplicate writes after a lost reply. Trace the caller and check the retry regression.” Asking the team to review that module can select it automatically. An unrelated module stays outside its scope.
 
-The coordinator follows the [installed routing instructions](../skills/coding-team/references/skill-routing.md). Native selection depends on which skills the client exposes and how well their descriptions fit. [Codex CLI 0.176.0 and later](https://learn.chatgpt.com/docs/build-skills) lists names and locations without descriptions by default. The instructions tell the coordinator to read the front matter of enabled skills whose name or location could fit, so give a skill a name that says what it covers. The package does not install a background service or scan hidden profiles. A match cannot enable a disabled skill, start a manual-only workflow, change a model, grant extra tools or authorize a remote action.
+The coordinator follows the [installed routing instructions](../skills/agent-crew/references/skill-routing.md). Native selection depends on which skills the client exposes and how well their descriptions fit. [Codex CLI 0.176.0 and later](https://learn.chatgpt.com/docs/build-skills) lists names and locations without descriptions by default. The instructions tell the coordinator to read the front matter of enabled skills whose name or location could fit, so give a skill a name that says what it covers. The package does not install a background service or scan hidden profiles. A match cannot enable a disabled skill, start a manual-only workflow, change a model, grant extra tools or authorize a remote action.
 
 [Explore examples by module](skill-routing.md) · [Workflow diagrams](workflows.md) · [Editable routing diagram](diagrams/routing.archify.json)
 
 ## Choose a skill explicitly
 
-In a fresh session, open `/skills` to check what the client can see. Name the skill and say which part of the task it should guide.
+In a fresh session, open `/skills` to check what the client can see. Name the project skill and say which part of the task it should guide. The examples use the standalone shortcut. In a plugin session, [select Agent Crew](install.md#use-the-team-by-default) before entering the same request.
 
 | Client | Example request |
 | --- | --- |
-| Codex | `$coding-team Use $api-review to review the staged API change. Leave the checkout unchanged.` |
-| Claude Code | `/coding-team Use the api-review skill for the staged API change. Return findings only.` |
+| Codex | `$agent-crew Use $api-review to review the staged API change. Leave the checkout unchanged.` |
+| Claude Code | `/agent-crew Use the api-review skill for the staged API change. Return findings only.` |
 | Either client | `Use my release checklist for verification. Pass its required checks to the verifier. Keep publication out of scope.` |
 
 In Claude Code, `/api-review` also invokes that skill directly. If a skill allows only manual invocation, run it yourself and give the team the resulting checklist.
@@ -85,29 +85,29 @@ When a specific skill must cover a step, both clients understand the same option
 }
 ```
 
-Each rule covers its directory and descendants. `services/orders` does not match `services/orders-archive`. Use `.` for the entire checkout. Use literal relative directories and one [stage name](../skills/coding-team/references/skill-routes.md#steps) per rule. The installer leaves this file alone. The coordinator reads the [installed project-rules instructions](../skills/coding-team/references/skill-routes.md) only when a map exists. They define the format, how to resolve a map and how to review a change to it.
+Each rule covers its directory and descendants. `services/orders` does not match `services/orders-archive`. Use `.` for the entire checkout. Use literal relative directories and one [stage name](../skills/agent-crew/references/skill-routes.md#steps) per rule. The installer leaves this file alone. The coordinator reads the [installed project-rules instructions](../skills/agent-crew/references/skill-routes.md) only when a map exists. They define the format, how to resolve a map and how to review a change to it.
 
 Enter module and scope paths through the real checkout directories. The resolver accepts the filesystem's spelling for existing directories, preserves the spelling of planned components, and rejects symlinks anywhere in either path.
 
 - A name included in the map is reserved for its listed scopes and stages during automatic routing. Other eligible skills still match by description.
 - Requirements accumulate. When preferences overlap, the more specific scope comes first, then file order. A requirement for the same skill takes precedence.
 - In this example, missing `retry-tests` leaves the project’s normal tests in place. Missing `service-review` holds the review, even if the implementation is ready. Other independent work can continue. A conflicting decision or invalid map must be resolved before relying on it.
-- Select `clarify` and `team-audit` explicitly. Project rules name additional skills. They cannot recursively invoke bundled workflows.
+- Ask Agent Crew directly for clarification or an audit. Project rules name additional skills. They cannot recursively invoke bundled workflows.
 
 ### Check the rules locally
 
-The [resolver](../skills/coding-team/scripts/route-skills.mjs) checks explicit rules against the eligible skill names passed to it. The coordinator normally supplies those names from the active client. It checks descriptions and module scope even when the language is familiar. For a manual preview, use Git and Node.js 18+ and the installed path for either client. Identify each authorized worktree’s Git root separately. Run the helper there with a module path relative to that root.
+The [resolver](../skills/agent-crew/scripts/route-skills.mjs) checks explicit rules against the eligible skill names passed to it. The coordinator normally supplies those names from the active client. It checks descriptions and module scope even when the language is familiar. For a manual preview, use Git and Node.js 18+ and the installed path for either client. Identify each authorized worktree’s Git root separately. Run the helper there with a module path relative to that root.
 
 For Codex, set the path from the installer preview. The default is shown here.
 
 ```sh
-resolver="$HOME/.agents/skills/coding-team/scripts/route-skills.mjs"
+resolver="$HOME/.agents/skills/agent-crew/scripts/route-skills.mjs"
 ```
 
 For Claude Code, use its configured skills directory.
 
 ```sh
-resolver="${CLAUDE_CONFIG_DIR:-$HOME/.claude}/skills/coding-team/scripts/route-skills.mjs"
+resolver="${CLAUDE_CONFIG_DIR:-$HOME/.claude}/skills/agent-crew/scripts/route-skills.mjs"
 ```
 
 In the same shell, check the rules with both project skills available, then with only `retry-tests`.
@@ -143,7 +143,7 @@ Both clients can pass the same conventions to the diagram writer. Compare the [e
 
 ## Keep customizations separate
 
-- Use a unique directory and skill name. Reserve `coding-team`, `coding-teams`, `team-audit`, `archify`, `test-first`, and `clarify` for this package.
+- Use a unique directory and skill name. Reserve `agent-crew` for builds from this checkout. If you use the published v2.3.0 release, reserve [its six skill names](install.md#published-v230-workflows).
 - Keep personal instructions outside installer-managed files. The installer leaves separately named skills in place during install, update, and rollback.
 - If a skill is missing, check the current checkout, directory name, frontmatter, and client policy. Start a new session after changing the skill. Run a read-only example and verify that the result follows your checklist.
 - If the installer reports a duplicate or conflicting file, inspect it with `--dry-run` before choosing how to resolve it. Avoid `--replace` for personal customizations.
