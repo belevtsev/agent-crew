@@ -172,11 +172,11 @@ The table shows the Balanced model and reasoning effort for v2.1.0 and builds fr
 | `reviewer` | `gpt-6.3-astra` · xhigh | `claude-opus-5-6` · xhigh |
 | `risk_reviewer` | `gpt-6.3-astra` · xhigh | `claude-opus-5-6` · xhigh |
 | `lookup` | `gpt-6-luna` · low | `claude-haiku-5-5` · low |
-| `context_explorer` | `gpt-6-luna` · medium | `claude-haiku-5-5` · medium |
-| `verifier` | `gpt-6-luna` · medium | `claude-haiku-5-5` · medium |
+| `context_explorer` | `gpt-6-luna` · high | `claude-haiku-5-5` · medium |
+| `verifier` | `gpt-6-luna` · high | `claude-haiku-5-5` · medium |
 | `jira` | `gpt-6-luna` · medium | `claude-haiku-5-5` · medium |
 | `jira_writer` | `gpt-6.2-sol` · high | `claude-sonnet-5-6` · high |
-| `github` | `gpt-6-luna` · low | `claude-haiku-5-5` · low |
+| `github` | `gpt-6-luna` · high | `claude-haiku-5-5` · low |
 | `docs_writer` | `gpt-6.2-sol` · medium | `claude-sonnet-5-6` · medium |
 | `diagram_writer` | `gpt-6.2-sol` · high | `claude-sonnet-5-6` · high |
 

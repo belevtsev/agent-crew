@@ -378,6 +378,20 @@ class BundleTests(unittest.TestCase):
                 self.assertEqual((native_role["model"], native_role["effort"]),
                                  ("claude-opus-5-6", effort))
 
+    def test_balanced_codex_luna_assignments(self):
+        luna_efforts = {
+            "lookup": "low",
+            "context_explorer": "high",
+            "verifier": "high",
+            "jira": "medium",
+            "github": "high",
+        }
+        for name, effort in luna_efforts.items():
+            with self.subTest(role=name):
+                native_role = tomllib.loads(self.files[f"codex/agents/{name}.toml"].decode())
+                self.assertEqual((native_role["model"], native_role["model_reasoning_effort"]),
+                                 ("gpt-6-luna", effort))
+
     def test_optional_openspec_writer_is_a_native_codex_role(self):
         path = build.ROOT / "platforms/codex/optional-agents/openspec_writer.toml"
         self.assertTrue(path.is_file(), "The manual installation needs a native TOML source")
