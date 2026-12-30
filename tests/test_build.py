@@ -265,6 +265,15 @@ class BundleTests(unittest.TestCase):
                     with self.subTest(client=client, role=role, phrase=phrase):
                         self.assertIn(phrase, text)
 
+    def test_audit_scores_a_suite_with_planted_bugs(self):
+        for client in build.PLATFORMS:
+            playbook = self.files[f"{client}/skills/team-audit/references/audit-playbook.md"].decode()
+            for phrase in ("before reading its tests", "one bug per behavior",
+                           "count a miss only when a caller could see the difference",
+                           "The audit writes no tests", "Leave tests intact"):
+                with self.subTest(client=client, phrase=phrase):
+                    self.assertIn(phrase, playbook)
+
     def test_ordinary_git_is_the_default_and_isolation_is_explicit(self):
         for client in build.PLATFORMS:
             with self.subTest(client=client):
