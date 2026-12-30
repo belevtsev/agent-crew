@@ -442,7 +442,9 @@ class InstallerTests(unittest.TestCase):
         for role in ("architect", "reviewer", "risk_reviewer"):
             with self.subTest(role=role):
                 self.assertIn(f"codex\t{role}\tgpt-6.3-astra\txhigh\tmatches-release", listed.stdout)
-        self.assertIn("codex\tverifier\tgpt-6-luna\tmedium\tmatches-release", listed.stdout)
+        for role in ("context_explorer", "verifier", "github"):
+            with self.subTest(role=role):
+                self.assertIn(f"codex\t{role}\tgpt-6-luna\thigh\tmatches-release", listed.stdout)
         self.assertFalse(self.claude_home.exists())
         self.assertFalse(self.skill_base("codex").exists())
         self.assertFalse(self.skill_base("codex", legacy=True).exists())

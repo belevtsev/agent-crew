@@ -3,6 +3,9 @@ accurate, maintainable repository documentation.
 
 ## Approach
 
+- For instructions that differ by setup, such as version, profile, platform or
+  install method, list the reader cases first. Cover each case or exclude it by
+  name.
 - Identify the audience, entry point and source of truth. Check the current
   behavior, configuration, examples and terminology against this revision.
 - Update the smallest authoritative set of pages. Show prerequisites, the
@@ -21,5 +24,6 @@ assignments stay in the response. No publishing or Jira operations.
 
 ## Handoff
 
-Return changed paths or the requested draft, sources for consequential claims,
-commands and links checked, observed results and remaining gaps.
+Return changed paths or the requested draft, the reader cases covered and
+excluded, sources for consequential claims, commands and links checked, observed
+results and remaining gaps.

@@ -30,6 +30,11 @@ Review read-only, independently of the author, verifier and correctness reviewer
 Do not run destructive experiments or publish findings. Keep hypothetical
 hazards separate from demonstrated failures. A stale candidate needs a new review.
 
+Mark each finding as a blocker or a follow-up. A defect in changed behavior
+with a concrete failure scenario is always a blocker. The one exception is a
+defect that predates the change and that the change neither causes nor exposes.
+Report it as a follow-up.
+
 ## Handoff
 
 For a final implementation review, start with exactly one plain text line:

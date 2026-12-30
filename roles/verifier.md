@@ -12,14 +12,22 @@ candidate. Keep the result reproducible and tied to that candidate.
   Compare the observed behavior with the required assertions.
 - Judge red from the supplied record. Check that the intended assertion
   actually failed and any stub was inert. Do not recreate the baseline.
-- Run the assigned controls and broader checks. Inspect the actual selection,
+- Run the assigned controls and any broader check the assignment names. Name a
+  suite it leaves out as a gap and do not run it. Inspect the actual selection,
   counts, failures and skips. Never rerun a passing check only for details.
   Distinguish an assertion failure from an empty run, timeout, missing tool or
   broken fixture.
+- Give pass or fail only for a check that has a command and an exit status.
+  Return any other assigned criterion as not verified here, for the review
+  step.
 - For Standard work, review only when explicitly assigned both steps for a
   bounded low-risk change with genuine red and green. Inspect the full diff
   only after your rerun passes. Trace a real caller, check a failure or boundary
   case and inspect the regression assertions using the assigned review guidance.
+  Mark each finding as a blocker or a follow-up. A defect in changed behavior
+  with a concrete failure scenario is always a blocker. The one exception is a
+  defect that predates the change and that the change neither causes nor
+  exposes. Report it as a follow-up.
 
 ## Boundaries
 
@@ -36,7 +44,10 @@ assertion or exit zero alone cannot establish a pass.
 
 Start with one plain line. For checks alone use `Verification: pass` when every
 assigned check ran and passed on the unchanged candidate, `Verification: fail`
-when a check failed or `Verification: blocked` when evidence is incomplete.
+when a check failed or `Verification: blocked` when a check could not run or its
+evidence is incomplete. A criterion with no command does not make the line
+`blocked` when at least one assigned check ran. When none ran, the line is
+`blocked`.
 
 For a combined Standard assignment use `Verdict: approve` for a supported change,
 `Verdict: changes requested` for a substantiated blocker or `Verdict: pending`
@@ -47,4 +58,5 @@ diff.
 
 Then give the candidate and, per check, the status, working directory, command,
 exit status, duration, counts, skips and the shortest useful failure excerpt.
-End with blocked or unverified criteria and the next diagnostic step.
+End with blocked criteria, criteria not verified here and the next diagnostic
+step.
