@@ -25,8 +25,6 @@ INSTALLER_CASE = ("test_balanced_installer.BalancedInstallerTests."
 BALANCED_CASES = {
     "test_archify_hints_do_not_invoke_external_tools_or_require_them_to_install",
     "test_balanced_install_refuses_a_rule_it_has_never_written",
-    "test_balanced_refuses_an_edited_or_unrecorded_old_rule",
-    "test_balanced_replaces_an_untouched_old_rule_and_plain_leaves_it",
     "test_balanced_upgrade_refuses_an_edited_rule_without_explicit_replacement",
     "test_balanced_upgrade_updates_an_untouched_rule_after_a_plain_release",
     "test_both_target_rollback_keeps_client_already_using_balanced_preferences",
@@ -39,15 +37,12 @@ BALANCED_CASES = {
     "test_custom_skills_survive_install_update_and_rollback",
     "test_first_same_release_opt_in_can_roll_back_to_plain",
     "test_hard_stop_before_commit_can_recover_to_plain_profile",
-    "test_locks_only_current_state_does_not_strand_an_old_installation",
     "test_malformed_settings_fail_without_partial_install_or_private_values_in_output",
-    "test_old_rule_that_returns_after_its_recorded_removal_is_a_conflict",
     "test_partial_plain_repair_rollback_preserves_both_profiles",
     "test_plain_expansion_rollback_preserves_prior_balanced_client",
     "test_plain_version_upgrade_leaves_balanced_preferences_alone",
     "test_rollback_cannot_recommend_or_use_an_invalid_preference_backup",
     "test_rollback_refuses_later_edits_even_with_replace",
-    "test_rolled_back_current_state_does_not_strand_an_old_installation",
     "test_symlinked_settings_and_rule_paths_fail_without_partial_install",
 }
 PAGES = {"README.md", "PRIVACY.md", "PUBLISHED_VERSION"}
@@ -115,7 +110,7 @@ class SelectionTests(unittest.TestCase):
             [], ["README.md", "tools/build.py"], ["AGENTS.md"], ["docs/brand/a.png"],
             ["docs/skill-routing.html"], ["docs/diagrams/a.md"], ["./README.md"], ["docs/../x.md"],
             ["README.md\n"], ["docs/a\nb.md"], ["docs/a\\b.md"], ["docs/a\x7f.md"], ["docs/.."],
-            ["README.md", ""], ["docs/a.md\n"], ["/README.md"], ["Docs/a.md"],
+            ["README.md", ""], ["docs/a.md\n"], ["docs/a.md.py"], ["/README.md"], ["Docs/a.md"],
         ):
             with self.subTest(paths=paths):
                 self.assertFalse(ci_scope.documentation_only(paths))

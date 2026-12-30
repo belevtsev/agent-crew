@@ -53,25 +53,6 @@ def path_snapshot(root: Path) -> dict[str, tuple[str, bytes | str, int]]:
     return snapshot
 
 
-def move_command(state: Path, source: str = "belevtsev-agents", target: str = "agent-crew") -> str:
-    """The exact line that moves one state directory, for any shell and any environment."""
-    return "mv " + " ".join("'" + str(state / name).replace("'", "'\\''") + "'" for name in (source, target))
-
-
-def run_printed_move(stderr: str) -> None:
-    """Run the one command an installer printed, without the environment it ran in."""
-    command, = [line for line in stderr.splitlines() if line.startswith("mv ")]
-    subprocess.run([SH, "-c", command], env={"PATH": SYSTEM_PATH}, check=True, timeout=10)
-
-
-def as_predecessor(installer: str) -> str:
-    """Give an installer the names used before v2.0.0. It must not recognize the current ones."""
-    for location in ("$state_home/", "rules/", "/."):
-        installer = installer.replace(location + "belevtsev-agents", location + "unused")
-        installer = installer.replace(location + "agent-crew", location + "belevtsev-agents")
-    return installer
-
-
 def executable(path: Path, source: str) -> None:
     path.write_text(source, encoding="utf-8")
     path.chmod(0o755)
@@ -187,7 +168,6 @@ class InstallerTests(unittest.TestCase):
         corrupt: str | None = None,
         extra: dict[str, bytes] | None = None,
         label: str = "",
-        predecessor: bool = False,
     ) -> tuple[Path, Path, dict[str, bytes]]:
         files = self.payload(version, skills)
         files.update(extra or {})
@@ -211,8 +191,6 @@ class InstallerTests(unittest.TestCase):
                     archive.addfile(member, io.BytesIO(data))
         installer = directory / "install.sh"
         source = TEMPLATE.read_text(encoding="utf-8")
-        if predecessor:
-            source = as_predecessor(source)
         executable(
             installer,
             source.replace("@VERSION@", version).replace("@SHA256@", digest(bundle.read_bytes())),
@@ -242,10 +220,10 @@ class InstallerTests(unittest.TestCase):
             self.assertNotEqual(run.returncode, 0, details)
         return run
 
-    def skill_base(self, target: str, *, legacy: bool = False) -> Path:
+    def skill_base(self, target: str, *, profile: bool = False) -> Path:
         if target == "claude":
             return self.claude_home / "skills"
-        base = self.codex_home if legacy else self.home / ".agents"
+        base = self.codex_home if profile else self.home / ".agents"
         return base / "skills"
 
     def role_base(self, target: str) -> Path:
@@ -383,7 +361,7 @@ class InstallerTests(unittest.TestCase):
         role = self.role_base("codex") / "code_worker.toml"
         self.put(self.codex_home / "config.toml", 'model = "custom"\n')
         # A plugin user can have a completely unrelated, linked skills root.
-        self.skill_base("codex", legacy=True).symlink_to(self.checkout, target_is_directory=True)
+        self.skill_base("codex", profile=True).symlink_to(self.checkout, target_is_directory=True)
         before = path_snapshot(self.home)
         preview = self.install(release, "--roles-only", "--dry-run", target=None)
         self.assertEqual(preview.stdout.splitlines(), [f"install\t{role}"])
@@ -447,7 +425,7 @@ class InstallerTests(unittest.TestCase):
                 self.assertIn(f"codex\t{role}\tgpt-6-luna\thigh\tmatches-release", listed.stdout)
         self.assertFalse(self.claude_home.exists())
         self.assertFalse(self.skill_base("codex").exists())
-        self.assertFalse(self.skill_base("codex", legacy=True).exists())
+        self.assertFalse(self.skill_base("codex", profile=True).exists())
         self.install(release, "--rollback", target="codex", local_bundle=False)
         self.assertEqual(path_snapshot(self.home), {})
 
@@ -499,16 +477,13 @@ class InstallerTests(unittest.TestCase):
     def old_state(self) -> Path:
         return self.state / "belevtsev-agents"
 
-    def move_state(self) -> None:
-        run_printed_move(move_command(self.state))
-
     def refused(self, release: tuple[Path, Path, dict[str, bytes]], *arguments: str,
                 target: str = "both") -> str:
         """Require a refusal that leaves the profiles and every recorded installation alone."""
         def protected():
             state = {name: node for name, node in path_snapshot(self.state).items()
                      if name.endswith(("/heads.tsv", "/pending"))}
-            return path_snapshot(self.home), state, self.old_state.exists() and path_snapshot(self.old_state)
+            return path_snapshot(self.home), state
 
         before = protected()
         result = self.install(release, *arguments, target=target, success=False,
@@ -516,225 +491,74 @@ class InstallerTests(unittest.TestCase):
         self.assertEqual(protected(), before)
         return result.stderr
 
-    def test_old_state_stops_every_mode_until_the_printed_command_moves_it(self) -> None:
-        older = self.fixture(FIRST, predecessor=True)
-        newer = self.fixture(SECOND)
+    def test_installation_from_before_v2_0_0_stops_every_mode(self) -> None:
+        older, newer = self.fixture(FIRST), self.fixture(SECOND)
         self.protected_settings()
         self.install(older)
-        home, state = path_snapshot(self.home), path_snapshot(self.old_state)
-        for mode in ((), ("--dry-run",), ("--check",), ("--list-roles",), ("--rollback",)):
-            with self.subTest(mode=mode):
-                before = path_snapshot(self.root)
-                self.assertIn(move_command(self.state), self.refused(newer, *mode).splitlines())
-                self.assertEqual(path_snapshot(self.root), before)
+        # Earlier releases kept the same records in another directory.
+        current = self.state / "agent-crew"
+        current.rename(self.old_state)
+        heads, pending = self.old_state / "heads.tsv", self.old_state / "pending"
+        recorded = heads.read_bytes()
+        for case in ("recorded", "unfinished", "both directories"):
+            if case == "unfinished":
+                heads.unlink()
+                pending.write_text("txn.unfinished\n")
+            elif case == "both directories":
+                pending.unlink()
+                heads.write_bytes(recorded)
+                shutil.copytree(self.old_state, current)
+            for mode in ((), ("--dry-run",), ("--check",), ("--list-roles",), ("--rollback",)):
+                with self.subTest(case=case, mode=mode):
+                    before = path_snapshot(self.root)
+                    result = self.install(newer, *mode, success=False, local_bundle="--rollback" not in mode)
+                    self.assertEqual(result.returncode, 1)
+                    self.assertEqual(path_snapshot(self.root), before)
+                    for text in (str(self.old_state), "releases/tag/v2.2.2", "No files updated."):
+                        self.assertIn(text, result.stderr)
+                    for text in ("--replace", "mv "):
+                        self.assertNotIn(text, result.stderr)
 
-        self.move_state()
-        self.assertEqual(path_snapshot(self.state / "agent-crew"), state)
-        heads = self.committed_heads()
-        self.install(newer)
-        self.install(newer, "--check")
-        self.assertFalse(self.old_state.exists())
-        self.install(newer, "--rollback", local_bundle=False)
-        self.assertEqual(path_snapshot(self.home), home)
-        self.assertEqual(self.committed_heads(), heads)
-
-        # The opposite move leaves a working predecessor.
+    def test_emptied_history_from_before_v2_0_0_is_left_alone(self) -> None:
+        older, newer = self.fixture(FIRST), self.fixture(SECOND)
+        self.install(older)
+        self.install(older, "--rollback", local_bundle=False)
         (self.state / "agent-crew").rename(self.old_state)
-        self.install(older, "--check")
-        self.install(older, "--rollback", local_bundle=False)
-
-    def test_default_state_location_uses_the_same_printed_command(self) -> None:
-        del self.env["XDG_STATE_HOME"]
-        self.state = self.home / ".local/state"
-        older = self.fixture(FIRST, predecessor=True)
-        newer = self.fixture(SECOND)
-        self.install(older)
-        self.assertIn(move_command(self.state), self.refused(newer).splitlines())
-        self.move_state()
-        self.install(newer)
-        self.assert_installed(newer[2], "claude")
-
-    def test_printed_move_reaches_only_the_profile_that_was_refused(self) -> None:
-        older = self.fixture(FIRST, predecessor=True)
-        newer = self.fixture(SECOND)
-        named = self.root / "o'brien's work state"
-        default = self.home / ".local/state"
-        for state, claude in ((default, self.claude_home), (named, self.home / "work claude")):
-            self.env.update(XDG_STATE_HOME=str(state), CLAUDE_CONFIG_DIR=str(claude))
-            self.install(older, target="claude")
-        other = path_snapshot(default)
-        self.state = named
-        refusal = self.refused(newer, target="claude")
-        self.assertIn(move_command(named), refusal.splitlines())
-
-        run_printed_move(refusal)
-        self.assertFalse((named / "belevtsev-agents").exists())
-        self.assertTrue((named / "agent-crew/heads.tsv").is_file())
-        self.assertEqual(path_snapshot(default), other)
-        self.install(newer, target="claude")
-        self.install(newer, "--rollback", target="claude", local_bundle=False)
-
-    def test_pending_old_transaction_needs_the_installer_that_started_it(self) -> None:
-        older = self.fixture(FIRST, predecessor=True)
-        update = self.fixture(SECOND, predecessor=True, label="old")
-        newer = self.fixture(SECOND)
-        self.install(older, target="codex")
-        role = self.role_base("codex") / "code_worker.toml"
-        with self.paused_install(update, self.mock_move(role, fault="block")):
-            pass
-        self.assertTrue((self.old_state / "pending").is_file())
-        for mode in ((), ("--rollback",)):
-            message = self.refused(newer, *mode, target="codex")
-            self.assertIn("installer that started it", message)
-            self.assertNotIn("mv ", message)
-        self.install(update, target="codex")
-        self.assertIn(move_command(self.state), self.refused(newer, target="codex"))
-
-    def test_first_old_install_interrupted_before_any_head_is_not_ignored(self) -> None:
-        older = self.fixture(FIRST, predecessor=True)
-        role = self.role_base("codex") / "code_worker.toml"
-        with self.paused_install(older, self.mock_move(role, fault="block")):
-            pass
-        self.assertFalse((self.old_state / "heads.tsv").exists())
-        self.assertIn("installer that started it", self.refused(self.fixture(SECOND), target="codex"))
-
-    def test_two_state_directories_never_print_a_nesting_move(self) -> None:
-        older = self.fixture(FIRST, predecessor=True)
-        newer = self.fixture(SECOND)
-        self.install(older)
-        self.move_state()
-        self.install(newer)
-        # v1.0.2 knows nothing about the moved state and starts a second history.
-        self.install(older, "--replace")
-        for mode in ((), ("--check",), ("--rollback",)):
-            with self.subTest(mode=mode):
-                message = self.refused(newer, *mode)
-                self.assertIn("--rollback", message)
-                self.assertNotIn("mv ", message)
-        self.install(older, "--rollback", local_bundle=False)
-        self.install(newer, "--check")
-
-    def test_emptied_old_history_continues_and_names_its_private_backups(self) -> None:
-        older = self.fixture(FIRST, predecessor=True)
-        newer = self.fixture(SECOND)
-        self.install(older)
-        self.install(older, "--rollback", local_bundle=False)
         self.assertEqual((self.old_state / "heads.tsv").read_bytes(), b"")
         before = path_snapshot(self.old_state)
-        installed = self.install(newer)
-        self.assertIn(f"private backups remain in {self.old_state}", installed.stderr)
+        self.install(newer)
         self.assert_installed(newer[2], "codex")
         self.assertEqual(path_snapshot(self.old_state), before)
 
-    def test_symlinked_old_state_is_refused(self) -> None:
-        outside = self.root / "outside state"
-        outside.mkdir()
-        self.old_state.symlink_to(outside, target_is_directory=True)
-        self.assertIn(f"symlink: {self.old_state}", self.refused(self.fixture(FIRST)))
-
-    def staged_by_predecessor(self) -> tuple[tuple[Path, Path, dict[str, bytes]], Path]:
-        """Kill an old update while its staged copy exists, then move its state by force."""
-        self.install(self.fixture(FIRST, predecessor=True), target="codex")
-        update = self.fixture(SECOND, predecessor=True, label="old")
-        role = self.role_base("codex") / "code_worker.toml"
-        with self.paused_install(update, self.pause_stage_copy(role)):
-            staged, = role.parent.glob(".belevtsev-agents.txn.*")
-        self.old_state.rename(self.state / "agent-crew")
-        return self.fixture(SECOND), staged
-
-    def test_recovery_removes_the_staged_file_of_a_moved_old_transaction(self) -> None:
-        newer, staged = self.staged_by_predecessor()
-        unrelated = self.put(staged.with_name(".belevtsev-agents.txn.zzzzzzzz.1"), "Not in this journal\n")
-        recovered = self.install(newer, target="codex")
-        self.assertIn("Recovered pending installation", recovered.stderr)
-        self.assertFalse(staged.exists())
-        self.assertTrue(unrelated.is_file())
-        self.assert_installed(newer[2], "codex")
-
-    def test_recovery_refuses_a_linked_old_staging_path(self) -> None:
-        newer, staged = self.staged_by_predecessor()
-        outside = self.put(self.root / "outside.txt", "Unrelated\n")
-        staged.unlink()
-        staged.symlink_to(outside)
-        heads, pending = self.committed_heads(), self.state / "agent-crew/pending"
-        journal = pending.read_bytes()
-        message = self.install(newer, target="codex", success=False).stderr
-        self.assertIn(f"File is a symlink: {staged}", message)
-        self.assertNotIn("Recovered pending installation", message)
-        self.assertTrue(staged.is_symlink())
-        self.assertEqual(outside.read_text(), "Unrelated\n")
-        self.assertEqual((self.committed_heads(), pending.read_bytes()), (heads, journal))
-
-        staged.unlink()
-        self.assertIn("Recovered pending installation", self.install(newer, target="codex").stderr)
-        self.assertFalse(pending.exists())
-        self.assert_installed(newer[2], "codex")
-
-    def record_at_old_paths(self, moves: dict[Path, Path]) -> None:
-        """Turn a receipt into one that v1.0.2 wrote for an older Codex layout."""
-        head, = [line.split("\t")[1] for line in (self.old_state / "heads.tsv").read_text().splitlines()
-                 if line.startswith("codex\t")]
-        for current, old in moves.items():
-            old.parent.mkdir(parents=True, exist_ok=True)
-            current.rename(old)
-        for name in ("managed.tsv", "operations.tsv"):
-            receipt = self.old_state / head / name
-            text = receipt.read_text()
-            for current, old in moves.items():
-                self.assertIn(f"\t{current}\t", text)
-                text = text.replace(f"\t{current}\t", f"\t{old}\t")
-            receipt.write_text(text)
-
-    def old_codex_skills(self, label: str = "") -> tuple[tuple[Path, Path, dict[str, bytes]], list[Path]]:
-        older = self.fixture(FIRST, predecessor=True, label=label)
+    def test_records_of_skills_in_the_codex_profile_are_refused_without_changes(self) -> None:
+        older = self.fixture(FIRST)
         self.install(older)
-        current, old = self.skill_base("codex"), self.skill_base("codex", legacy=True)
-        moves = {path: old / path.relative_to(current)
+        current, profile = self.skill_base("codex"), self.skill_base("codex", profile=True)
+        moves = {path: profile / path.relative_to(current)
                  for path in self.staged_paths(older[2], "codex") if path.is_relative_to(current)}
-        self.record_at_old_paths(moves)
-        shutil.rmtree(current.parent)
-        self.install(older, "--check", target="claude")
-        self.move_state()
-        return older, list(moves.values())
+        self.record_at_other_paths(moves)
+        before = path_snapshot(self.home), path_snapshot(self.state)
+        for arguments in ((), ("--replace",), ("--rollback",), ("--rollback", "--replace")):
+            with self.subTest(arguments=arguments):
+                message = self.refused(self.fixture(SECOND, label=" ".join(arguments)), *arguments, target="codex")
+                self.assertIn(f"Managed path is outside the current Codex profile: {profile}", message)
+                self.assertEqual((path_snapshot(self.home), path_snapshot(self.state)), before)
 
-    def test_recorded_skills_in_the_old_codex_root_move_in_one_transaction(self) -> None:
-        _, old_files = self.old_codex_skills()
-        newer = self.fixture(SECOND)
-        root = self.skill_base("codex", legacy=True)
-        personal = self.put(root / "coding-team/personal.md", "Local notes\n")
-        unrelated = self.put(root / "unrelated/SKILL.md", "---\nname: unrelated\n---\n")
-        before, heads = path_snapshot(self.home), self.committed_heads()
-        transactions = len(list((self.state / "agent-crew").glob("txn.*")))
-        preview = self.install(newer, "--dry-run", target="codex").stdout.splitlines()
-        self.assertLessEqual({f"remove\t{path}" for path in old_files}, set(preview))
-        self.assertEqual(path_snapshot(self.home), before)
-
-        self.install(newer)
-        self.install(newer, "--check")
-        self.assert_installed(newer[2], "codex")
-        self.assertFalse([path for path in old_files if path.exists()])
-        self.assertEqual(personal.read_text(), "Local notes\n")
-        self.assertTrue(unrelated.is_file())
-        self.assertEqual(len(list((self.state / "agent-crew").glob("txn.*"))), transactions + 1)
-
-        self.install(newer, "--rollback", local_bundle=False)
-        self.assertEqual(path_snapshot(self.home), before)
-        self.assertEqual(self.committed_heads(), heads)
-
-    def test_local_edits_in_the_old_codex_root_stop_the_move(self) -> None:
-        _, old_files = self.old_codex_skills()
-        newer = self.fixture(SECOND)
-        edited = self.skill_base("codex", legacy=True) / "coding-team/SKILL.md"
-        self.assertIn(edited, old_files)
-        edited.write_text(edited.read_text() + "Local edit\n")
-        before = path_snapshot(self.home)
-        message = self.refused(newer, target="codex")
-        self.assertIn(f"Managed file was changed locally at {edited}", message)
-        self.assertNotIn("Duplicate", message)
-        self.install(newer, "--replace", target="codex")
-        self.assertFalse(edited.exists())
-        self.install(newer, "--rollback", target="codex", local_bundle=False)
-        self.assertEqual(path_snapshot(self.home), before)
+    def record_at_other_paths(self, moves: dict[Path, Path]) -> None:
+        """Turn the Codex receipt into one that recorded its files at other paths."""
+        state = self.state / "agent-crew"
+        head, = [line.split("\t")[1] for line in (state / "heads.tsv").read_text().splitlines()
+                 if line.startswith("codex\t")]
+        for current, other in moves.items():
+            other.parent.mkdir(parents=True, exist_ok=True)
+            current.rename(other)
+        for name in ("managed.tsv", "operations.tsv"):
+            receipt = state / head / name
+            text = receipt.read_text()
+            for current, other in moves.items():
+                self.assertIn(f"\t{current}\t", text)
+                text = text.replace(f"\t{current}\t", f"\t{other}\t")
+            receipt.write_text(text)
 
     def test_identical_unrecorded_files_are_adopted_without_replace(self) -> None:
         older, newer = self.fixture(FIRST), self.fixture(SECOND)
@@ -753,21 +577,20 @@ class InstallerTests(unittest.TestCase):
         self.assertEqual(path_snapshot(self.home), before)
         self.assertEqual(self.committed_heads(), heads)
 
-    def test_second_codex_profile_adopts_skills_the_first_one_moved(self) -> None:
-        newer, latest = self.fixture(SECOND), self.fixture("v1.2.0")
+    def test_second_codex_profile_adopts_skills_the_first_one_updated(self) -> None:
+        older, newer, latest = self.fixture(FIRST), self.fixture(SECOND), self.fixture("v1.2.0")
         profiles = []
         for name in ("first", "second"):
             self.codex_home, self.state = self.home / f"{name} codex", self.root / f"{name} state"
             self.env.update(CODEX_HOME=str(self.codex_home), XDG_STATE_HOME=str(self.state))
-            _, old_files = self.old_codex_skills(name)
-            profiles.append((self.codex_home, self.state, old_files))
-        for codex, state, old_files in profiles:
+            self.install(older, target="codex")
+            profiles.append((self.codex_home, self.state))
+        for codex, state in profiles:
             self.codex_home, self.state = codex, state
             self.env.update(CODEX_HOME=str(codex), XDG_STATE_HOME=str(state))
             before, heads = path_snapshot(self.home), self.committed_heads()
             self.install(newer, target="codex")
             self.install(newer, "--check", target="codex")
-            self.assertFalse([path for path in old_files if path.exists()])
         # The second profile found the shared files in place and recorded them.
         adopted, adopted_heads = path_snapshot(self.home), self.committed_heads()
         self.install(latest, target="codex")
@@ -780,10 +603,12 @@ class InstallerTests(unittest.TestCase):
         self.assertEqual(self.committed_heads(), heads)
 
     def test_interruption_midway_through_retirement_recovers_and_rolls_back(self) -> None:
-        _, old_files = self.old_codex_skills()
+        older = self.fixture(FIRST, skills=("coding-agent-team", "multi-story-coding", "repo-health-audit"))
         newer = self.fixture(SECOND)
+        self.install(older)
         before, heads = path_snapshot(self.home), self.committed_heads()
-        ordered = sorted(old_files)
+        ordered = sorted(path for path in self.staged_paths(older[2], "codex")
+                         if path.is_relative_to(self.skill_base("codex")))
         middle = ordered[len(ordered) // 2]
         with self.paused_install(newer, self.pause_after_removal(middle)):
             remaining = [path for path in ordered if path.exists()]
@@ -793,20 +618,19 @@ class InstallerTests(unittest.TestCase):
         recovered = self.install(newer, target="codex")
         self.assertIn("Recovered pending installation", recovered.stderr)
         self.install(newer, "--check", target="codex")
-        self.assertFalse([path for path in old_files if path.exists()])
+        self.assertFalse([path for path in ordered if path.exists()])
         self.install(newer, "--rollback", target="codex", local_bundle=False)
         self.assertEqual(path_snapshot(self.home), before)
         self.assertEqual(self.committed_heads(), heads)
 
-    def test_interrupted_move_from_the_old_codex_root_recovers(self) -> None:
-        _, old_files = self.old_codex_skills()
+    def test_recovery_covers_a_client_the_next_run_does_not_select(self) -> None:
         newer = self.fixture(SECOND)
+        self.install(self.fixture(FIRST))
         before = path_snapshot(self.home)
         role = self.role_base("codex") / "code_worker.toml"
         with self.paused_install(newer, self.mock_move(role, fault="block")):
-            self.assertTrue((self.skill_base("codex") / "coding-team/SKILL.md").is_file())
-            self.assertTrue(all(path.is_file() for path in old_files))
-        # Recovery must first restore the old layout, whatever is installed next.
+            self.assertEqual(role.read_bytes(), newer[2]["codex/agents/code_worker.toml"])
+        # Recovery must first restore Codex, whatever is installed next.
         recovered = self.install(newer, "--rollback", target="claude", local_bundle=False)
         self.assertIn("Recovered pending installation", recovered.stderr)
         codex = {name: node for name, node in before.items() if not name.startswith("custom claude")}
@@ -814,11 +638,10 @@ class InstallerTests(unittest.TestCase):
                           if not name.startswith("custom claude")}, codex)
         self.install(newer, target="codex")
         self.install(newer, "--check", target="codex")
-        self.assertFalse([path for path in old_files if path.exists()])
 
-    def test_unmanaged_skill_in_the_old_codex_root_is_a_named_conflict(self) -> None:
+    def test_unmanaged_skill_in_the_codex_profile_is_a_named_conflict(self) -> None:
         release = self.fixture(FIRST)
-        copy = self.put(self.skill_base("codex", legacy=True) / "coding-team/SKILL.md",
+        copy = self.put(self.skill_base("codex", profile=True) / "coding-team/SKILL.md",
                         "---\nname: coding-team\n---\nPersonal copy\n")
         for arguments in ((), ("--replace",)):
             message = self.refused(release, *arguments, target="codex")
@@ -826,11 +649,11 @@ class InstallerTests(unittest.TestCase):
         copy.unlink()  # An empty leftover directory declares nothing.
         self.install(release, target="codex")
         self.assert_installed(release[2], "codex")
-        self.assertEqual(list(self.skill_base("codex", legacy=True).rglob("*.md")), [])
+        self.assertEqual(list(self.skill_base("codex", profile=True).rglob("*.md")), [])
 
     def test_nameless_skill_counts_under_its_directory_name(self) -> None:
         release = self.fixture(FIRST)
-        root = self.skill_base("codex", legacy=True)
+        root = self.skill_base("codex", profile=True)
         unrelated = self.put(root / "my-notes/SKILL.md", "No frontmatter here\n")
         for text in ("Old copy without frontmatter\n", "---\ndescription: No name\n---\nOld copy\n"):
             with self.subTest(text=text):
@@ -844,39 +667,38 @@ class InstallerTests(unittest.TestCase):
         self.install(release, target="codex")
         self.assertEqual(unrelated.read_text(), "No frontmatter here\n")
 
-    def explorer_fixture(self, version: str, *, predecessor: bool = False) -> tuple[Path, Path, dict[str, bytes]]:
+    def explorer_fixture(self, version: str) -> tuple[Path, Path, dict[str, bytes]]:
         role = f'name = "context_explorer"\nmodel = "gpt-6-luna"\n# {version}\n'
         row = b"codex\tcontext_explorer\tgpt-6-luna\tmedium\tExplore context\n"
-        return self.fixture(version, predecessor=predecessor, extra={
+        return self.fixture(version, extra={
             "roles.tsv": self.payload(version, SKILLS)["roles.tsv"] + row,
             "codex/agents/context_explorer.toml": role.encode(),
         })
 
-    def test_recorded_old_explorer_filename_is_replaced(self) -> None:
-        self.install(self.explorer_fixture(FIRST, predecessor=True), target="codex")
+    def test_recorded_role_under_another_filename_is_replaced(self) -> None:
+        self.install(self.explorer_fixture(FIRST), target="codex")
         current = self.role_base("codex") / "context_explorer.toml"
-        old = current.with_name("context-explorer.toml")
-        self.record_at_old_paths({current: old})
-        self.move_state()
+        other = current.with_name("renamed.toml")
+        self.record_at_other_paths({current: other})
         before = path_snapshot(self.home)
         newer = self.explorer_fixture(SECOND)
         for scope in ((), ("--roles-only",)):
             with self.subTest(scope=scope):
                 self.install(newer, *scope, target="codex")
                 self.install(newer, "--check", *scope, target="codex")
-                self.assertFalse(old.exists())
+                self.assertFalse(other.exists())
                 self.assertEqual(current.read_bytes(), newer[2]["codex/agents/context_explorer.toml"])
                 self.install(newer, "--rollback", target="codex", local_bundle=False)
                 self.assertEqual(path_snapshot(self.home), before)
 
-    def test_unmanaged_old_explorer_filename_is_a_named_conflict(self) -> None:
+    def test_unmanaged_role_under_another_filename_is_a_named_conflict(self) -> None:
         release = self.explorer_fixture(FIRST)
-        old = self.put(self.role_base("codex") / "context-explorer.toml",
-                       release[2]["codex/agents/context_explorer.toml"].decode())
+        other = self.put(self.role_base("codex") / "renamed.toml",
+                         release[2]["codex/agents/context_explorer.toml"].decode())
         for scope in ((), ("--roles-only",), ("--replace",)):
             with self.subTest(scope=scope):
                 message = self.refused(release, *scope, target="codex")
-                self.assertIn(f"Duplicate agents name context_explorer at {old}", message)
+                self.assertIn(f"Duplicate agents name context_explorer at {other}", message)
 
     def test_update_refuses_local_managed_edits_and_rollback_preserves_later_edits(self) -> None:
         older = self.fixture(FIRST)
@@ -1344,8 +1166,8 @@ exec "$AGENTS_TEST_REAL_AWK" "$@"
                     declared_role.unlink()
 
         native_skill = "coding-team/SKILL.md"
-        copy = self.put(self.skill_base("codex", legacy=True) / native_skill,
-                        "---\nname: coding-team\n---\nOld root copy\n")
+        copy = self.put(self.skill_base("codex", profile=True) / native_skill,
+                        "---\nname: coding-team\n---\nCopy in the Codex profile\n")
         self.put(self.skill_base("codex") / native_skill, "Additional copy\n")
         self.assertIn(f"Duplicate skills name coding-team at {copy}",
                       self.refused(release, "--replace", target="codex"))

@@ -84,21 +84,6 @@ normalize_path() (
     printf '%s\n' "$norm"
 )
 
-quote_path() (
-    rest=$1
-    quoted=
-    while :; do
-        case $rest in
-            *\'*)
-                quoted="$quoted${rest%%\'*}'\\''"
-                rest=${rest#*\'}
-                ;;
-            *) break ;;
-        esac
-    done
-    printf "'%s'\n" "$quoted$rest"
-)
-
 safe_dir() (
     check_dir=$1
     while [ "$check_dir" != / ] && [ -n "$check_dir" ]; do
@@ -241,9 +226,9 @@ load_target_root() {
         codex)
             codex_home=$(normalize_path "${CODEX_HOME:-$home_dir/.codex}") || return 1
             codex_skills="$home_dir/.agents/skills"
-            # Codex still reads this root. Older releases installed skills there,
-            # so recorded files can be retired or restored but never added.
-            codex_old_skills="$codex_home/skills"
+            # Codex also reads this root, so a copy there is a duplicate. This
+            # installer never writes to it.
+            codex_profile_skills="$codex_home/skills"
             ;;
         claude)
             claude_home=$(normalize_path "${CLAUDE_CONFIG_DIR:-$home_dir/.claude}") || return 1
@@ -303,40 +288,11 @@ state_home=$(normalize_path "${XDG_STATE_HOME:-$home_dir/.local/state}")
 state_dir=$(normalize_path "$state_home/agent-crew")
 safe_dir "$state_dir"
 
-# Releases before v2.0.0 kept receipts and backups under another name. Stop
-# before reading a profile, and leave moving the recovery store to the user.
-old_state_dir=$(normalize_path "$state_home/belevtsev-agents")
-safe_file "$old_state_dir/heads.tsv"
-safe_file "$old_state_dir/pending"
-if [ -f "$old_state_dir/pending" ]; then
-    die "An installation from before v2.0.0 is unfinished in $old_state_dir. Repeat its command with the installer that started it, then run this installer again."
-elif [ -s "$old_state_dir/heads.tsv" ]; then
-    safe_file "$state_dir/heads.tsv"
-    safe_file "$state_dir/pending"
-    if [ -s "$state_dir/heads.tsv" ] || [ -f "$state_dir/pending" ]; then
-        note "Installation state exists in both $old_state_dir and $state_dir."
-        die "Do not move or merge them. Run the older installer that wrote $old_state_dir with --rollback for the same targets, then run this installer again."
-    fi
-    # Print resolved paths. The user's shell can lack the variables this
-    # process received, and the default location can hold another profile.
-    if [ -e "$state_dir" ]; then
-        # A refused or fully rolled back run leaves this directory behind.
-        # Moving the old state now would nest it, so clear the name first.
-        aside="$state_dir.inactive"
-        number=0
-        while [ -e "$aside" ] || [ -L "$aside" ]; do
-            number=$((number + 1))
-            aside="$state_dir.inactive.$number"
-        done
-        note "$state_dir holds no active installation, but its name is needed for the installation state in $old_state_dir. Set it aside with this command, then run this installer again for the next step. Any private backups stay in the renamed directory."
-        note "mv $(quote_path "$state_dir") $(quote_path "$aside")"
-    else
-        note "The installation state from before v2.0.0 is in $old_state_dir. Move it with this command, then run this installer again."
-        note "mv $(quote_path "$old_state_dir") $(quote_path "$state_dir")"
-    fi
-    die "No files updated."
-elif [ -d "$old_state_dir" ]; then
-    note "No active installation uses the old state directory. Any private backups remain in $old_state_dir."
+# Releases before v2.0.0 kept their receipts here. Without them the installed
+# files would look like the user's own, so stop before reading a profile.
+old_state_dir="$state_home/belevtsev-agents"
+if [ -e "$old_state_dir/pending" ] || [ -L "$old_state_dir/pending" ] || [ -s "$old_state_dir/heads.tsv" ]; then
+    die "$old_state_dir records an installation from before v2.0.0, which this release cannot update or roll back. Run the v2.2.2 installer for it first and follow its instructions: https://github.com/belevtsev/agent-crew/releases/tag/v2.2.2. No files updated."
 fi
 
 for required in awk cmp find mktemp sort tar; do
@@ -511,8 +467,7 @@ is_preference() {
     case $1 in
         codex) [ "$2" = "$codex_home/config.toml" ] ;;
         claude) [ "$2" = "$claude_home/settings.json" ] ||
-                [ "$2" = "$claude_home/rules/agent-crew.md" ] ||
-                [ "$2" = "$claude_home/rules/belevtsev-agents.md" ] ;;
+                [ "$2" = "$claude_home/rules/agent-crew.md" ] ;;
         *) return 1 ;;
     esac
 }
@@ -525,7 +480,7 @@ validate_destination() (
     case $1 in
         codex)
             case $2 in
-                "$codex_home"/agents/*.toml|"$codex_skills"/*/*|"$codex_old_skills"/*/*) ;;
+                "$codex_home"/agents/*.toml|"$codex_skills"/*/*) ;;
                 *) die "Managed path is outside the current Codex profile: $2" ;;
             esac
             ;;
@@ -622,8 +577,8 @@ build_wanted() {
                 skills_dir=$codex_skills
                 if [ "$roles_only" = no ]; then
                     scan_names "$codex_skills" skills >> "$scan_skills"
-                    if [ "$codex_old_skills" != "$codex_skills" ]; then
-                        scan_names "$codex_old_skills" skills >> "$scan_skills"
+                    if [ "$codex_profile_skills" != "$codex_skills" ]; then
+                        scan_names "$codex_profile_skills" skills >> "$scan_skills"
                     fi
                 fi
                 ;;
@@ -719,8 +674,7 @@ merge_settings() (
 )
 
 # The rule is recorded only when written. Plain installs and balanced no-ops
-# can advance a client's head without recording a new rule digest. A recorded
-# removal is "-", so a rule that returns to that path counts as an edit.
+# can advance a client's head without recording a new rule digest.
 installed_rule_digest() (
     rule_head=$(head_for claude "$workspace/heads") || exit 1
     visited=' '
@@ -731,7 +685,7 @@ installed_rule_digest() (
         safe_file "$rule_txn/operations.tsv" || exit 1
         installed_digest=$(awk -F "$tab" -v path="$1" '
             $2 == "claude" && $3 == path {
-                if (seen++ || NF != 5 || ($5 != "-" && (length($5) != 64 || $5 ~ /[^a-f0-9]/))) bad=1
+                if (seen++ || NF != 5 || length($5) != 64 || $5 ~ /[^a-f0-9]/) bad=1
                 digest=$5
             }
             END {if (bad) exit 1; if (seen) print digest}
@@ -782,22 +736,6 @@ stage_preference() (
     printf '%s\t%s\t%s\t%s\t%s\n' "$client" "$destination" "$prior" "$desired" "$result" >> "$workspace/preferences"
 )
 
-# Releases before v2.0.0 wrote the rule under another name. Leaving it active
-# beside the current rule would give Claude two delegation lists.
-retire_old_rule() (
-    destination="$claude_home/rules/belevtsev-agents.md"
-    validate_destination claude "$destination" || exit 1
-    prior=$(file_hash "$destination") || exit 1
-    [ "$prior" != - ] || exit 0
-    if [ "$mode" = install ] && [ "$replace" = no ]; then
-        installed_digest=$(installed_rule_digest "$destination") || exit 1
-        if [ "$prior" != "$installed_digest" ]; then
-            check_replace "Old Claude delegation rule differs" "$destination"
-        fi
-    fi
-    printf 'claude\t%s\t%s\t-\t-\n' "$destination" "$prior" >> "$workspace/preferences"
-)
-
 prepare_preferences() {
     : > "$workspace/preferences"
     [ "$balanced" = yes ] || return 0
@@ -807,7 +745,6 @@ prepare_preferences() {
             claude)
                 stage_preference claude claude.json "$claude_home/settings.json"
                 stage_preference claude claude-rules.md "$claude_home/rules/agent-crew.md"
-                retire_old_rule
                 ;;
         esac
     done
@@ -1293,11 +1230,7 @@ recover_pending() (
             continue
         fi
         stage_file=$(staging_name "$op_dest" "$pending_id" "$op_index") || exit 1
-        # A moved journal can come from a release before v2.0.0. Its staged
-        # copy used another name and can hold private settings.
-        old_stage_file="${op_dest%/*}/.belevtsev-agents.$pending_id.$op_index"
-        if ! safe_file "$stage_file" || ! rm -f "$stage_file" ||
-            ! safe_file "$old_stage_file" || ! rm -f "$old_stage_file"; then
+        if ! safe_file "$stage_file" || ! rm -f "$stage_file"; then
             recovery_failed=yes
             continue
         fi

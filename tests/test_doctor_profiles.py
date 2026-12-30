@@ -83,31 +83,31 @@ class DoctorProfiles(unittest.TestCase):
         self.assertLess(len(self.script), 128 * 1024)
         self.assertEqual(before, path_snapshot(self.home))
 
-    def test_old_explorer_filename_is_not_the_managed_role(self):
+    def test_role_under_another_filename_is_not_the_managed_role(self):
         current = self.codex / "agents/context_explorer.toml"
-        old = current.with_name("context-explorer.toml")
-        current.rename(old)
-        for skills in ("current", "old root"):
+        other = current.with_name("renamed.toml")
+        current.rename(other)
+        for skills in ("current", "profile root"):
             with self.subTest(skills=skills):
                 self.doctor("codex", "WARN [codex] ROLE_MISSING - context_explorer")
             if skills == "current":
                 self.skills.rename(self.codex / "skills")
-        shutil.copyfile(old, current)
+        shutil.copyfile(other, current)
         self.doctor("codex", "ERROR [codex] ROLE_DUPLICATE - context_explorer")
 
-    def test_skills_only_in_the_old_codex_root_are_missing(self):
-        old = self.codex / "skills"
-        self.skills.rename(old)
+    def test_skills_only_in_the_codex_profile_are_missing(self):
+        profile = self.codex / "skills"
+        self.skills.rename(profile)
         output = self.doctor("codex", "WARN [codex] SKILL_MISSING - archify, clarify, coding-team")
         self.assertNotIn("PASS [codex] SKILLS", output)
-        shutil.copytree(old, self.skills)
+        shutil.copytree(profile, self.skills)
         self.doctor("codex", "ERROR [codex] SKILL_DUPLICATE - clarify")
 
-    def test_leftovers_in_the_old_codex_root_are_ignored(self):
-        old = self.codex / "skills"
-        (old / "clarify").mkdir(parents=True)  # Retirement removes files and leaves directories.
-        (old / "archify").write_text(PRIVATE)
-        (old / "team-audit").symlink_to(self.home / PRIVATE)
+    def test_leftovers_in_the_codex_profile_are_ignored(self):
+        profile = self.codex / "skills"
+        (profile / "clarify").mkdir(parents=True)  # Retirement removes files and leaves directories.
+        (profile / "archify").write_text(PRIVATE)
+        (profile / "team-audit").symlink_to(self.home / PRIVATE)
         self.doctor("codex", "PASS [codex] SKILLS")
 
     def test_nameless_skill_counts_under_its_directory_name(self):
@@ -134,18 +134,6 @@ class DoctorProfiles(unittest.TestCase):
             with self.subTest(value=value):
                 other.write_text(f"---\nname: {value}\n---\n")
                 self.doctor("codex", "ERROR [codex] SKILL_DUPLICATE - clarify is")
-
-    def test_old_claude_rule_needs_a_balanced_rerun(self):
-        old = self.rule.with_name("belevtsev-agents.md")
-        self.rule.rename(old)
-        self.assertNotIn("CLAUDE_RULE", self.doctor("claude", "PASS [claude] MAIN_SETTINGS"))
-        output = self.doctor("claude", "WARN [claude] CLAUDE_RULE - The balanced delegation rule is missing",
-                             balanced=True)
-        self.assertIn("rules/belevtsev-agents.md", output)
-        shutil.copyfile(old, self.rule)
-        self.doctor("claude", "PASS [claude] CLAUDE_RULE", "WARN [claude] CLAUDE_RULE", balanced=True)
-        old.unlink()
-        self.doctor("claude", "PASS [claude] CLAUDE_RULE", balanced=True)
 
     def test_ordinary_yaml_in_a_managed_role_reports_the_changed_field(self):
         role = self.claude / "agents/coder.md"

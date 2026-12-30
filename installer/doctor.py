@@ -176,13 +176,6 @@ def _check_mcp(client, home, root, data, report):
 
 
 def _check_claude_rule(root, expected, report):
-    old = "belevtsev-agents.md"  # The name before v2.0.0.
-    try:
-        with _directory(root / "rules") as fd:
-            os.stat(old, dir_fd=fd, follow_symlinks=False)
-        report("WARN", "CLAUDE_RULE", f"The old rules/{old} is still active. Rerun the installer with --balanced to replace it.")
-    except OSError:
-        pass  # Absent, or unreadable along with the current rule below.
     try:
         text = _read_profile_file(root / "rules/agent-crew.md")
     except FileNotFoundError:

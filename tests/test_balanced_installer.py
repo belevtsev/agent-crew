@@ -95,33 +95,6 @@ class BalancedInstallerTests(BalancedFixture):
         self.assertIn(f"Claude delegation rule differs at {self.claude_rule}", refusal.stderr)
         self.assertEqual((path_snapshot(self.home), path_snapshot(self.state)), before)
 
-    def test_rolled_back_current_state_does_not_strand_an_old_installation(self) -> None:
-        self.install(release=self.upgrade)
-        self.install("--rollback", release=self.upgrade)
-        self.assertEqual(self.heads.read_bytes(), b"")
-        self.upgrade_past_inactive_state("agent-crew.inactive")
-
-    def test_balanced_refuses_an_edited_or_unrecorded_old_rule(self) -> None:
-        old = self.predecessor()
-        for recorded in (True, False):
-            with self.subTest(recorded=recorded):
-                self.install(target="claude", balanced=recorded, release=old)
-                self.move_state()
-                personal = b"# Personal delegation notes\n"
-                self.old_rule.parent.mkdir(exist_ok=True)
-                self.old_rule.write_bytes(personal)
-                before = path_snapshot(self.home), path_snapshot(self.state)
-                refusal = self.install(target="claude", release=self.upgrade, success=False)
-                self.assertIn(f"Claude delegation rule differs at {self.old_rule}", refusal.stderr)
-                self.assertEqual((path_snapshot(self.home), path_snapshot(self.state)), before)
-
-                self.install("--replace", target="claude", release=self.upgrade)
-                self.assertFalse(self.old_rule.exists())
-                self.install("--rollback", target="claude", release=self.upgrade)
-                self.assertEqual(path_snapshot(self.home), before[0])
-                shutil.rmtree(self.claude_home)
-                shutil.rmtree(self.state / "agent-crew")
-
     def test_codex_only_does_not_access_unselected_claude_profile(self) -> None:
         self.env["CLAUDE_CONFIG_DIR"] = "unrelated relative Claude path"
         self.install(target="codex")

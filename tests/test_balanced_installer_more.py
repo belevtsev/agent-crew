@@ -167,73 +167,25 @@ class BalancedInstallerMoreTests(BalancedFixture):
         self.install("--rollback", target="claude", release=release)
         self.assertEqual(self.claude_rule.read_bytes(), edited)
 
-    def test_balanced_replaces_an_untouched_old_rule_and_plain_leaves_it(self) -> None:
-        release, rule = self.release_with_changed_rule()
-        self.install(release=self.predecessor())
-        self.assertTrue(self.old_rule.is_file())
-        self.assertFalse(self.claude_rule.exists())
-        self.move_state()
-        original = self.old_rule.read_bytes()
-
-        self.install(balanced=False, release=self.upgrade)
-        self.install("--check", balanced=False, release=self.upgrade)
-        self.assertEqual(self.old_rule.read_bytes(), original)
-        self.assertFalse(self.claude_rule.exists())
-
-        before, heads = path_snapshot(self.home), self.heads.read_bytes()
-        stale = self.install("--check", release=release, success=False)
-        self.assertIn(str(self.old_rule), stale.stderr)
-        preview = self.install("--dry-run", release=release).stdout.splitlines()
-        self.assertIn(f"remove\t{self.old_rule}", preview)
-        self.assertIn(f"install\t{self.claude_rule}", preview)
+    def test_balanced_leaves_a_rule_from_before_v2_0_0_alone(self) -> None:
+        old_rule = self.claude_rule.with_name("belevtsev-agents.md")
+        self.install(target="claude", balanced=False)
+        self.put(old_rule, "# Rule from an earlier release\n")
+        before = path_snapshot(self.home)
+        self.install(target="claude")
+        self.install("--check", target="claude")
+        self.assertTrue(self.claude_rule.is_file())
+        self.assertEqual(old_rule.read_bytes(), b"# Rule from an earlier release\n")
+        self.install("--rollback", target="claude")
         self.assertEqual(path_snapshot(self.home), before)
 
-        self.install(release=release)
-        self.assertEqual(self.claude_rule.read_bytes(), rule)
-        self.assertFalse(self.old_rule.exists())
-        self.install("--check", release=release)
-        applied = path_snapshot(self.home), path_snapshot(self.state)
-        self.install(release=release)
-        self.assertEqual((path_snapshot(self.home), path_snapshot(self.state)), applied)
-        self.install("--rollback", release=release)
-        self.assertEqual(path_snapshot(self.home), before)
-        self.assertEqual(self.heads.read_bytes(), heads)
-
-    def test_locks_only_current_state_does_not_strand_an_old_installation(self) -> None:
-        self.put(self.codex_config, "[broken")
-        self.use_python()
-        self.install(release=self.upgrade, success=False)
-        self.codex_config.unlink()
-        self.assertEqual(set(path_snapshot(self.state / "agent-crew")), {"locks"})
-        # Earlier directories that were set aside must survive.
-        kept = [self.state / name for name in ("agent-crew.inactive", "agent-crew.inactive.1")]
-        for directory in kept:
-            self.put(directory / "backup", "Earlier private backup\n")
-        before = [path_snapshot(directory) for directory in kept]
-        self.upgrade_past_inactive_state("agent-crew.inactive.2")
-        self.assertEqual([path_snapshot(directory) for directory in kept], before)
-
-    def test_old_rule_that_returns_after_its_recorded_removal_is_a_conflict(self) -> None:
-        self.install(target="claude", release=self.predecessor())
-        self.move_state()
-        original = self.old_rule.read_bytes()
-        self.install(target="claude", release=self.upgrade)
-        self.assertFalse(self.old_rule.exists())
-        self.old_rule.write_bytes(original)
-        before = path_snapshot(self.home), path_snapshot(self.state)
-        refusal = self.install(target="claude", release=self.upgrade, success=False)
-        self.assertIn(f"Claude delegation rule differs at {self.old_rule}", refusal.stderr)
-        self.assertNotIn("history", refusal.stderr)
-        self.assertEqual((path_snapshot(self.home), path_snapshot(self.state)), before)
-
-        # A different rule there is a later edit, which rollback must not overwrite.
-        self.old_rule.write_bytes(b"# Mine now\n")
-        message = self.refused_rollback("--replace", "--target", "claude")
-        self.assertIn(f"Preferences changed after installation: {self.old_rule}", message)
-        self.old_rule.write_bytes(original)
-        self.install("--replace", target="claude", release=self.upgrade)
-        self.assertFalse(self.old_rule.exists())
-        self.install("--check", target="claude", release=self.upgrade)
+        # A record that names that rule cannot be rolled back, and nothing changes.
+        self.install(target="claude")
+        head = self.heads.read_text().split()[1]
+        operations = self.heads.parent / head / "operations.tsv"
+        operations.write_text(operations.read_text().replace(str(self.claude_rule), str(old_rule)))
+        self.assertIn(f"Managed path is outside the current Claude profile: {old_rule}",
+                      self.refused_rollback("--replace", "--target", "claude"))
 
     def test_claude_only_does_not_access_unselected_codex_profile(self) -> None:
         self.env["CODEX_HOME"] = "unrelated relative Codex path"
