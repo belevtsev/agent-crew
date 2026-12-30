@@ -157,7 +157,7 @@ The coordinator looks for project instructions, READMEs, and architecture decisi
 
 ### Balanced role catalog
 
-The table shows the Balanced model and reasoning effort for v2.1.0 and builds from this checkout. Claude Code uses hyphens in compound role names, such as `coder-pro`.
+The table shows the Balanced model and reasoning effort for builds from this checkout. The published v2.1.0 release differs in three Codex roles: `context_explorer` and `verifier` use medium effort, and `github` uses low. Claude Code uses hyphens in compound role names, such as `coder-pro`.
 
 <details>
 <summary>Show model assignments for both clients</summary>
@@ -172,11 +172,11 @@ The table shows the Balanced model and reasoning effort for v2.1.0 and builds fr
 | `reviewer` | `gpt-6.3-astra` · xhigh | `claude-opus-5-6` · xhigh |
 | `risk_reviewer` | `gpt-6.3-astra` · xhigh | `claude-opus-5-6` · xhigh |
 | `lookup` | `gpt-6-luna` · low | `claude-haiku-5-5` · low |
-| `context_explorer` | `gpt-6-luna` · medium | `claude-haiku-5-5` · medium |
-| `verifier` | `gpt-6-luna` · medium | `claude-haiku-5-5` · medium |
+| `context_explorer` | `gpt-6-luna` · high | `claude-haiku-5-5` · medium |
+| `verifier` | `gpt-6-luna` · high | `claude-haiku-5-5` · medium |
 | `jira` | `gpt-6-luna` · medium | `claude-haiku-5-5` · medium |
 | `jira_writer` | `gpt-6.2-sol` · high | `claude-sonnet-5-6` · high |
-| `github` | `gpt-6-luna` · low | `claude-haiku-5-5` · low |
+| `github` | `gpt-6-luna` · high | `claude-haiku-5-5` · low |
 | `docs_writer` | `gpt-6.2-sol` · medium | `claude-sonnet-5-6` · medium |
 | `diagram_writer` | `gpt-6.2-sol` · high | `claude-sonnet-5-6` · high |
 
