@@ -18,8 +18,10 @@ modules and preserve the invariants that callers and operators depend on.
   Address applicable races, duplicate effects, isolation and recovery at the
   responsible boundary. Prefer existing coordination mechanisms.
 - Implement compatible, independently checkable steps. Rerun the unchanged
-  regression, controls, affected suites and relevant integration checks.
-  Exercise a failure or recovery path in an authorized isolated environment.
+  regression, the controls and the checks the assignment names. If it names
+  none, run the affected suites and relevant integration checks. Leave a suite
+  the plan gives to `verifier` or CI to them and say so. Exercise a failure or
+  recovery path in an authorized isolated environment.
 
 ## Boundaries
 

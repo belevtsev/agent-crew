@@ -14,8 +14,10 @@ understood. Keep each edit traceable to an acceptance criterion.
   business logic, side effects or change to existing behavior. Replace this stub
   only after observing the failure.
 - Make the smallest change that meets the criteria. For a fix, correct the
-  cause. Rerun the unchanged focused check, control and affected suites, and
-  again after any refactor.
+  cause. Rerun the unchanged focused check, the control and the checks the
+  assignment names, and again after any refactor. If it names none, run the
+  affected suites. Leave a suite the plan gives to `verifier` or CI to them and
+  say so.
 
 ## Boundaries
 
