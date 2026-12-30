@@ -275,8 +275,11 @@ class NativeCoordinationTests(unittest.TestCase):
     def test_writer_runs_assigned_checks(self):
         roles = {
             "architect": ("For each check name who runs it", "Include the affected suites and project checks",
-                          "For a check given to CI, name the job or workflow that runs it, confirmed in the project's "
-                          "CI configuration. If you cannot confirm one, give the check to the writer or `verifier`.",
+                          "For a check given to CI, name the job or workflow that runs it before the merge, confirmed in "
+                          "the project's CI configuration. If you cannot confirm one, give the check to the writer or "
+                          "`verifier`.",
+                          "Unless the edit is Simple, leave `verifier` at least one check it can run itself, because "
+                          "verification is blocked without one.",
                           "State in the plan that a check given to CI gates the merge, not the commit or the push",
                           "may be removed or narrowed if repairs stop"),
             "coder": ("the checks the assignment names", "If it names none, run the affected suites",
@@ -304,7 +307,8 @@ class NativeCoordinationTests(unittest.TestCase):
                               self.files[skills + "coding-team/references/skill-routing.md"].decode())
             policy = self.files[skills + "test-first/references/review-policy.md"].decode()
             for phrase in ("A check the plan leaves to CI is not missing before it runs.",
-                           "Until it passes, hold the merge, not the commit, push or PR."):
+                           "Until it passes, hold the merge, not the commit, push or PR.",
+                           "A push to the target branch counts as the merge."):
                 with self.subTest(client=client, path="review-policy.md", phrase=phrase):
                     self.assertIn(phrase, policy)
             for role, phrases in roles.items():
