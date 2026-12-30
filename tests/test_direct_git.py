@@ -8,6 +8,7 @@ import subprocess
 import tempfile
 import unittest
 
+from git_inputs import GUIDES, SCRIPTS, clients_to_run, git_inputs
 from tools import build
 
 
@@ -15,6 +16,9 @@ class DirectGitTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.payload = build.payload()
+        cls.inputs = git_inputs(cls.payload)
+        # For tests that take only these inputs from a client. A test that reads role text runs every client.
+        cls.once = clients_to_run(cls.inputs)
 
     def fixture(self, client):
         temp = tempfile.TemporaryDirectory(prefix="direct git ")
@@ -31,11 +35,10 @@ class DirectGitTests(unittest.TestCase):
         self.env = dict(HOME=temp.name, TMPDIR=temp.name, PATH=f"{trap}:{os.environ['PATH']}",
                         GIT_CONFIG_NOSYSTEM="1", message="approved changes")
         helper = trap / "candidate.sh"
-        helper.write_bytes(self.payload[f"{client}/skills/coding-team/scripts/candidate.sh"])
+        helper.write_bytes(self.inputs[client]["candidate.sh"])
         self.env["helper"] = str(helper)
-        guide = self.payload[f"{client}/skills/coding-team/references/direct-git.md"].decode()
-        steps = re.findall(r"```sh\n(.*?)\n```", guide, re.S)
-        self.commands = dict(zip(("definitions", "intake", "freeze", "check", "commit"), steps, strict=True))
+        self.commands = dict(zip(("definitions", "intake", "freeze", "check", "commit"),
+                                 self.inputs[client]["direct-git.md"], strict=True))
         self.git("init", "-q")
         self.git("config", "user.name", "Fixture")
         self.git("config", "user.email", "fixture@example.invalid")
@@ -56,8 +59,7 @@ class DirectGitTests(unittest.TestCase):
         return subprocess.check_output(["git", *args], cwd=self.repo, env=self.env, text=True)
 
     def diff(self, client, tree):
-        guide = self.payload[f"{client}/skills/coding-team/references/review.md"].decode()
-        command, = re.findall(r"```sh\n(.*?)\n```", guide, re.S)
+        command, = self.inputs[client]["review.md"]
         return subprocess.check_output(["sh", "-c", command], cwd=self.repo, text=True, stderr=subprocess.PIPE,
                                        env={**self.env, "tree": tree})
 
@@ -76,8 +78,29 @@ exit "$result"
             self.env["tree"] = run.stdout.strip()
         return run.stdout.strip()
 
+    def test_git_inputs_are_the_same_for_both_clients(self):
+        self.assertEqual(list(self.inputs), ["codex", "claude"])
+        for name in (*SCRIPTS, *GUIDES):
+            with self.subTest(name=name):
+                self.assertTrue(self.inputs["codex"][name])
+                self.assertEqual(self.inputs["claude"][name], self.inputs["codex"][name],
+                                 "The Git tests now repeat for each client. Rebalance tools/ci_scope.py.")
+        self.assertEqual(self.once, ["codex"])
+
+    def test_differing_inputs_run_every_client(self):
+        shared = {f"{client}/skills/coding-team/{folder}/{name}": b"Text.\n```sh\ntrue\n```\n"
+                  for client in build.PLATFORMS
+                  for folder, names in (("scripts", SCRIPTS), ("references", GUIDES)) for name in names}
+        self.assertEqual(clients_to_run(git_inputs(shared)), ["codex"])
+        for path in shared:
+            with self.subTest(path=path):
+                changed = {**shared, path: shared[path].replace(b"true", b"false")}
+                self.assertEqual(clients_to_run(git_inputs(changed)), ["codex", "claude"])
+        prose = "claude/skills/coding-team/references/review.md"
+        self.assertEqual(clients_to_run(git_inputs({**shared, prose: b"Other. " + shared[prose]})), ["codex"])
+
     def test_clean_intake_and_exact_commit_in_place(self):
-        for client in build.PLATFORMS:
+        for client in self.once:
             with self.subTest(client=client):
                 self.fixture(client)
                 before = self.index.read_bytes()
@@ -108,7 +131,7 @@ exit "$result"
                 self.assertEqual(self.git("status", "--porcelain"), "")
 
     def test_exact_file_and_directory_transitions(self):
-        for client in build.PLATFORMS:
+        for client in self.once:
             for to_directory in (False, True):
                 for reverse in (False, True):
                     with self.subTest(client=client, to_directory=to_directory, reverse=reverse):
@@ -143,7 +166,7 @@ exit "$result"
                         self.assertEqual(self.git("status", "--porcelain"), "")
 
     def test_reject_dirty_intake_or_inexact_selection(self):
-        for client in build.PLATFORMS:
+        for client in self.once:
             for problem in ("staged", "partial", "intent to add", "hidden", "extra", "directory", "unchanged",
                             "empty", "converted"):
                 with self.subTest(client=client, problem=problem):
@@ -182,7 +205,7 @@ exit "$result"
                         self.assertNotIn(blob, self.git("cat-file", "--batch-all-objects", "--batch-check"))
 
     def test_reject_ambiguous_paths_and_links(self):
-        for client in build.PLATFORMS:
+        for client in self.once:
             with self.subTest(client=client):
                 self.fixture(client)
                 before = self.index.read_bytes()
@@ -211,7 +234,7 @@ exit "$result"
                 self.assertEqual(self.index.read_bytes(), before)
 
     def test_replaced_base_cannot_hide_an_unapproved_file(self):
-        for client in build.PLATFORMS:
+        for client in self.once:
             with self.subTest(client=client):
                 self.fixture(client)
                 base = self.env["base"]
@@ -246,7 +269,7 @@ exit "$result"
                 self.assertEqual((self.repo / "app").read_text(), "approved")
 
     def test_history_overrides_introduced_after_freeze_hold_delivery(self):
-        for client in build.PLATFORMS:
+        for client in self.once:
             for problem in ("packed replacement", "custom replacement refs", "grafts", "custom grafts"):
                 with self.subTest(client=client, problem=problem):
                     self.fixture(client)
@@ -272,7 +295,7 @@ exit "$result"
                     self.assertEqual((self.repo / "app").read_text(), "approved")
 
     def test_commit_holds_on_operations_started_after_freeze(self):
-        for client in build.PLATFORMS:
+        for client in self.once:
             for name in ("MERGE_HEAD", "CHERRY_PICK_HEAD", "REVERT_HEAD", "REBASE_HEAD",
                          "rebase-merge", "rebase-apply", "sequencer", "BISECT_START",
                          "index.lock", "HEAD.lock"):
@@ -296,7 +319,7 @@ exit "$result"
                         self.assertEqual(marker.read_text(), self.env["base"] + "\n")
 
     def test_commit_uses_intended_named_branch_and_its_hook(self):
-        for client in build.PLATFORMS:
+        for client in self.once:
             with self.subTest(client=client):
                 self.fixture(client)
                 self.git("switch", "-qc", "task")
@@ -324,7 +347,7 @@ exit "$result"
                 self.assertEqual(self.git("diff", "--cached", "--name-only"), "")
 
     def test_missing_guard_inputs_hold_before_staging(self):
-        for client in build.PLATFORMS:
+        for client in self.once:
             with self.subTest(client=client):
                 self.fixture(client)
                 (self.repo / "app").write_text("change")
@@ -342,7 +365,7 @@ exit "$result"
 
     def test_freeze_needs_no_write_access_to_git(self):
         # Codex workspace-write keeps .git read-only.
-        for client in build.PLATFORMS:
+        for client in self.once:
             with self.subTest(client=client):
                 self.fixture(client)
                 (self.repo / "app").write_text("new")
@@ -360,7 +383,7 @@ exit "$result"
                 self.assertEqual(sorted((self.repo / ".git").rglob("*")), before)
 
     def test_private_index_never_creates_shared_indexes_or_uses_checkout_for_scratch(self):
-        for client in build.PLATFORMS:
+        for client in self.once:
             with self.subTest(client=client):
                 self.fixture(client)
                 metadata = self.repo / ".git"
@@ -383,7 +406,7 @@ exit "$result"
                 self.assertFalse((self.repo / "objects").exists())
 
     def test_ordinary_projects_can_freeze_and_commit(self):
-        for client in build.PLATFORMS:
+        for client in self.once:
             for kind in ("ignored dependencies", "submodule", "converted line endings", "unsorted names"):
                 with self.subTest(client=client, kind=kind):
                     self.fixture(client)
@@ -409,7 +432,7 @@ exit "$result"
                     self.assertEqual(self.git("status", "--porcelain"), "")
 
     def test_follow_up_covers_earlier_uncommitted_work(self):
-        for client in build.PLATFORMS:
+        for client in self.once:
             with self.subTest(client=client):
                 self.fixture(client)
                 (self.repo / "app").write_text("first")
@@ -422,7 +445,7 @@ exit "$result"
                 self.assertEqual(self.git("status", "--porcelain"), "")
 
     def test_edit_with_the_index_timestamp_is_seen(self):
-        for client in build.PLATFORMS:
+        for client in self.once:
             with self.subTest(client=client):
                 self.fixture(client)
                 app = self.repo / "app"
@@ -438,7 +461,7 @@ exit "$result"
                 self.assertIn("+same", self.diff(client, self.env["tree"]))
 
     def test_rejected_commit_can_be_fixed_and_retried(self):
-        for client in build.PLATFORMS:
+        for client in self.once:
             with self.subTest(client=client):
                 self.fixture(client)
                 self.paths = ("app", "new", "obsolete")
@@ -461,7 +484,7 @@ exit "$result"
                 self.assertEqual(self.git("status", "--porcelain"), "")
 
     def test_drift_and_git_errors_block_check_and_commit(self):
-        for client in build.PLATFORMS:
+        for client in self.once:
             for change in ("same status", "late file", "staging", "base", "git failure"):
                 with self.subTest(client=client, change=change):
                     self.fixture(client)
@@ -491,7 +514,7 @@ exit "$result"
                     self.assertEqual(self.index.read_bytes(), before)
 
     def test_hook_effects_hold_delivery_without_undoing_commit(self):
-        for client in build.PLATFORMS:
+        for client in self.once:
             for name, body in (("pre-commit", "git update-index --force-remove -- new"),
                                ("post-commit", "echo drift > config && git add config"),
                                ("post-commit", "echo drift > surprise"),
@@ -509,7 +532,7 @@ exit "$result"
                     self.assertEqual(self.git("rev-parse", "HEAD^").strip(), self.env["base"])
 
     def test_push_listing_names_every_unpublished_commit(self):
-        for client in build.PLATFORMS:
+        for client in self.once:
             for problem in ("deleted private branch", "separate push URL"):
                 with self.subTest(client=client, problem=problem):
                     self.push_fixture(client)
@@ -535,7 +558,7 @@ exit "$result"
     def push_fixture(self, client):
         self.fixture(client)
         self.scope = self.root / "push-scope.sh"
-        self.scope.write_bytes(self.payload[f"{client}/skills/coding-team/scripts/push-scope.sh"])
+        self.scope.write_bytes(self.inputs[client]["push-scope.sh"])
         self.destination = str(self.root / "public destination")
         self.git("init", "-q", "--bare", self.destination)
         self.git("remote", "add", "origin", self.destination)
@@ -558,7 +581,7 @@ exit "$result"
         return run.stdout.splitlines()
 
     def test_push_scope_uses_the_confirmed_branch_or_explicit_base(self):
-        for client in build.PLATFORMS:
+        for client in self.once:
             with self.subTest(client=client):
                 self.push_fixture(client)
                 base = self.env["base"]

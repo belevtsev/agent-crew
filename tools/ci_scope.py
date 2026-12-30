@@ -34,8 +34,8 @@ EXTRA = {
 # The slowest modules, balanced by macOS time. A module not named here runs in "rest".
 # The required checks fix the part names, which no longer describe the content.
 PARTS = {
-    "installer": ("test_balanced_installer", "test_release_workflows", "test_archify"),
-    "git": ("test_direct_git", "test_installer", "test_isolated_git"),
+    "installer": ("test_balanced_installer", "test_archify", "test_release_evidence", "test_doctor_profiles"),
+    "git": ("test_direct_git", "test_installer", "test_isolated_git", "test_release_gate", "test_doctor_mcp"),
 }
 
 

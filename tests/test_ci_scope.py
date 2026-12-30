@@ -112,8 +112,8 @@ class SelectionTests(unittest.TestCase):
 
     def test_parts_cover_every_module_once(self):
         expected = {
-            "installer": ["test_balanced_installer", "test_release_workflows", "test_archify"],
-            "git": ["test_direct_git", "test_installer", "test_isolated_git"],
+            "installer": ["test_balanced_installer", "test_archify", "test_release_evidence", "test_doctor_profiles"],
+            "git": ["test_direct_git", "test_installer", "test_isolated_git", "test_release_gate", "test_doctor_mcp"],
         }
         found = []
         for part in ("installer", "git", "rest"):
