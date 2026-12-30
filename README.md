@@ -157,7 +157,7 @@ The coordinator looks for project instructions, READMEs, and architecture decisi
 
 ### Balanced role catalog
 
-The table shows the Balanced model and reasoning effort for v2.1.0 and builds from this checkout. Claude Code uses hyphens in compound role names, such as `coder-pro`.
+The table shows the Balanced model and reasoning effort for builds from this checkout. The published v2.1.0 release differs in three Codex roles: `context_explorer` and `verifier` use medium effort, and `github` uses low. Claude Code uses hyphens in compound role names, such as `coder-pro`.
 
 <details>
 <summary>Show model assignments for both clients</summary>
