@@ -240,9 +240,10 @@ class BundleTests(unittest.TestCase):
                 self.assertNotIn("report options", review)
 
     def test_only_blockers_start_another_round(self):
-        mark = ("Mark each finding as a blocker or a follow-up. A defect in changed behavior with a concrete "
-                "failure scenario is always a blocker. The one exception is a defect that predates the change "
-                "and that the change neither causes nor exposes. Report it as a follow-up.")
+        mark = ("Mark each finding as a blocker or a follow-up. An unmet acceptance criterion or an unrequested "
+                "loss of a rule is always a blocker. So is a defect in changed behavior with a concrete failure "
+                "scenario, unless it predates the change and the change neither causes nor exposes it. Then report "
+                "it as a pre-existing follow-up.")
         for client in build.PLATFORMS:
             for role in ("reviewer", "risk_reviewer", "verifier"):
                 with self.subTest(client=client, role=role):
@@ -298,8 +299,8 @@ class BundleTests(unittest.TestCase):
         for client in build.PLATFORMS:
             for role in ("coder", "coder_pro"):
                 text = role_text(self.files, client, role)
-                for phrase in ("Before the final checks, reread the whole diff. Remove additions that no criterion, "
-                               "plan step or traced failure needs, and leftovers from earlier attempts. "
+                for phrase in ("Before the final checks, reread your own diff. Remove additions that no criterion, "
+                               "plan step, project rule or traced failure needs, and leftovers from earlier attempts. "
                                "Keep every case the criteria name.",
                                "Name any criterion you had to interpret and the reading you chose."):
                     with self.subTest(client=client, role=role, phrase=phrase):

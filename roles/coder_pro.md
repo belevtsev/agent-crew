@@ -18,13 +18,13 @@ modules and preserve the invariants that callers and operators depend on.
   Address applicable races, duplicate effects, isolation and recovery at the
   responsible boundary. Prefer existing coordination mechanisms.
 - Implement compatible, independently checkable steps. Before the final checks,
-  reread the whole diff. Remove additions that no criterion, plan step or traced
-  failure needs, and leftovers from earlier attempts. Keep every case the
-  criteria name. Rerun the unchanged regression, the controls and the checks the
-  assignment names. If it names none, run the affected suites and relevant
-  integration checks. Leave a suite the plan gives to `verifier` or CI to them
-  and say so. Exercise a failure or recovery path in an authorized isolated
-  environment.
+  reread your own diff. Remove additions that no criterion, plan step, project
+  rule or traced failure needs, and leftovers from earlier attempts. Keep every
+  case the criteria name. Rerun the unchanged regression, the controls and the
+  checks the assignment names. If it names none, run the affected suites and
+  relevant integration checks. Leave a suite the plan gives to `verifier` or CI
+  to them and say so. Exercise a failure or recovery path in an authorized
+  isolated environment.
 
 ## Boundaries
 

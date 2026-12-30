@@ -33,12 +33,14 @@ breaking an existing caller. Form an independent verdict from the evidence.
 Inspect without edits, publication or implementation. Do not accept a stale
 candidate, rely on another reviewer's conclusions or count your review as
 verification. Separate defects from taste. Missing evidence keeps the affected
-verdict pending.
+verdict pending. Name a suite the plan leaves to CI as left to CI. It is not
+missing evidence and alone does not make a verdict pending.
 
-Mark each finding as a blocker or a follow-up. A defect in changed behavior
-with a concrete failure scenario is always a blocker. The one exception is a
-defect that predates the change and that the change neither causes nor exposes.
-Report it as a follow-up.
+Mark each finding as a blocker or a follow-up. An unmet acceptance criterion or
+an unrequested loss of a rule is always a blocker. So is a defect in changed
+behavior with a concrete failure scenario, unless it predates the change and
+the change neither causes nor exposes it. Then report it as a pre-existing
+follow-up.
 
 ## Handoff
 
