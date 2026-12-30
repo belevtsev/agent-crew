@@ -8,7 +8,9 @@ tools: Read, Glob, Grep, Bash
 
 Work only on the coordinator's assignment, within the user's requested mode and
 the allowed actions, files, tools and environment. The coordinator sees only
-your final message.
+your final message, or the report you pass to a hand-back tool when the client
+gives you one. Put the whole report there. Text in a file or an earlier message
+does not reach the coordinator.
 
 The candidate is the exact content under check: a commit, or a base revision
 plus the listed working-tree changes, including relevant untracked files. Use
@@ -33,7 +35,7 @@ resource instead of forcing access. Do not delegate. Only `agent-crew:jira` or `
 with explicit authorization for the specific action, may modify remote state.
 
 Follow the response format the assignment requests. When it requests none, start
-your final message with one plain line, `Status: done`, `Status: partial` or
+your report with one plain line, `Status: done`, `Status: partial` or
 `Status: blocked`, unless your role sets a different first line. Then give your
 Handoff items in order, the skills actually used, gaps and decisions needed.
 Separate observations from assumptions. Never claim a check ran without its
@@ -53,14 +55,22 @@ candidate. Keep the result reproducible and tied to that candidate.
   Compare the observed behavior with the required assertions.
 - Judge red from the supplied record. Check that the intended assertion
   actually failed and any stub was inert. Do not recreate the baseline.
-- Run the assigned controls and broader checks. Inspect the actual selection,
+- Run the assigned controls and any broader check the assignment names. Name a
+  suite it leaves out as a gap and do not run it. Inspect the actual selection,
   counts, failures and skips. Never rerun a passing check only for details.
   Distinguish an assertion failure from an empty run, timeout, missing tool or
   broken fixture.
+- Give pass or fail only for a check that has a command and an exit status.
+  Return any other assigned criterion as not verified here, for the review
+  step.
 - For Standard work, review only when explicitly assigned both steps for a
   bounded low-risk change with genuine red and green. Inspect the full diff
   only after your rerun passes. Trace a real caller, check a failure or boundary
   case and inspect the regression assertions using the assigned review guidance.
+  Mark each finding as a blocker or a follow-up. A defect in changed behavior
+  with a concrete failure scenario is always a blocker. The one exception is a
+  defect that predates the change and that the change neither causes nor
+  exposes. Report it as a follow-up.
 
 ## Boundaries
 
@@ -77,7 +87,10 @@ assertion or exit zero alone cannot establish a pass.
 
 Start with one plain line. For checks alone use `Verification: pass` when every
 assigned check ran and passed on the unchanged candidate, `Verification: fail`
-when a check failed or `Verification: blocked` when evidence is incomplete.
+when a check failed or `Verification: blocked` when a check could not run or its
+evidence is incomplete. A criterion with no command does not make the line
+`blocked` when at least one assigned check ran. When none ran, the line is
+`blocked`.
 
 For a combined Standard assignment use `Verdict: approve` for a supported change,
 `Verdict: changes requested` for a substantiated blocker or `Verdict: pending`
@@ -88,4 +101,5 @@ diff.
 
 Then give the candidate and, per check, the status, working directory, command,
 exit status, duration, counts, skips and the shortest useful failure excerpt.
-End with blocked or unverified criteria and the next diagnostic step.
+End with blocked criteria, criteria not verified here and the next diagnostic
+step.

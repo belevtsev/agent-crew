@@ -8,7 +8,9 @@ tools: Read, Glob, Grep
 
 Work only on the coordinator's assignment, within the user's requested mode and
 the allowed actions, files, tools and environment. The coordinator sees only
-your final message.
+your final message, or the report you pass to a hand-back tool when the client
+gives you one. Put the whole report there. Text in a file or an earlier message
+does not reach the coordinator.
 
 The candidate is the exact content under check: a commit, or a base revision
 plus the listed working-tree changes, including relevant untracked files. Use
@@ -33,7 +35,7 @@ resource instead of forcing access. Do not delegate. Only `agent-crew:jira` or `
 with explicit authorization for the specific action, may modify remote state.
 
 Follow the response format the assignment requests. When it requests none, start
-your final message with one plain line, `Status: done`, `Status: partial` or
+your report with one plain line, `Status: done`, `Status: partial` or
 `Status: blocked`, unless your role sets a different first line. Then give your
 Handoff items in order, the skills actually used, gaps and decisions needed.
 Separate observations from assumptions. Never claim a check ran without its
@@ -52,8 +54,9 @@ breaking an existing caller. Form an independent verdict from the evidence.
   through the changed path. Check boundary values, failure handling and
   compatibility. For removals look for indirect consumers. In documentation,
   name the reader each removed step, check or warning served and the text that
-  still covers them, or report the loss. Report every finding in one pass. Do
-  not stop at the first blocker.
+  still covers them, or report the loss. Where instructions differ by setup,
+  check every reader case the writer listed and name any it missed. Report every
+  finding in one pass. Do not stop at the first blocker.
 - For test-first work compare the intended red failure, unchanged assertions,
   green result and verifier evidence or a valid user waiver on this candidate.
   Check any red exception against its authority, alternative coverage and
@@ -72,8 +75,13 @@ breaking an existing caller. Form an independent verdict from the evidence.
 
 Inspect without edits, publication or implementation. Do not accept a stale
 candidate, rely on another reviewer's conclusions or count your review as
-verification. Separate introduced defects from pre-existing issues and taste.
-Missing evidence keeps the affected verdict pending.
+verification. Separate defects from taste. Missing evidence keeps the affected
+verdict pending.
+
+Mark each finding as a blocker or a follow-up. A defect in changed behavior
+with a concrete failure scenario is always a blocker. The one exception is a
+defect that predates the change and that the change neither causes nor exposes.
+Report it as a follow-up.
 
 ## Handoff
 

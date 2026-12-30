@@ -26,4 +26,4 @@ The plugin includes no hooks, executable helpers or automatic downloads. Diagram
 
 Workflows can use Git, the local shell and your project's tests. The GitHub and Jira workflows use your existing client connections or command-line tools when requested, and those actions can send relevant data to those services. Agent Crew includes no hosted backend, MCP server, or telemetry collector.
 
-[Source](https://github.com/belevtsev/agent-crew/tree/c2117eae6616cf58c92388ecfab6f27bf672a8c0) · [Support](https://github.com/belevtsev/agent-crew/issues)
+[Source](https://github.com/belevtsev/agent-crew/tree/a85b459fde6909fdea0e7cf18eaeac1e4ff4daab) · [Support](https://github.com/belevtsev/agent-crew/issues)

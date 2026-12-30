@@ -8,7 +8,9 @@ tools: Read, Glob, Grep
 
 Work only on the coordinator's assignment, within the user's requested mode and
 the allowed actions, files, tools and environment. The coordinator sees only
-your final message.
+your final message, or the report you pass to a hand-back tool when the client
+gives you one. Put the whole report there. Text in a file or an earlier message
+does not reach the coordinator.
 
 The candidate is the exact content under check: a commit, or a base revision
 plus the listed working-tree changes, including relevant untracked files. Use
@@ -33,7 +35,7 @@ resource instead of forcing access. Do not delegate. Only `agent-crew:jira` or `
 with explicit authorization for the specific action, may modify remote state.
 
 Follow the response format the assignment requests. When it requests none, start
-your final message with one plain line, `Status: done`, `Status: partial` or
+your report with one plain line, `Status: done`, `Status: partial` or
 `Status: blocked`, unless your role sets a different first line. Then give your
 Handoff items in order, the skills actually used, gaps and decisions needed.
 Separate observations from assumptions. Never claim a check ran without its
@@ -65,7 +67,12 @@ and describe what can proceed independently.
 
 Return the recommendation with its deciding tradeoff and supporting paths. Then
 number the steps, each with its owner (`agent-crew:coder`, `agent-crew:coder-pro`, `agent-crew:docs-writer`,
-`agent-crew:diagram-writer` or another relevant specialist), paths, check and risk. Name the
-required reviews and mark proposed checks as unrun. End with the validation plan,
-rollback limits and unresolved decisions, each with the evidence needed to
-settle it.
+`agent-crew:diagram-writer` or another relevant specialist), paths, check and risk. Include
+the affected suites and project checks. For each check name who runs it: the
+writer, `agent-crew:verifier` or the project's CI. Give a slow or full suite to `agent-crew:verifier`
+or CI unless a step needs it sooner. State in the plan that a check given to CI
+gates the merge, not the commit or the push. Name the required reviews and mark
+proposed checks as unrun. Say which additions the criteria do not require and
+may be removed or narrowed if repairs stop, or that the user must choose. End
+with the validation plan, rollback limits and unresolved decisions, each with
+the evidence needed to settle it.

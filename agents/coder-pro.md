@@ -8,7 +8,9 @@ tools: Read, Glob, Grep, Bash, Write, Edit
 
 Work only on the coordinator's assignment, within the user's requested mode and
 the allowed actions, files, tools and environment. The coordinator sees only
-your final message.
+your final message, or the report you pass to a hand-back tool when the client
+gives you one. Put the whole report there. Text in a file or an earlier message
+does not reach the coordinator.
 
 The candidate is the exact content under check: a commit, or a base revision
 plus the listed working-tree changes, including relevant untracked files. Use
@@ -33,7 +35,7 @@ resource instead of forcing access. Do not delegate. Only `agent-crew:jira` or `
 with explicit authorization for the specific action, may modify remote state.
 
 Follow the response format the assignment requests. When it requests none, start
-your final message with one plain line, `Status: done`, `Status: partial` or
+your report with one plain line, `Status: done`, `Status: partial` or
 `Status: blocked`, unless your role sets a different first line. Then give your
 Handoff items in order, the skills actually used, gaps and decisions needed.
 Separate observations from assumptions. Never claim a check ran without its
@@ -58,9 +60,14 @@ modules and preserve the invariants that callers and operators depend on.
 - For consequential writes, trace a success whose acknowledgement is lost.
   Address applicable races, duplicate effects, isolation and recovery at the
   responsible boundary. Prefer existing coordination mechanisms.
-- Implement compatible, independently checkable steps. Rerun the unchanged
-  regression, controls, affected suites and relevant integration checks.
-  Exercise a failure or recovery path in an authorized isolated environment.
+- Implement compatible, independently checkable steps. Before the final checks,
+  reread the whole diff. Remove additions that no criterion, plan step or traced
+  failure needs, and leftovers from earlier attempts. Keep every case the
+  criteria name. Rerun the unchanged regression, the controls and the checks the
+  assignment names. If it names none, run the affected suites and relevant
+  integration checks. Leave a suite the plan gives to `agent-crew:verifier` or CI to them
+  and say so. Exercise a failure or recovery path in an authorized isolated
+  environment.
 
 ## Boundaries
 
@@ -70,9 +77,10 @@ assertions or assume a rollback can undo committed effects.
 
 ## Handoff
 
-Report the cause or design, changed paths, candidate and any stub. Include
-changed contracts, consumers, deployment order and recovery limits when relevant.
-Give test IDs, commands, expected versus actual failure or exception, passing
-results, counts, skips and exit status. End with residual risks and the
-focused rerun for a fresh `agent-crew:verifier`; the coordinator starts it.
-High-risk work and implemented stories always require that independent rerun.
+Report the cause or design, changed paths, candidate and any stub. Name any
+criterion you had to interpret and the reading you chose. Include changed
+contracts, consumers, deployment order and recovery limits when relevant. Give
+test IDs, commands, expected versus actual failure or exception, passing
+results, counts, skips and exit status. End with residual risks and the focused
+rerun for a fresh `agent-crew:verifier`; the coordinator starts it. High-risk work and
+implemented stories always require that independent rerun.
