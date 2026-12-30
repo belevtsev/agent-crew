@@ -5,10 +5,10 @@ codex	debugger	gpt-6.3-astra	high	Reproduce a failure whose cause is unknown, is
 codex	reviewer	gpt-6.3-astra	xhigh	Correctness review of a diff, pull request or frozen change against its criteria and callers. For a final implementation review, use after verification passes.
 codex	risk_reviewer	gpt-6.3-astra	xhigh	Challenge failure handling, retries, concurrency, data integrity, access and hidden consumers. Use in addition to reviewer for Critical changes, or for a high-risk removal or audit.
 codex	lookup	gpt-6-luna	low	Find a known symbol, literal, reference or caller in a specified scope. Read-only.
-codex	context_explorer	gpt-6-luna	medium	Trace unfamiliar behavior from trigger to result when the relevant code is not yet known. Returns verified source references. Makes no edits.
-codex	verifier	gpt-6-luna	medium	Rerun the assigned checks on a frozen candidate and report the evidence. Start as a new agent that did not write or review the change. Reviews the diff only when explicitly assigned.
+codex	context_explorer	gpt-6-luna	high	Trace unfamiliar behavior from trigger to result when the relevant code is not yet known. Returns verified source references. Makes no edits.
+codex	verifier	gpt-6-luna	high	Rerun the assigned checks on a frozen candidate and report the evidence. Start as a new agent that did not write or review the change. Reviews the diff only when explicitly assigned.
 codex	jira	gpt-6-luna	medium	Read Jira records through the CLI and carry out explicitly authorized operations. Does not draft text.
 codex	jira_writer	gpt-6.2-sol	high	Draft or revise Jira content from supplied facts without publishing or using the CLI.
-codex	github	gpt-6-luna	low	Read pull request, revision and CI state, and carry out explicitly authorized GitHub writes such as a push, a pull request, a comment or a merge.
+codex	github	gpt-6-luna	high	Read pull request, revision and CI state, and carry out explicitly authorized GitHub writes such as a push, a pull request, a comment or a merge.
 codex	docs_writer	gpt-6.2-sol	medium	Write and check repository guides, reference pages and architecture decisions when documentation is part of the work.
 codex	diagram_writer	gpt-6.2-sol	high	Draw or update an Archify diagram from source evidence, with editable sources and requested exports.

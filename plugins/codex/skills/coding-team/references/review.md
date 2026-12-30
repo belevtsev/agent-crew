@@ -1,6 +1,6 @@
 # Candidate
 
-The candidate is the exact content under check: a commit, or a base revision plus the listed working-tree changes, including relevant untracked files. Use the project's candidate identity if defined. Confirm PR base and head.
+Use the project's candidate identity if defined. Confirm PR base and head.
 
 Record HEAD, staged, unstaged, untracked and relevant ignored inputs before the first edit, including tests. Wait for other writers and resolve mixed ownership. Hold delivery during Git operations.
 
