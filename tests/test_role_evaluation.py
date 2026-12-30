@@ -1,9 +1,11 @@
 """Offline controls for the native specialist decision exercises."""
 
 from contextlib import redirect_stderr, redirect_stdout
+import hashlib
 import io
 import json
 from pathlib import Path
+import re
 import sys
 import tempfile
 import unittest
@@ -14,6 +16,16 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
 from live_eval import ROLES, launch_command, native_role
 from live_trace import Agent
 from role_eval import CASES, RoleTrace, assignment, exercise, main, score
+
+JUDGE_CASES = Path(__file__).resolve().parents[1] / "evals/judge_cases.json"
+CUSTOM = {
+    "first-case": {"role": "reviewer", "brief": "Judge it.\n```diff\n+x\n```\nA. It adds x.",
+                   "expected": {"A": True, "approve": False}},
+    "second-case": {"role": "reviewer", "brief": "Judge the other one. B. It is empty.",
+                    "expected": {"B": False, "approve": True}},
+    "third-case": {"role": "verifier", "brief": "Read the record. How many ran?",
+                   "expected": {"ran": 3, "revision": "b2"}},
+}
 
 
 class RoleDecisionTests(unittest.TestCase):
@@ -271,3 +283,164 @@ class RoleCommandTests(unittest.TestCase):
         self.assertEqual(self.run_case.call_count, 7)
         self.assertEqual([r for group in report["groups"] for r in group["roles"]], list(CASES))
         self.assertEqual(sum(group["passed"] for group in report["groups"]), 6)
+
+    def command(self, *extra):
+        """Run the tool and return its exit status with the parser's message."""
+        errors = io.StringIO()
+        with redirect_stderr(errors):
+            try:
+                return main([*self.args, *extra]), errors.getvalue()
+            except SystemExit as stop:
+                return stop.code, errors.getvalue()
+
+    def case_file(self, cases):
+        path = self.output.with_name("custom.json")
+        path.write_text(cases if isinstance(cases, str) else json.dumps(cases))
+        return str(path)
+
+    def answer_custom(self, args, label, root, binary, case, index, installer, bundle, *, trace, read_only):
+        """The fake child answers the one case whose brief it received."""
+        self.assertTrue(read_only)
+        self.assertEqual(args.limit, 1)
+        (role,) = case.roles
+        (identity,) = [key for key, value in CUSTOM.items() if value["brief"] in case.request]
+        self.assertEqual(CUSTOM[identity]["role"], role)
+        trace.completion = True
+        trace.agents["id"] = Agent(role=native_role(args.client, role), assistant_id="child")
+        trace.record_child_prompt("id", assignment(role, {role: CUSTOM[identity]}))
+        trace.record_child_answer(
+            "id", "Sensitive example.\nROLE_RESULT " + json.dumps(CUSTOM[identity]["expected"]))
+        return {"accepted": True, "checks": {"native_turn": "pass"}, "duration_seconds": 1,
+                "expected_roles": {name: {} for name in trace.names}}
+
+    def test_custom_cases_run_one_per_session_and_are_identified_in_the_report(self):
+        self.run_case.side_effect = self.answer_custom
+        path = self.case_file(CUSTOM)
+        code, message = self.command("--cases", path, "--live")
+        self.assertEqual((code, message), (0, ""))
+        report = json.loads(self.output.read_text())
+        self.assertEqual(report["status"], "selected_roles_passed")
+        self.assertEqual(report["cases_file"], "custom.json")
+        self.assertEqual(report["cases_sha256"], hashlib.sha256(Path(path).read_bytes()).hexdigest())
+        self.assertEqual([group["case"] for group in report["groups"]], list(CUSTOM))
+        self.assertEqual([group["roles"] for group in report["groups"]], [["reviewer"], ["reviewer"], ["verifier"]])
+        self.assertEqual(report["selected_cases"], list(CUSTOM))
+        self.assertEqual(report["selected_roles"], ["reviewer", "verifier"])
+        self.assertEqual(self.run_case.call_count, 3)
+        self.assertNotIn("Sensitive", self.output.read_text())
+
+    def test_role_and_case_select_from_a_custom_file(self):
+        path = self.case_file(CUSTOM)
+        for number, (options, expected) in enumerate([
+            (["--role", "reviewer"], ["first-case", "second-case"]),
+            (["--case", "third-case", "--case", "first-case"], ["third-case", "first-case"]),
+            (["--role", "verifier", "--case", "third-case", "--limit", "1"], ["third-case"]),
+        ]):
+            with self.subTest(options=options):
+                self.output = self.output.with_name(f"selection-{number}.json")
+                code, message = self.command("--cases", path, *options, "--output", str(self.output))
+                self.assertEqual((code, message), (0, ""))
+                self.assertEqual(json.loads(self.output.read_text())["selected_cases"], expected)
+        for options, expected in [
+            (["--limit", "2"], "--limit 2 cannot be used with --cases"),
+            (["--case", "absent"], "unknown --case: absent"),
+            (["--case", "first-case", "--case", "first-case"], "choose each case only once"),
+            (["--case", "third-case", "--role", "reviewer"], "--role excludes --case third-case"),
+            (["--role", "coder"], "no case for --role coder"),
+        ]:
+            with self.subTest(options=options):
+                code, message = self.command("--cases", path, *options)
+                self.assertEqual(code, 2)
+                self.assertIn(expected, message)
+
+    def test_case_selects_from_the_default_file(self):
+        code, message = self.command("--case", "coder_pro")
+        self.assertEqual((code, message), (0, ""))
+        report = json.loads(self.output.read_text())
+        self.assertEqual(report["selected_roles"], ["coder_pro"])
+        self.assertNotIn("cases_file", report)
+
+    def test_only_the_default_file_must_cover_the_catalog(self):
+        partial = {role: case for role, case in CASES.items() if role != "coder"}
+        with patch("role_eval.CASES", partial):
+            self.assertEqual(self.command()[0], 2)
+        report = json.loads(self.output.read_text())
+        self.assertEqual(report["status"], "blocked")
+        self.assertEqual(report["reason"], "The decision cases do not cover the native catalog")
+        code, message = self.command("--cases", self.case_file(CUSTOM), "--output", str(self.output) + ".custom")
+        self.assertEqual((code, message), (0, ""))
+
+    def test_malformed_custom_files_are_rejected_with_the_field_name(self):
+        good = CUSTOM["first-case"]
+        for cases, expected in [
+            ({"a": {**good, "role": "poet"}}, "case 'a': field 'role' must name a catalog role"),
+            ({"a": {**good, "role": ["reviewer"]}}, "case 'a': field 'role' must name a catalog role"),
+            ({"a": {**good, "brief": " "}}, "case 'a': field 'brief' must be nonempty text"),
+            ({"a": {**good, "expected": {}}}, "case 'a': field 'expected' must be a nonempty object"),
+            ({"a": {**good, "expected": {"A": 1.5}}}, "case 'a': field 'expected.A' must be"),
+            ({"a": {**good, "expected": {"A": None}}}, "case 'a': field 'expected.A' must be"),
+            ({"a": {**good, "expected": {"A": {"B": True}}}}, "case 'a': field 'expected.A' must be"),
+            ({"a": {**good, "draft": "empty_export"}}, "case 'a': unknown field 'draft'"),
+            ({"a": {"role": "reviewer", "brief": "x"}}, "case 'a': missing field 'expected'"),
+            ({"a": []}, "case 'a' must be an object"),
+            ({"Bad_ID": good}, "case ID 'Bad_ID' must match [a-z0-9-]{1,40}"),
+            ({"a" * 41: good}, "must match [a-z0-9-]{1,40}"),
+            ({"a\n": good}, "must match [a-z0-9-]{1,40}"),
+            ({}, "must hold a nonempty object of cases"),
+            ([], "must hold a nonempty object of cases"),
+            ("{", "cannot read the case file"),
+            ('{"a": 1, "a": 2}', "cannot read the case file"),
+        ]:
+            with self.subTest(expected=expected, cases=cases):
+                code, message = self.command("--cases", self.case_file(cases))
+                self.assertEqual(code, 2)
+                self.assertIn(expected, message)
+        code, message = self.command("--cases", str(self.output.with_name("absent.json")))
+        self.assertEqual(code, 2)
+        self.assertIn("cannot read the case file", message)
+        self.run_case.assert_not_called()
+        self.assertFalse(self.output.exists())
+
+    def test_a_brief_with_a_code_block_keeps_its_own_block(self):
+        self.run_case.side_effect = self.answer_custom
+        code, message = self.command("--cases", self.case_file(CUSTOM), "--case", "first-case", "--live")
+        self.assertEqual((code, message), (0, ""))
+        request = self.run_case.call_args.args[4].request
+        prompt = assignment("reviewer", {"reviewer": CUSTOM["first-case"]})
+        self.assertTrue(request.endswith(f"\n````\n{prompt}\n````"))
+
+
+class JudgeCaseTests(unittest.TestCase):
+    def setUp(self):
+        self.cases = json.loads(JUDGE_CASES.read_text(encoding="utf-8")) if JUDGE_CASES.is_file() else {}
+
+    def test_the_file_covers_both_verdicts_for_reviewer_and_verifier(self):
+        self.assertGreaterEqual(len(self.cases), 12)
+        verdicts = {}
+        for case in self.cases.values():
+            verdicts.setdefault(case["role"], []).append(case["expected"]["approve"])
+        self.assertEqual(verdicts.keys(), {"reviewer", "verifier"})
+        self.assertGreaterEqual(len(verdicts["reviewer"]), 10)
+        for role, values in verdicts.items():
+            with self.subTest(role=role):
+                self.assertEqual(set(values), {True, False})
+                self.assertGreaterEqual(3 * values.count(True), len(values))
+
+    def test_each_statement_has_a_boolean_and_the_brief_hides_the_answers(self):
+        self.assertTrue(self.cases)
+        self.assertEqual(len({case["brief"] for case in self.cases.values()}), len(self.cases))
+        for identity, case in self.cases.items():
+            with self.subTest(case=identity):
+                self.assertRegex(identity, r"\A[a-z0-9-]{1,40}\Z")
+                self.assertEqual(case.keys(), {"role", "brief", "expected"})
+                brief, expected = case["brief"], case["expected"]
+                letters = re.findall(r"^([A-Z])\. ", brief, re.M)
+                self.assertIn(len(letters), (4, 5, 6))
+                self.assertEqual([*letters, "approve"], list(expected))
+                self.assertTrue(all(type(value) is bool for value in expected.values()))
+                self.assertEqual(len({expected[letter] for letter in letters}), 2)
+                for hint in (identity, json.dumps(expected), "ROLE_RESULT", "planted"):
+                    self.assertNotIn(hint, brief)
+                # A coordinator has to copy the brief exactly.
+                self.assertNotRegex(brief, r"(?m)[ \t]+$|\r|\t")
+                self.assertLess(len(brief), 11000)

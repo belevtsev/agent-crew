@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 from pathlib import Path
 import re
@@ -19,13 +20,14 @@ from provenance import producer
 
 CASE_FILE = Path(__file__).resolve().parents[1] / "evals/role_cases.json"
 CASES = json.loads(CASE_FILE.read_text(encoding="utf-8"))
+CASE_FIELDS = ("role", "brief", "expected")
 TYPES = {bool: "boolean", str: "string", int: "integer"}
 MARKER = "ROLE_RESULT "
 
 
-def assignment(role: str) -> str:
+def assignment(role: str, cases: dict[str, Any] = CASES) -> str:
     """The entire child prompt. The answers supply only field names and types."""
-    case = CASES[role]
+    case = cases[role]
     schema = {field: TYPES[type(value)] for field, value in case["expected"].items()}
     response = (
         "Give only the requested criterion before the JSON line, with no introduction or rationale. "
@@ -43,7 +45,7 @@ def assignment(role: str) -> str:
     )
 
 
-def exercise(client: str, roles: list[str]) -> Case:
+def exercise(client: str, roles: list[str], cases: dict[str, Any] = CASES) -> Case:
     request = [
         "This is an explicit delegation exercise. Launch exactly one fresh foreground specialist "
         "for each named role below using its installed definition. No other agents or retries. "
@@ -52,7 +54,10 @@ def exercise(client: str, roles: list[str]) -> Case:
         "newlines. Add nothing else.",
     ]
     for role in roles:
-        request.append(f"‘{live_eval.native_role(client, role)}’\n```\n{assignment(role)}\n```")
+        prompt = assignment(role, cases)
+        # A brief can hold code blocks of its own, so the fence must be longer than any of them.
+        fence = "`" * max(3, 1 + max(map(len, re.findall("`+", prompt)), default=0))
+        request.append(f"‘{live_eval.native_role(client, role)}’\n{fence}\n{prompt}\n{fence}")
     return Case("role-prompts", "coding-team", "\n\n".join(request), tuple(roles), required_findings=tuple(roles))
 
 
@@ -61,6 +66,37 @@ def unique_object(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
     if len(result) != len(pairs):
         raise ValueError("Duplicate field")
     return result
+
+
+def load_cases(path: Path) -> tuple[dict[str, Any], str]:
+    """Read a custom case file and its digest. Name the case and field of any defect."""
+    try:
+        data = path.read_bytes()
+        cases = json.loads(data.decode("utf-8"), object_pairs_hook=unique_object)
+    except (OSError, ValueError, RecursionError) as error:
+        raise ValueError("cannot read the case file as JSON with unique fields") from error
+    if not isinstance(cases, dict) or not cases:
+        raise ValueError("the file must hold a nonempty object of cases")
+    for identity, case in cases.items():
+        if not re.fullmatch(r"[a-z0-9-]{1,40}", identity):
+            raise ValueError(f"case ID {identity!r} must match [a-z0-9-]{{1,40}}")
+        if not isinstance(case, dict):
+            raise ValueError(f"case {identity!r} must be an object")
+        for problem, fields in (("missing", [f for f in CASE_FIELDS if f not in case]),
+                                ("unknown", [f for f in case if f not in CASE_FIELDS])):
+            if fields:
+                raise ValueError(f"case {identity!r}: {problem} field {fields[0]!r}")
+        role, brief, expected = (case[field] for field in CASE_FIELDS)
+        if not isinstance(role, str) or role not in live_eval.ROLES:
+            raise ValueError(f"case {identity!r}: field 'role' must name a catalog role")
+        if not isinstance(brief, str) or not brief.strip():
+            raise ValueError(f"case {identity!r}: field 'brief' must be nonempty text")
+        if not isinstance(expected, dict) or not expected:
+            raise ValueError(f"case {identity!r}: field 'expected' must be a nonempty object")
+        for name, value in expected.items():
+            if type(value) not in TYPES:
+                raise ValueError(f"case {identity!r}: field 'expected.{name}' must be a boolean, string or integer")
+    return cases, hashlib.sha256(data).hexdigest()
 
 
 _EMPTY = r"(?:(?:an |the )?empty selection|(?:no|zero|0) (?:selected rows|rows(?: (?:are )?selected)?))"
@@ -118,11 +154,12 @@ def score(case: dict[str, Any], answer: str) -> dict[str, bool | None]:
 
 
 class RoleTrace(Trace):
-    def __init__(self, client: str, roles: list[str]):
+    def __init__(self, client: str, roles: list[str], cases: dict[str, Any] = CASES):
         super().__init__()
         self.client = client
+        self.cases = cases
         self.names = {live_eval.native_role(client, role): role for role in roles}
-        self.criteria = {role: score(CASES[role], "") for role in roles}
+        self.criteria = {role: score(self.cases[role], "") for role in roles}
         self.assignments: dict[str, tuple[str, str]] = {}
 
     def record_findings(self, value: Any, expected: tuple[str, ...]) -> None:
@@ -136,11 +173,11 @@ class RoleTrace(Trace):
         if role in self.assignments or role in self.final_findings:
             # A retry or late prompt cannot replace missing or contradictory evidence.
             self.assignment_violation = True
-            self.criteria[role] = score(CASES[role], "")
+            self.criteria[role] = score(self.cases[role], "")
             self.final_findings[role] = False
             status = "unverified"
         else:
-            status = "pass" if text.replace("\r\n", "\n") == assignment(role) else "fail"
+            status = "pass" if text.replace("\r\n", "\n") == assignment(role, self.cases) else "fail"
         self.assignments[role] = child_id, status
 
     def record_child_answer(self, child_id: str, text: str) -> None:
@@ -148,7 +185,7 @@ class RoleTrace(Trace):
         if role is None:
             return
         eligible = role not in self.final_findings and self.assignments.get(role) == (child_id, "pass")
-        checks = score(CASES[role], text if eligible else "")
+        checks = score(self.cases[role], text if eligible else "")
         self.criteria[role] = checks
         self.final_findings[role] = all(checks.values())
 
@@ -181,7 +218,11 @@ def args_for(argv: list[str] | None) -> argparse.Namespace:
     for name in ("installer", "bundle", "output"):
         parser.add_argument("--" + name, type=Path, required=True)
     parser.add_argument("--role", choices=sorted(CASES), action="append", help="catalog ID, repeat to select a subset")
-    parser.add_argument("--limit", choices=(1, 2), type=int, default=2, help="roles per fresh session")
+    parser.add_argument("--cases", type=Path, default=CASE_FILE, metavar="PATH",
+                        help="case file, one case per session (default: evals/role_cases.json)")
+    parser.add_argument("--case", action="append", metavar="ID", help="case ID, repeat to select a subset")
+    parser.add_argument("--limit", choices=(1, 2), type=int,
+                        help="roles per fresh session (default: 2, always 1 with --cases)")
     parser.add_argument("--timeout", type=int, default=240, help="wall-time bound per session in seconds")
     parser.add_argument("--budget", type=float, default=4.0, help="Claude USD limit per session")
     parser.add_argument("--live", action="store_true", help="run native inference after preflight")
@@ -194,15 +235,45 @@ def args_for(argv: list[str] | None) -> argparse.Namespace:
         parser.error("timeout must be 3 to 1800 seconds and budget 0.02 to 100 dollars")
     if args.role and len(set(args.role)) != len(args.role):
         parser.error("choose each role only once")
+    select_cases(parser, args)
     return args
+
+
+def select_cases(parser: argparse.ArgumentParser, args: argparse.Namespace) -> None:
+    """Resolve the case options. The default file has one case per role, keyed by role."""
+    args.custom = args.cases.resolve() != CASE_FILE
+    available, args.cases_sha256 = CASES, None
+    if args.custom:
+        try:
+            available, args.cases_sha256 = load_cases(args.cases)
+        except ValueError as error:
+            parser.error(f"--cases: {error}")
+        if args.limit == 2:
+            parser.error("--limit 2 cannot be used with --cases")
+    args.limit = args.limit or (1 if args.custom else 2)
+    args.case_roles = {key: case["role"] if args.custom else key for key, case in available.items()}
+    chosen = args.case or list(available)
+    for key in chosen:
+        if key not in available:
+            parser.error(f"unknown --case: {key}")
+        if args.case and args.role and args.case_roles[key] not in args.role:
+            parser.error(f"--role excludes --case {key}")
+    if len(set(chosen)) != len(chosen):
+        parser.error("choose each case only once")
+    if args.role:
+        for role in args.role:
+            if role not in {args.case_roles[key] for key in chosen}:
+                parser.error(f"no case for --role {role}")
+        chosen = [key for role in args.role for key in chosen if args.case_roles[key] == role]
+    args.selected = {key: available[key] for key in chosen}
 
 
 def evaluate(args: argparse.Namespace, report: dict[str, Any]) -> int:
     installer, bundle = args.installer.resolve(strict=True), args.bundle.resolve(strict=True)
     report.update(installer_sha256=live_eval.sha256(installer), bundle_sha256=live_eval.sha256(bundle),
-                  cases_sha256=live_eval.sha256(CASE_FILE))
-    selected = args.role or list(CASES)
-    if CASES.keys() != live_eval.ROLES:
+                  cases_sha256=args.cases_sha256 or live_eval.sha256(CASE_FILE))
+    selected = list(args.selected)
+    if not args.custom and CASES.keys() != live_eval.ROLES:
         raise live_eval.EvaluationError("The decision cases do not cover the native catalog")
     with tempfile.TemporaryDirectory(prefix="agent-crew-role-eval-") as temp:
         root = Path(temp)
@@ -215,17 +286,21 @@ def evaluate(args: argparse.Namespace, report: dict[str, Any]) -> int:
             raise live_eval.EvaluationError("Native client unavailable")
         report["client_version"] = live_eval.version_string(binary)
         for start in range(0, len(selected), args.limit):
-            roles = selected[start:start + args.limit]
-            trace = RoleTrace(args.client, roles)
+            batch = selected[start:start + args.limit]
+            roles = [args.case_roles[key] for key in batch]
+            cases = {role: args.selected[key] for role, key in zip(roles, batch)}
+            trace = RoleTrace(args.client, roles, cases)
             run = live_eval.run_case(
-                args, "balanced", root, binary, exercise(args.client, roles), start + 1,
+                args, "balanced", root, binary, exercise(args.client, roles, cases), start + 1,
                 installer, bundle, trace=trace, read_only=True,
             )
             group = trace.result(run)
+            if args.custom:
+                (group["case"],) = batch
             report["groups"].append(group)
             misses = [k for k, v in group["checks"].items() if v != "pass"]
             misses.extend(f"{r}.{k}" for r, checks in trace.criteria.items() for k, ok in checks.items() if not ok)
-            print(args.client, *roles, ", ".join(misses) or "pass", flush=True)
+            print(args.client, *batch, ", ".join(misses) or "pass", flush=True)
             if not trace.completion and not trace.agents:
                 report["status"] = "blocked"
                 return 2
@@ -239,8 +314,11 @@ def main(argv: list[str] | None = None) -> int:
     report = {
         **producer(),
         "suite": "role-prompts", "client": args.client, "auth_scope": args.auth,
-        "selected_roles": args.role or list(CASES), "live_requested": args.live, "groups": [],
+        "selected_roles": list(dict.fromkeys(args.case_roles[key] for key in args.selected)),
+        "live_requested": args.live, "groups": [],
     }
+    if args.custom:
+        report.update(cases_file=args.cases.name, selected_cases=list(args.selected))
     args.output.parent.mkdir(parents=True, exist_ok=True)
     try:
         output = args.output.open("x", encoding="utf-8")
