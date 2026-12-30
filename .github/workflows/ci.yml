@@ -24,6 +24,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 2
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.11'
@@ -50,18 +51,22 @@ jobs:
         shell: bash
         env:
           PART: ${{ matrix.part }}
+          EVENT: ${{ github.event_name }}
+          BASE: ${{ github.base_ref }}
           PYTHONPATH: tests
-          # The slowest modules, balanced by time. A module not named here runs in "rest".
-          INSTALLER: test_balanced_installer test_doctor test_doctor_mcp test_doctor_profiles
-          GIT: test_direct_git test_installer test_isolated_git
         run: |
-          # shellcheck disable=SC2086 # The lists are split into module names.
-          case "$PART" in
-            installer) modules=$INSTALLER ;;
-            git) modules=$GIT ;;
-            rest) modules=$(basename -s .py tests/test_*.py | grep -vxF "$(printf '%s\n' $INSTALLER $GIT)") ;;
-          esac
-          # shellcheck disable=SC2086
+          # A pull request into main that changes only documentation runs the tests that read it.
+          # Every other pull request, every push and any diff error run the whole part.
+          # Changing the base starts no new run, so a result for another base may later count for main.
+          if [ "$EVENT" = pull_request ] && [ "$BASE" = main ] && git rev-parse -q --verify HEAD^2 >/dev/null &&
+              git diff --name-only --no-renames -z HEAD^1 HEAD > "$RUNNER_TEMP/changed"; then
+            modules=$(python tools/ci_scope.py --part "$PART" --null < "$RUNNER_TEMP/changed")
+          else
+            modules=$(python tools/ci_scope.py --part "$PART" --full)
+          fi
+          echo "Selected: $modules"
+          if [ "$modules" = none ]; then exit 0; fi
+          # shellcheck disable=SC2086 # The list is split into test names.
           python -m unittest -v $modules
       - name: Check reproducible release assets
         if: matrix.part == 'rest'
