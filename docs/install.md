@@ -8,10 +8,10 @@ The project has been named Agent Crew since v2.0.0. v1.0.2 used the earlier name
 
 ## Inspect and install
 
-Download the published v2.2.1 installer to an empty directory. The [release page](https://github.com/belevtsev/agent-crew/releases/tag/v2.2.1) contains the matching archive. Use the [checkout instructions](#try-a-checkout) to try a branch or pull request.
+Download the published v2.2.2 installer to an empty directory. The [release page](https://github.com/belevtsev/agent-crew/releases/tag/v2.2.2) contains the matching archive. Use the [checkout instructions](#try-a-checkout) to try a branch or pull request.
 
 ```sh
-curl -fsSL https://github.com/belevtsev/agent-crew/releases/download/v2.2.1/install.sh -o install.sh
+curl -fsSL https://github.com/belevtsev/agent-crew/releases/download/v2.2.2/install.sh -o install.sh
 ```
 
 ```sh
@@ -40,7 +40,7 @@ The script verifies the SHA-256 digest of its versioned `agent-crew.tar.gz` befo
 
 An older installer can downgrade a newer installation without warning. Before applying it to an existing profile, compare its `--version` with the version you previously installed.
 
-To update a standalone installation from v2.0.0 or later, run the install command above with the v2.2.1 installer and the same targets and options. One [rollback](#backups-and-recovery) then returns you to the version you had. For a Codex plugin, see [Codex release marketplace](#codex-release-marketplace).
+To update a standalone installation from v2.0.0 or later, run the install command above with the v2.2.2 installer and the same targets and options. One [rollback](#backups-and-recovery) then returns you to the version you had. For a Codex plugin, see [Codex release marketplace](#codex-release-marketplace).
 
 ### Diagnose a local setup
 
@@ -113,7 +113,7 @@ After reviewing the preview, run the same command without `--dry-run`. Append `-
 
 ## Upgrade from v1.0.2
 
-This section uses the published v2.2.1 installer, saved as `install.sh`. For a [checkout build](#try-a-checkout), use `dist/install.sh` instead, and add `--bundle dist/agent-crew.tar.gz` to preview and installation commands. Rollback does not take `--bundle`.
+This section uses the published v2.2.2 installer, saved as `install.sh`. For a [checkout build](#try-a-checkout), use `dist/install.sh` instead, and add `--bundle dist/agent-crew.tar.gz` to preview and installation commands. Rollback does not take `--bundle`.
 
 If you have only a plugin and never ran the installer, skip to [Plugins and marketplaces](#plugins-and-marketplaces). For the v1.0.2 Claude directory package, see [Lightweight Claude directory plugin](#lightweight-claude-directory-plugin).
 
@@ -123,10 +123,10 @@ An `install.sh` you saved earlier may be another version. Check it before you ru
 sh install.sh --version
 ```
 
-If it does not print `v2.2.1`, download v2.2.1 again.
+If it does not print `v2.2.2`, download v2.2.2 again.
 
 ```sh
-curl -fsSL https://github.com/belevtsev/agent-crew/releases/download/v2.2.1/install.sh -o install.sh
+curl -fsSL https://github.com/belevtsev/agent-crew/releases/download/v2.2.2/install.sh -o install.sh
 ```
 
 From v2.0.0, receipts and backups are kept in `agent-crew` instead of `belevtsev-agents` under `$XDG_STATE_HOME`. The installer does not move them for you. Keep a copy of the v1.0.2 installer. You need it to finish an interrupted installation or to return to v1.0.2.
@@ -148,8 +148,8 @@ If you use the plugin for Codex skills, replace `--target both` with `--roles-on
 The printed steps depend on what the two directories hold.
 
 - **`agent-crew` exists without an active installation.** A refused or fully rolled back run can leave it. The installer first prints a command that renames it to `agent-crew.inactive`, or `agent-crew.inactive.1` and so on. Run it, then run the installer again to get the move command. The renamed directory can hold private backups. The installer never removes it.
-- **A transaction from before v2.0.0 is unfinished.** Repeat the interrupted command with the installer that started it, such as `install-v1.0.2.sh`. Then run the v2.2.1 installer again. Do not move the old directory while the transaction is unfinished.
-- **The old directory is active, and `agent-crew` has an active installation or unfinished transaction.** This can happen if you run v1.0.2 again after the move. Do not move or merge them. Run `install-v1.0.2.sh` with `--rollback` for the same targets, preview first. Run the v2.2.1 installer again and repeat the rollback while it still reports state in both directories.
+- **A transaction from before v2.0.0 is unfinished.** Repeat the interrupted command with the installer that started it, such as `install-v1.0.2.sh`. Then run the v2.2.2 installer again. Do not move the old directory while the transaction is unfinished.
+- **The old directory is active, and `agent-crew` has an active installation or unfinished transaction.** This can happen if you run v1.0.2 again after the move. Do not move or merge them. Run `install-v1.0.2.sh` with `--rollback` for the same targets, preview first. Run the v2.2.2 installer again and repeat the rollback while it still reports state in both directories.
 
 If the old directory has no active installation, the installer continues and notes that private backups may remain there.
 
@@ -204,16 +204,16 @@ Codex profiles under one `HOME` share `~/.agents/skills`, so do not finish one p
 
 If, with these values, there is no `agent-crew` directory under `${XDG_STATE_HOME:-$HOME/.local/state}`, nothing from v2.0.0 or later is recorded there, so there is nothing to roll back or move. Download `install-v1.0.2.sh` as shown below, then continue from the step that removes the `agent-crew` plugin and marketplace.
 
-The steps below run the v2.2.1 installer as `install.sh`. Your file of that name may be another version, so check it first.
+The steps below run the v2.2.2 installer as `install.sh`. Your file of that name may be another version, so check it first.
 
 ```sh
 sh install.sh --version
 ```
 
-If it does not print `v2.2.1`, download v2.2.1 again.
+If it does not print `v2.2.2`, download v2.2.2 again.
 
 ```sh
-curl -fsSL https://github.com/belevtsev/agent-crew/releases/download/v2.2.1/install.sh -o install.sh
+curl -fsSL https://github.com/belevtsev/agent-crew/releases/download/v2.2.2/install.sh -o install.sh
 ```
 
 Before any rollback, check for an unfinished transaction from v2.0.0 or later, with the same `XDG_STATE_HOME` value that the installation used.
@@ -230,20 +230,20 @@ This prints the version that started the transaction.
 state="${XDG_STATE_HOME:-$HOME/.local/state}/agent-crew"; cat "$state/$(cat "$state/pending")/version"
 ```
 
-If it prints `v2.2.1`, use `install.sh`. If it prints an earlier version, download that installer under another name and use it only for the rerun. This example is for v2.0.0.
+If it prints `v2.2.2`, use `install.sh`. If it prints an earlier version, download that installer under another name and use it only for the rerun. This example is for v2.0.0.
 
 ```sh
 curl -fsSL https://github.com/belevtsev/agent-crew/releases/download/v2.0.0/install.sh -o install-v2.0.0.sh
 ```
 
-Keep v2.2.1 as `install.sh` for the rollbacks that follow.
+Keep v2.2.2 as `install.sh` for the rollbacks that follow.
 
 - **It was an installation.** After the rerun finishes, roll it back with the steps below, using the same `--target`. Then roll back any earlier installation from v2.0.0 or later.
 - **It was a rollback.** The rerun finishes it. Do not roll back again unless another change from v2.0.0 or later remains.
 
 If neither v2.0.0 nor a later version completed an installation since you moved the state, skip the rollback and go to the move. That is the case when it was refused, or when it recovered by itself after Ctrl-C.
 
-Otherwise, use the v2.2.1 installer to undo each installation that v2.0.0 or later completed since the move, newest first. For example, if you installed v2.0.0 and then v2.1.0, roll back twice. One rollback undoes the latest change of every client it selects, so give it the same `--target` as the installation it undoes. A `--target both` installation takes one rollback. Separate Codex and Claude Code installations take one each, with `--target codex` and `--target claude`. Selecting a client that neither v2.0.0 nor a later version changed rolls back its v1.0.2 installation. For a `--roles-only` installation, use `--target codex`. Preview each rollback first. The [preference protection](#backups-and-recovery) applies.
+Otherwise, use the v2.2.2 installer to undo each installation that v2.0.0 or later completed since the move, newest first. For example, if you installed v2.0.0 and then v2.1.0, roll back twice. One rollback undoes the latest change of every client it selects, so give it the same `--target` as the installation it undoes. A `--target both` installation takes one rollback. Separate Codex and Claude Code installations take one each, with `--target codex` and `--target claude`. Selecting a client that neither v2.0.0 nor a later version changed rolls back its v1.0.2 installation. For a `--roles-only` installation, use `--target codex`. Preview each rollback first. The [preference protection](#backups-and-recovery) applies.
 
 ```sh
 sh install.sh --target both --rollback --dry-run
@@ -340,7 +340,7 @@ For later releases under the same marketplace name, refresh the marketplace to u
 codex plugin marketplace upgrade agent-crew
 ```
 
-After the plugin moves to 2.2.1, [install the matching native roles](#match-the-native-roles-to-the-plugin) again from release v2.2.1.
+After the plugin moves to 2.2.2, [install the matching native roles](#match-the-native-roles-to-the-plugin) again from release v2.2.2.
 
 Check the installed version after installation or refresh.
 
@@ -352,9 +352,9 @@ A v1.0.2 plugin is registered under `belevtsev-agents`, so this command does not
 
 ### Match the native roles to the plugin
 
-The plugin supplies the skills. Use `--roles-only` to install the 14 named specialists for Codex. Download `install.sh` and `agent-crew.tar.gz` from the [release matching your installed plugin version](https://github.com/belevtsev/agent-crew/releases). For plugin version 2.2.1, use [release v2.2.1](https://github.com/belevtsev/agent-crew/releases/tag/v2.2.1). For 2.2.0, use [release v2.2.0](https://github.com/belevtsev/agent-crew/releases/tag/v2.2.0). For 2.1.0, use [release v2.1.0](https://github.com/belevtsev/agent-crew/releases/tag/v2.1.0). For 2.0.0, use [release v2.0.0](https://github.com/belevtsev/agent-crew/releases/tag/v2.0.0). For 1.0.2, use [release v1.0.2](https://github.com/belevtsev/agent-crew/releases/tag/v1.0.2), where the archive is `agents.tar.gz`. Repeat the role setup when upgrading the plugin. If the standalone installer previously managed loose skills, the preview shows which files it will back up and remove.
+The plugin supplies the skills. Use `--roles-only` to install the 14 named specialists for Codex. Download `install.sh` and `agent-crew.tar.gz` from the [release matching your installed plugin version](https://github.com/belevtsev/agent-crew/releases). For plugin version 2.2.2, use [release v2.2.2](https://github.com/belevtsev/agent-crew/releases/tag/v2.2.2). For 2.2.1, use [release v2.2.1](https://github.com/belevtsev/agent-crew/releases/tag/v2.2.1). For 2.2.0, use [release v2.2.0](https://github.com/belevtsev/agent-crew/releases/tag/v2.2.0). For 2.1.0, use [release v2.1.0](https://github.com/belevtsev/agent-crew/releases/tag/v2.1.0). For 2.0.0, use [release v2.0.0](https://github.com/belevtsev/agent-crew/releases/tag/v2.0.0). For 1.0.2, use [release v1.0.2](https://github.com/belevtsev/agent-crew/releases/tag/v1.0.2), where the archive is `agents.tar.gz`. Repeat the role setup when upgrading the plugin. If the standalone installer previously managed loose skills, the preview shows which files it will back up and remove.
 
-The archive and skill names depend on the version. The commands below are for v2.0.0, v2.1.0, v2.2.0 and v2.2.1. For v1.0.2, replace `agent-crew.tar.gz` with `agents.tar.gz` in each one.
+The archive and skill names depend on the version. The commands below are for v2.0.0, v2.1.0, v2.2.0, v2.2.1 and v2.2.2. For v1.0.2, replace `agent-crew.tar.gz` with `agents.tar.gz` in each one.
 
 | Plugin version | Archive | Skill |
 | --- | --- | --- |
@@ -363,6 +363,7 @@ The archive and skill names depend on the version. The commands below are for v2
 | 2.1.0 | `agent-crew.tar.gz` | `agent-crew:coding-team` |
 | 2.2.0 | `agent-crew.tar.gz` | `agent-crew:coding-team` |
 | 2.2.1 | `agent-crew.tar.gz` | `agent-crew:coding-team` |
+| 2.2.2 | `agent-crew.tar.gz` | `agent-crew:coding-team` |
 
 ```sh
 sh install.sh --target codex --roles-only --bundle agent-crew.tar.gz --dry-run
@@ -504,7 +505,7 @@ After installing the package from the Claude directory, try a read-only handoff 
 
 ## What changes
 
-The public v2.2.1 release installs `coding-team`, `coding-teams`, `team-audit`, `archify`, `test-first`, and `clarify` plus 14 native specialist roles for each selected client. The release archive bundles Archify 3.4.0. The installer checks its files without starting Node.js. To draw a diagram, have Node.js 18 or newer available in the client’s environment. A local Chromium browser enables browser verification. See [the diagram quick check](tools.md#archify-diagrams).
+The public v2.2.2 release installs `coding-team`, `coding-teams`, `team-audit`, `archify`, `test-first`, and `clarify` plus 14 native specialist roles for each selected client. The release archive bundles Archify 3.4.0. The installer checks its files without starting Node.js. To draw a diagram, have Node.js 18 or newer available in the client’s environment. A local Chromium browser enables browser verification. See [the diagram quick check](tools.md#archify-diagrams).
 
 If you already manage any of these skills, inspect the preview before installing. Differing files at managed paths require explicit replacement. Keep a separate copy of customizations you want to preserve. Rollback restores files the installer replaced.
 
@@ -522,7 +523,7 @@ For Claude Code, `--balanced` adds [a user rule](https://code.claude.com/docs/en
 ## Verify in fresh sessions
 
 1. Run `--check` and `--list-roles` as shown above. Include `--balanced` to check the coordinator settings too. These commands inspect local files without invoking models.
-2. Open a new session in each installed client. Check the model and effort in the client’s status or model controls. With `--balanced` in v2.2.1, expect **Terra 6.1 High** in Codex and **Sonnet 5.6 High** in Claude Code.
+2. Open a new session in each installed client. Check the model and effort in the client’s status or model controls. With `--balanced` in v2.2.2, expect **Terra 6.1 High** in Codex and **Sonnet 5.6 High** in Claude Code.
 3. In a Git checkout, try `$coding-team Ask lookup to find the README title. Return its file and line without editing.` In Claude Code, start with `/coding-team`. Check the child’s role and model in the client’s execution details where available.
 4. Compare the observed settings with the role catalog for your installation. Project configuration, organization policy, environment variables, and explicit launch options can override user defaults. A missing observation leaves that setting unverified. [Role catalog](../README.md#balanced-role-catalog)
 
