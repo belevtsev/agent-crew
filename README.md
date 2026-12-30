@@ -22,7 +22,7 @@ Use the main session to coordinate a single change, run several Jira stories in 
 - **[Test-first development](skills/test-first/SKILL.md)** — Reproduce a behavior change with a failing test, then verify the fix.
 - **[Requirements clarification](skills/clarify/SKILL.md)** — Turn a request into acceptance criteria and identify decisions that need your input.
 
-[Release v2.1.0](https://github.com/belevtsev/agent-crew/releases/tag/v2.1.0) includes **6 skills and 14 roles** per client. The [lightweight Claude directory package](docs/install.md#lightweight-claude-directory-plugin) drafts diagrams in Mermaid and makes Archify rendering optional.
+[Release v2.2.0](https://github.com/belevtsev/agent-crew/releases/tag/v2.2.0) includes **6 skills and 14 roles** per client. The [lightweight Claude directory package](docs/install.md#lightweight-claude-directory-plugin) drafts diagrams in Mermaid and makes Archify rendering optional.
 
 ## Install or update
 
@@ -42,7 +42,7 @@ Run the installer to set up both clients with the balanced profile.
 sh agent-crew-install.sh --target both --balanced
 ```
 
-Use `--target codex` or `--target claude` to install one client. In the published v2.1.0 installer, `--balanced` sets the main session to **Terra 6.1 High** in Codex and **Sonnet 5.6 High** in Claude Code. Omit it to keep your current main session settings. It takes Python 3.11 or newer to merge existing custom settings.
+Use `--target codex` or `--target claude` to install one client. In the published v2.2.0 installer, `--balanced` sets the main session to **Terra 6.1 High** in Codex and **Sonnet 5.6 High** in Claude Code. Omit it to keep your current main session settings. It takes Python 3.11 or newer to merge existing custom settings.
 
 Start a fresh session after installing. The [install guide](docs/install.md) covers pinned downloads, dry runs, verification, rollback, [installing from a checkout](docs/install.md#try-a-checkout), and how the [Codex marketplace](docs/install.md#codex-release-marketplace) tracks verified releases.
 
@@ -157,7 +157,7 @@ The coordinator looks for project instructions, READMEs, and architecture decisi
 
 ### Balanced role catalog
 
-The table shows the Balanced model and reasoning effort for builds from this checkout. The published v2.1.0 release differs in three Codex roles: `context_explorer` and `verifier` use medium effort, and `github` uses low. Claude Code uses hyphens in compound role names, such as `coder-pro`.
+The table shows the Balanced model and reasoning effort for the published v2.2.0 release and builds from this checkout. From v2.2.0, the Codex roles `context_explorer`, `verifier` and `github` use high effort. Claude Code uses hyphens in compound role names, such as `coder-pro`.
 
 <details>
 <summary>Show model assignments for both clients</summary>
