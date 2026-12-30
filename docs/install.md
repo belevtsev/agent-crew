@@ -6,10 +6,10 @@ Install for Codex, Claude Code, or both on macOS or Linux. The public downloads 
 
 ## Inspect and install
 
-Download the published v2.2.2 installer to an empty directory. The [release page](https://github.com/belevtsev/agent-crew/releases/tag/v2.2.2) contains the matching archive. Use the [checkout instructions](#try-a-checkout) to try a branch or pull request.
+Download the published v2.3.0 installer to an empty directory. The [release page](https://github.com/belevtsev/agent-crew/releases/tag/v2.3.0) contains the matching archive. Use the [checkout instructions](#try-a-checkout) to try a branch or pull request.
 
 ```sh
-curl -fsSL https://github.com/belevtsev/agent-crew/releases/download/v2.2.2/install.sh -o install.sh
+curl -fsSL https://github.com/belevtsev/agent-crew/releases/download/v2.3.0/install.sh -o install.sh
 ```
 
 ```sh
@@ -38,7 +38,7 @@ The script verifies the SHA-256 digest of its versioned `agent-crew.tar.gz` befo
 
 An older installer can downgrade a newer installation without warning. Before applying it to an existing profile, compare its `--version` with the version you previously installed.
 
-To update a standalone installation, run the install command above with the v2.2.2 installer and the same targets and options. One [rollback](#backups-and-recovery) then returns you to the version you had. For a Codex plugin, see [Codex release marketplace](#codex-release-marketplace).
+To update a standalone installation, run the install command above with the v2.3.0 installer and the same targets and options. One [rollback](#backups-and-recovery) then returns you to the version you had. If the installer reports an installation from before v2.0.0, run the [v2.2.2 installer](https://github.com/belevtsev/agent-crew/releases/tag/v2.2.2) first and follow its instructions. For a Codex plugin, see [Codex release marketplace](#codex-release-marketplace).
 
 ### Diagnose a local setup
 
@@ -123,7 +123,7 @@ codex plugin marketplace add belevtsev/agent-crew --ref codex-marketplace
 codex plugin add agent-crew@agent-crew
 ```
 
-A refresh installs the latest verified release. To go back to an earlier release, remove the `agent-crew` plugin and marketplace, then run that release’s installer with `--target codex`.
+A refresh installs the latest verified release. To go back to an earlier release, remove the `agent-crew` plugin and marketplace, then run that release’s installer with `--target codex`. The oldest release that works is v2.0.0.
 
 To update the installed skills to a new release, refresh the marketplace.
 
@@ -131,7 +131,7 @@ To update the installed skills to a new release, refresh the marketplace.
 codex plugin marketplace upgrade agent-crew
 ```
 
-After the plugin moves to 2.2.2, [install the matching native roles](#match-the-native-roles-to-the-plugin) again from release v2.2.2.
+After the plugin moves to 2.3.0, [install the matching native roles](#match-the-native-roles-to-the-plugin) again from release v2.3.0.
 
 Check the installed version after installation or refresh.
 
@@ -141,7 +141,7 @@ codex plugin list --marketplace agent-crew
 
 ### Match the native roles to the plugin
 
-The plugin supplies the skills. Use `--roles-only` to install the 14 named specialists for Codex. Download `install.sh` and `agent-crew.tar.gz` from the [release matching your installed plugin version](https://github.com/belevtsev/agent-crew/releases). For plugin version 2.2.2, use [release v2.2.2](https://github.com/belevtsev/agent-crew/releases/tag/v2.2.2). Repeat the role setup when upgrading the plugin. If the standalone installer previously managed loose skills, the preview shows which files it will back up and remove.
+The plugin supplies the skills. Use `--roles-only` to install the 14 named specialists for Codex. Download `install.sh` and `agent-crew.tar.gz` from the [release matching your installed plugin version](https://github.com/belevtsev/agent-crew/releases). For plugin version 2.3.0, use [release v2.3.0](https://github.com/belevtsev/agent-crew/releases/tag/v2.3.0). Repeat the role setup when upgrading the plugin. If the standalone installer previously managed loose skills, the preview shows which files it will back up and remove.
 
 ```sh
 sh install.sh --target codex --roles-only --bundle agent-crew.tar.gz --dry-run
@@ -283,7 +283,7 @@ After installing the package from the Claude directory, try a read-only handoff 
 
 ## What changes
 
-The public v2.2.2 release installs `coding-team`, `coding-teams`, `team-audit`, `archify`, `test-first`, and `clarify` plus 14 native specialist roles for each selected client. The release archive bundles Archify 3.4.0. The installer checks its files without starting Node.js. To draw a diagram, have Node.js 18 or newer available in the client’s environment. A local Chromium browser enables browser verification. See [the diagram quick check](tools.md#archify-diagrams).
+The public v2.3.0 release installs `coding-team`, `coding-teams`, `team-audit`, `archify`, `test-first`, and `clarify` plus 14 native specialist roles for each selected client. The release archive bundles Archify 3.4.0. The installer checks its files without starting Node.js. To draw a diagram, have Node.js 18 or newer available in the client’s environment. A local Chromium browser enables browser verification. See [the diagram quick check](tools.md#archify-diagrams).
 
 If you already manage any of these skills, inspect the preview before installing. Differing files at managed paths require explicit replacement. Keep a separate copy of customizations you want to preserve. Rollback restores files the installer replaced.
 
@@ -301,7 +301,7 @@ For Claude Code, `--balanced` adds [a user rule](https://code.claude.com/docs/en
 ## Verify in fresh sessions
 
 1. Run `--check` and `--list-roles` as shown above. Include `--balanced` to check the coordinator settings too. These commands inspect local files without invoking models.
-2. Open a new session in each installed client. Check the model and effort in the client’s status or model controls. With `--balanced` in v2.2.2, expect **Terra 6.1 High** in Codex and **Sonnet 5.6 High** in Claude Code.
+2. Open a new session in each installed client. Check the model and effort in the client’s status or model controls. With `--balanced` in v2.3.0, expect **Terra 6.1 High** in Codex and **Sonnet 5.6 High** in Claude Code.
 3. In a Git checkout, try `$coding-team Ask lookup to find the README title. Return its file and line without editing.` In Claude Code, start with `/coding-team`. Check the child’s role and model in the client’s execution details where available.
 4. Compare the observed settings with the role catalog for your installation. Project configuration, organization policy, environment variables, and explicit launch options can override user defaults. A missing observation leaves that setting unverified. [Role catalog](../README.md#balanced-role-catalog)
 

@@ -4,7 +4,7 @@ A maintainer authorizes a release of one reviewed commit on `main`. The delivera
 
 ## 1. Review the candidate
 
-1. Set `VERSION` to a new stable tag such as `v2.3.0`, higher than `PUBLISHED_VERSION`. Leave `PUBLISHED_VERSION` and the public examples unchanged until the new release passes public verification. Inspect the role table from `python3 tools/build.py --roster`.
+1. Set `VERSION` to a new stable tag such as `v2.3.1`, higher than `PUBLISHED_VERSION`. Leave `PUBLISHED_VERSION` and the public examples unchanged until the new release passes public verification. Inspect the role table from `python3 tools/build.py --roster`.
 2. Review the source, publishable paths and history. Check for private paths, accounts, transcripts, issue content, credentials and build output. Use separate correctness and failure-mode reviewers for changes affecting installation, publication, permissions or shared contracts. Both assess the same final tree. Record findings and resolutions.
 3. Use a reviewed pull request. Require the **Validate** workflow to pass on both macOS and Linux for the final pull request revision and the exact release commit on `main`. A pull request into `main` that changes only `README.md`, `PRIVACY.md`, `PUBLISHED_VERSION` and `docs/*.md` runs a reduced selection in the same six jobs. Every other pull request and every push to `main` runs the whole suite.
 4. Confirm public visibility and immutable releases. Check the repository, workflow logs and artifacts for private data. If a tag or asset points elsewhere, preserve it and investigate.
