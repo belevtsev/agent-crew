@@ -21,6 +21,14 @@ def header(text):
     return yaml.safe_load(text.split("---\n", 2)[1])
 
 
+def role_text(files, client, role):
+    """Return one role's rendered instructions with whitespace collapsed."""
+    raw = files[f"{client}/agents/{build.native(client, role)}.{'md' if client == 'claude' else 'toml'}"].decode()
+    if client == "codex":
+        raw = tomllib.loads(raw)["developer_instructions"]
+    return " ".join(raw.split())
+
+
 class BundleTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -209,6 +217,21 @@ class BundleTests(unittest.TestCase):
                     if client == "codex":
                         raw = tomllib.loads(raw)["developer_instructions"]
                     self.assertIn(definition, " ".join(raw.split()))
+
+    def test_repairs_stop_on_one_issue_chain(self):
+        for client in build.PLATFORMS:
+            findings = self.files[f"{client}/skills/test-first/references/findings.md"].decode()
+            for phrase in ("counts as the same issue as the finding that repair answered",
+                           "remove or narrow that addition", "only if the plan the user saw says so",
+                           "one full round of checks and reviews", "report the number of repair rounds",
+                           "what happens if it fails"):
+                with self.subTest(client=client, phrase=phrase):
+                    self.assertIn(phrase, findings)
+            guide = self.files[f"{client}/skills/coding-team/SKILL.md"].decode()
+            review = guide.split("## 5. Review")[1].split("## 6.")[0]
+            with self.subTest(client=client, section="Review"):
+                self.assertIn("After two failed fixes, stop retries.", review)
+                self.assertNotIn("report options", review)
 
     def test_ordinary_git_is_the_default_and_isolation_is_explicit(self):
         for client in build.PLATFORMS:
@@ -632,6 +655,14 @@ class BundleTests(unittest.TestCase):
         verifier = next(line for line in roles.splitlines() if line.startswith("- [`verifier`]"))
         self.assertRegex(verifier, r"test-first instructions.+bounded low-risk waiver")
         self.assertNotIn("checkout candidate", verifier)
+
+    def test_docs_describe_repair_stops_and_check_owners(self):
+        for path, phrases in {"docs/workflows.md": ("counts as the same issue", "remove or narrow"),
+                              "docs/roles.md": ("who runs each check",)}.items():
+            text = build.read(build.ROOT / path)
+            for phrase in phrases:
+                with self.subTest(path=path, phrase=phrase):
+                    self.assertIn(phrase, text)
 
     def test_install_guide_distinguishes_rollback_diagnostics_and_version_risks(self):
         guide = build.read(build.ROOT / "docs/install.md")

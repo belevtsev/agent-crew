@@ -31,7 +31,7 @@ Recheck paths and freeze. Get passing writer checks on it. Assign fresh `verifie
 
 Review only. Supply criteria, exact head files and the local candidate and full diff, or `github` PR base, head, diff and checks. No reruns, repairs or delivery. Missing verification stays pending. Go to 7.
 
-Start separate implementation reviews only after verification passes or valid waiver. For standalone or separate review use `reviewer`, plus `risk_reviewer` for Critical. Send a failed rerun or finding to the same implementation owner, then repeat from 4. After two failed fixes, stop and report options.
+Start separate implementation reviews only after verification passes or valid waiver. For standalone or separate review use `reviewer`, plus `risk_reviewer` for Critical. Send a failed rerun or finding to the same implementation owner, then repeat from 4. After two failed fixes, stop retries.
 
 ## 6. Deliver
 

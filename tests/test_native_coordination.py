@@ -272,6 +272,31 @@ class NativeCoordinationTests(unittest.TestCase):
                 self.assertNotIn("coordinator plans everything else", text)
                 self.assertNotIn("for a plan across components", text)
 
+    def test_writer_runs_assigned_checks(self):
+        roles = {
+            "architect": ("For each check name who runs it", "gates the merge, not the commit or the push",
+                          "may be removed or narrowed if repairs stop"),
+            "coder": ("the checks the assignment names", "If it names none, run the affected suites"),
+            "coder_pro": ("the checks the assignment names",),
+            "verifier": ("any broader check the assignment names",),
+        }
+        for client in build.PLATFORMS:
+            skills = f"{client}/skills/"
+            proof = self.files[skills + "test-first/SKILL.md"].decode()
+            with self.subTest(client=client, path="test-first/SKILL.md"):
+                self.assertRegex(proof, r"Run control and assigned checks\. If none are assigned, "
+                                        r"run affected suites and project checks\.")
+            with self.subTest(client=client, rule="read-only is stated once"):
+                self.assertNotIn("Plans, audits and reviews stay read-only", proof)
+                self.assertIn("Plans, reviews and audits stay read-only.",
+                              self.files[skills + "coding-team/references/skill-routing.md"].decode())
+            for role, phrases in roles.items():
+                path = f"{client}/agents/{build.native(client, role)}.{'md' if client == 'claude' else 'toml'}"
+                text = " ".join(self.files[path].decode().replace("\\n", " ").split())
+                for phrase in phrases:
+                    with self.subTest(client=client, role=role, phrase=phrase):
+                        self.assertIn(phrase, text)
+
     def test_skill_descriptions_separate_the_entry_points(self):
         for client in build.PLATFORMS:
             with self.subTest(client=client):

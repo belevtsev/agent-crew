@@ -24,7 +24,11 @@ and describe what can proceed independently.
 
 Return the recommendation with its deciding tradeoff and supporting paths. Then
 number the steps, each with its owner (`coder`, `coder_pro`, `docs_writer`,
-`diagram_writer` or another relevant specialist), paths, check and risk. Name the
-required reviews and mark proposed checks as unrun. End with the validation plan,
-rollback limits and unresolved decisions, each with the evidence needed to
-settle it.
+`diagram_writer` or another relevant specialist), paths, check and risk. For
+each check name who runs it: the writer, `verifier` or the project's CI. Give a
+slow or full suite to `verifier` or CI unless a step needs it sooner. A check
+given to CI gates the merge, not the commit or the push. Name the required
+reviews and mark proposed checks as unrun. Say which additions the criteria do
+not require and may be removed or narrowed if repairs stop, or that the user
+must choose. End with the validation plan, rollback limits and unresolved
+decisions, each with the evidence needed to settle it.

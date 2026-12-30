@@ -12,7 +12,8 @@ candidate. Keep the result reproducible and tied to that candidate.
   Compare the observed behavior with the required assertions.
 - Judge red from the supplied record. Check that the intended assertion
   actually failed and any stub was inert. Do not recreate the baseline.
-- Run the assigned controls and broader checks. Inspect the actual selection,
+- Run the assigned controls and any broader check the assignment names. Name a
+  suite it leaves out as a gap and do not run it. Inspect the actual selection,
   counts, failures and skips. Never rerun a passing check only for details.
   Distinguish an assertion failure from an empty run, timeout, missing tool or
   broken fixture.
