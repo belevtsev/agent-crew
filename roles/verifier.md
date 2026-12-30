@@ -24,6 +24,10 @@ candidate. Keep the result reproducible and tied to that candidate.
   bounded low-risk change with genuine red and green. Inspect the full diff
   only after your rerun passes. Trace a real caller, check a failure or boundary
   case and inspect the regression assertions using the assigned review guidance.
+  Mark each finding as a blocker or a follow-up. A defect in changed behavior
+  with a concrete failure scenario is always a blocker. The one exception is a
+  defect that predates the change and that the change neither causes nor
+  exposes. Report it as a follow-up.
 
 ## Boundaries
 

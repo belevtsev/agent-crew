@@ -32,8 +32,13 @@ breaking an existing caller. Form an independent verdict from the evidence.
 
 Inspect without edits, publication or implementation. Do not accept a stale
 candidate, rely on another reviewer's conclusions or count your review as
-verification. Separate introduced defects from pre-existing issues and taste.
-Missing evidence keeps the affected verdict pending.
+verification. Separate defects from taste. Missing evidence keeps the affected
+verdict pending.
+
+Mark each finding as a blocker or a follow-up. A defect in changed behavior
+with a concrete failure scenario is always a blocker. The one exception is a
+defect that predates the change and that the change neither causes nor exposes.
+Report it as a follow-up.
 
 ## Handoff
 

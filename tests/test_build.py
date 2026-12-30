@@ -238,6 +238,26 @@ class BundleTests(unittest.TestCase):
                 self.assertIn("After two failed fixes, stop retries.", review)
                 self.assertNotIn("report options", review)
 
+    def test_only_blockers_start_another_round(self):
+        mark = ("Mark each finding as a blocker or a follow-up. A defect in changed behavior with a concrete "
+                "failure scenario is always a blocker. The one exception is a defect that predates the change "
+                "and that the change neither causes nor exposes. Report it as a follow-up.")
+        for client in build.PLATFORMS:
+            for role in ("reviewer", "risk_reviewer", "verifier"):
+                with self.subTest(client=client, role=role):
+                    self.assertIn(mark, role_text(self.files, client, role))
+            findings = self.files[f"{client}/skills/test-first/references/findings.md"].decode()
+            for phrase in ("resolved, rejected against evidence or listed as a follow-up",
+                           "Never list a blocker as a follow-up",
+                           "Add no other stage or agent to judge findings again",
+                           "stands unless you can name a fault in its setup",
+                           "repeat it once, with the setup corrected and the candidate unchanged",
+                           "Once every required review approves", "They start no repair, check or review round"):
+                with self.subTest(client=client, phrase=phrase):
+                    self.assertIn(phrase, findings)
+            with self.subTest(client=client, path="coding-team/SKILL.md"):
+                self.assertNotIn("follow-up fixes", self.files[f"{client}/skills/coding-team/SKILL.md"].decode())
+
     def test_verifier_scores_only_commands(self):
         for client in build.PLATFORMS:
             text = role_text(self.files, client, "verifier")
@@ -709,9 +729,11 @@ class BundleTests(unittest.TestCase):
         for path, phrases in {"docs/workflows.md": ("counts as the same issue", "remove or narrow",
                                                     "From v2.2.0 the writer runs the focused check",
                                                     "the affected suites and project checks if it gets none",
-                                                    "From v2.2.0, lead with the outcome"),
+                                                    "From v2.2.0, lead with the outcome",
+                                                    "only a blocker or a failed check starts another round"),
                               "docs/roles.md": ("who runs each check", "not verified here, for the review step",
-                                                "reader cases")}.items():
+                                                "reader cases",
+                                                "marks each finding as a blocker or a follow-up")}.items():
             text = build.read(build.ROOT / path)
             for phrase in phrases:
                 with self.subTest(path=path, phrase=phrase):

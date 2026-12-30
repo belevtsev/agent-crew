@@ -175,7 +175,7 @@ class NativeCoordinationTests(unittest.TestCase):
                 r"Plan only reports .*, then stops\.",
                 r"show that plan and continue unless blocked",
                 r"Commit only on request per \[candidate guide\]",
-                r"failed rerun or finding to the same implementation owner.*After two failed fixes, stop",
+                r"failed rerun or blocker to the same implementation owner.*After two failed fixes, stop",
                 r"Only the user authorizes delivery",
                 r"Before a push, show the user any unapproved commits and wait for approval",
                 r"isolated commits on their authorized branch",
