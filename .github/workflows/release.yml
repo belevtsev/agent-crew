@@ -139,14 +139,10 @@ jobs:
                 .draft == $draft and .prerelease == false and (.assets | type == "array"))'
           }
           verify_assets() {
-            # v1.0.2 predates the project rename. Remove its archive name here, in
-            # release_context.py and in verify_public.sh after the next release.
-            local archive=agent-crew.tar.gz
-            if [ "${3-}" = v1.0.2 ]; then archive=agents.tar.gz; fi
-            jq -e --arg s "sha256:$1" --arg a "sha256:$2" --arg archive "$archive" '
+            jq -e --arg s "sha256:$1" --arg a "sha256:$2" '
               (.assets | type == "array" and length == 2) and
               any(.assets[]; .name == "install.sh" and .state == "uploaded" and .digest == $s) and
-              any(.assets[]; .name == $archive and .state == "uploaded" and .digest == $a)' >/dev/null
+              any(.assets[]; .name == "agent-crew.tar.gz" and .state == "uploaded" and .digest == $a)' >/dev/null
           }
           read_uploaded() { read_release | verify_assets "$INSTALLER_SHA" "$ARCHIVE_SHA"; }
           read_unique_release() {
@@ -155,7 +151,7 @@ jobs:
           verify_previous_latest() {
             gh api "$repo/releases/latest" | jq -ce --arg tag "$PREVIOUS" '
               select(.tag_name == $tag and .draft == false and .prerelease == false and .immutable == true)' |
-              verify_assets "$PREVIOUS_SCRIPT" "$PREVIOUS_ARCHIVE" "$PREVIOUS"
+              verify_assets "$PREVIOUS_SCRIPT" "$PREVIOUS_ARCHIVE"
           }
           read_latest() {
             gh api "$repo/releases/latest" | jq -ce --argjson id "$id" --arg tag "$VERSION" '
