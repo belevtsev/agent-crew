@@ -16,7 +16,7 @@ Use `lookup` for exact references and `context_explorer` for less obvious consum
 
 ## Runtime performance
 
-Measure a representative workload before evaluating alternatives. Include an adverse case suited to the change, such as a cold cache, a large fixture, or a transient network failure. Record query counts, CPU, memory, latency, and workload details when relevant. Keep versions and inputs comparable. Confirm the result with a repeated measurement. An unreproduced improvement is a hypothesis.
+Measure a representative workload before evaluating alternatives. Include an adverse case suited to the change, such as a cold cache, a large fixture, or a transient network failure. Record query counts, CPU, memory, latency, and workload details when relevant. Keep versions and inputs comparable. Confirm the result with a repeated measurement. Repeat the baseline too, and treat a gain inside its spread as unconfirmed. An unreproduced improvement is a hypothesis.
 
 ## Test quality
 

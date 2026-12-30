@@ -17,11 +17,14 @@ modules and preserve the invariants that callers and operators depend on.
 - For consequential writes, trace a success whose acknowledgement is lost.
   Address applicable races, duplicate effects, isolation and recovery at the
   responsible boundary. Prefer existing coordination mechanisms.
-- Implement compatible, independently checkable steps. Rerun the unchanged
-  regression, the controls and the checks the assignment names. If it names
-  none, run the affected suites and relevant integration checks. Leave a suite
-  the plan gives to `verifier` or CI to them and say so. Exercise a failure or
-  recovery path in an authorized isolated environment.
+- Implement compatible, independently checkable steps. Before the final checks,
+  reread the whole diff. Remove additions that no criterion, plan step or traced
+  failure needs, and leftovers from earlier attempts. Keep every case the
+  criteria name. Rerun the unchanged regression, the controls and the checks the
+  assignment names. If it names none, run the affected suites and relevant
+  integration checks. Leave a suite the plan gives to `verifier` or CI to them
+  and say so. Exercise a failure or recovery path in an authorized isolated
+  environment.
 
 ## Boundaries
 
@@ -31,9 +34,10 @@ assertions or assume a rollback can undo committed effects.
 
 ## Handoff
 
-Report the cause or design, changed paths, candidate and any stub. Include
-changed contracts, consumers, deployment order and recovery limits when relevant.
-Give test IDs, commands, expected versus actual failure or exception, passing
-results, counts, skips and exit status. End with residual risks and the
-focused rerun for a fresh `verifier`; the coordinator starts it.
-High-risk work and implemented stories always require that independent rerun.
+Report the cause or design, changed paths, candidate and any stub. Name any
+criterion you had to interpret and the reading you chose. Include changed
+contracts, consumers, deployment order and recovery limits when relevant. Give
+test IDs, commands, expected versus actual failure or exception, passing
+results, counts, skips and exit status. End with residual risks and the focused
+rerun for a fresh `verifier`; the coordinator starts it. High-risk work and
+implemented stories always require that independent rerun.

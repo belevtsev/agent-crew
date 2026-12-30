@@ -228,7 +228,8 @@ class BundleTests(unittest.TestCase):
             for phrase in ("counts as the same issue as the finding that repair answered",
                            "remove or narrow that addition", "only if the plan the user saw says so",
                            "one full round of checks and reviews", "report the number of repair rounds",
-                           "what happens if it fails", "or on the same behavior, counts as the same issue",
+                           "what each earlier fix changed and why it failed, and what happens if this one fails",
+                           "or on the same behavior, counts as the same issue",
                            "give the user the open findings and options before another attempt"):
                 with self.subTest(client=client, phrase=phrase):
                     self.assertIn(phrase, findings)
@@ -292,6 +293,24 @@ class BundleTests(unittest.TestCase):
                                "`Status: done`, `Status: partial` or `Status: blocked`"):
                     with self.subTest(client=client, role=role, phrase=phrase):
                         self.assertIn(phrase, text)
+
+    def test_writers_reread_the_diff_and_name_interpreted_criteria(self):
+        for client in build.PLATFORMS:
+            for role in ("coder", "coder_pro"):
+                text = role_text(self.files, client, role)
+                for phrase in ("Before the final checks, reread the whole diff. Remove additions that no criterion, "
+                               "plan step or traced failure needs, and leftovers from earlier attempts. "
+                               "Keep every case the criteria name.",
+                               "Name any criterion you had to interpret and the reading you chose."):
+                    with self.subTest(client=client, role=role, phrase=phrase):
+                        self.assertIn(phrase, text)
+
+    def test_audit_repeats_the_baseline(self):
+        for client in build.PLATFORMS:
+            playbook = self.files[f"{client}/skills/team-audit/references/audit-playbook.md"].decode()
+            with self.subTest(client=client):
+                self.assertIn("Confirm the result with a repeated measurement. Repeat the baseline too, and treat "
+                              "a gain inside its spread as unconfirmed.", playbook)
 
     def test_audit_scores_a_suite_with_planted_bugs(self):
         for client in build.PLATFORMS:
