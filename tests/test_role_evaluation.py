@@ -15,7 +15,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
 
 from live_eval import ROLES, launch_command, native_role
 from live_trace import Agent
-from role_eval import CASES, RoleTrace, assignment, exercise, main, score
+from role_eval import CASES, RoleTrace, assignment, exercise, load_cases, main, score
 
 JUDGE_CASES = Path(__file__).resolve().parents[1] / "evals/judge_cases.json"
 CUSTOM = {
@@ -364,11 +364,11 @@ class RoleCommandTests(unittest.TestCase):
         partial = {role: case for role, case in CASES.items() if role != "coder"}
         with patch("role_eval.CASES", partial):
             self.assertEqual(self.command()[0], 2)
+            code, message = self.command("--cases", self.case_file(CUSTOM), "--output", str(self.output) + ".custom")
+        self.assertEqual((code, message), (0, ""))
         report = json.loads(self.output.read_text())
         self.assertEqual(report["status"], "blocked")
         self.assertEqual(report["reason"], "The decision cases do not cover the native catalog")
-        code, message = self.command("--cases", self.case_file(CUSTOM), "--output", str(self.output) + ".custom")
-        self.assertEqual((code, message), (0, ""))
 
     def test_malformed_custom_files_are_rejected_with_the_field_name(self):
         good = CUSTOM["first-case"]
@@ -380,6 +380,8 @@ class RoleCommandTests(unittest.TestCase):
             ({"a": {**good, "expected": {"A": 1.5}}}, "case 'a': field 'expected.A' must be"),
             ({"a": {**good, "expected": {"A": None}}}, "case 'a': field 'expected.A' must be"),
             ({"a": {**good, "expected": {"A": {"B": True}}}}, "case 'a': field 'expected.A' must be"),
+            ({"a": {**good, "expected": {"format": "csv"}}}, "case 'a': field 'expected.format' uses a reserved name"),
+            ({"a": {**good, "expected": {"prose": True}}}, "case 'a': field 'expected.prose' uses a reserved name"),
             ({"a": {**good, "draft": "empty_export"}}, "case 'a': unknown field 'draft'"),
             ({"a": {"role": "reviewer", "brief": "x"}}, "case 'a': missing field 'expected'"),
             ({"a": []}, "case 'a' must be an object"),
@@ -412,7 +414,7 @@ class RoleCommandTests(unittest.TestCase):
 
 class JudgeCaseTests(unittest.TestCase):
     def setUp(self):
-        self.cases = json.loads(JUDGE_CASES.read_text(encoding="utf-8")) if JUDGE_CASES.is_file() else {}
+        self.cases = load_cases(JUDGE_CASES)[0]
 
     def test_the_file_covers_both_verdicts_for_reviewer_and_verifier(self):
         self.assertGreaterEqual(len(self.cases), 12)

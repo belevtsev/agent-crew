@@ -276,7 +276,8 @@ one role, or repeat `--case` with case IDs such as `--case fingerprint-one`.
 A custom file runs one case per session and rejects `--limit 2`. It is a JSON
 object keyed by case IDs of up to 40 lowercase letters, digits or hyphens, and
 each case holds exactly `role`, `brief` and a flat `expected` object of
-booleans, strings or integers. The report adds the file name and selected case
+booleans, strings or integers. The `expected` names `format` and `prose` are
+reserved. The report adds the file name and selected case
 IDs to the file's hash, and names the case in each group. A live run is paid and
 needs [explicit approval](#optional-local-native-client-evaluation) first. Each
 selected case is a separate session, and `--budget` limits each Claude Code

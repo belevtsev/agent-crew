@@ -23,6 +23,7 @@ CASES = json.loads(CASE_FILE.read_text(encoding="utf-8"))
 CASE_FIELDS = ("role", "brief", "expected")
 TYPES = {bool: "boolean", str: "string", int: "integer"}
 MARKER = "ROLE_RESULT "
+RESERVED = ("format", "prose")  # score() adds these checks itself.
 
 
 def assignment(role: str, cases: dict[str, Any] = CASES) -> str:
@@ -94,6 +95,8 @@ def load_cases(path: Path) -> tuple[dict[str, Any], str]:
         if not isinstance(expected, dict) or not expected:
             raise ValueError(f"case {identity!r}: field 'expected' must be a nonempty object")
         for name, value in expected.items():
+            if name in RESERVED:
+                raise ValueError(f"case {identity!r}: field 'expected.{name}' uses a reserved name")
             if type(value) not in TYPES:
                 raise ValueError(f"case {identity!r}: field 'expected.{name}' must be a boolean, string or integer")
     return cases, hashlib.sha256(data).hexdigest()
