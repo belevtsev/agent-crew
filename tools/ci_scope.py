@@ -31,7 +31,7 @@ EXTRA = {
     "docs/custom-skills.md": "test_balanced_installer.BalancedInstallerTests"
                              ".test_custom_skills_survive_install_update_and_rollback",
 }
-# The slowest modules, balanced by macOS time. A module not named here runs in "rest".
+# Modules moved out of "rest" to balance macOS time. A module not named here runs in "rest".
 # The required checks fix the part names, which no longer describe the content.
 PARTS = {
     "installer": ("test_balanced_installer", "test_archify", "test_release_evidence", "test_doctor_profiles"),

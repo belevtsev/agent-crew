@@ -51,18 +51,19 @@ BALANCED_CASES = {
     "test_symlinked_settings_and_rule_paths_fail_without_partial_install",
 }
 PAGES = {"README.md", "PRIVACY.md", "PUBLISHED_VERSION"}
+# Names that a fixture invents. These tests do not read a page of this repository.
+INVENTED = {("test_guidelines", "docs/ignored.md"), ("test_live_coverage", "docs/relay-replay.md")}
 
 
 def documentation_readers(sources):
     """Find quoted documentation paths in test sources. A hint, not proof that nothing else reads them."""
-    pages = {f"docs/{path.name}" for path in (ROOT / "docs").glob("*.md")}
     found = set()
     for module, source in sources.items():
-        # A name joined to the repository root, or a real page named anywhere, such as in a loop.
+        # A name joined to the repository root, or a page named anywhere, such as in a loop. Do not check
+        # that the page exists: a documentation change does not run this module, so it must not change the result.
         found |= {(module, name) for name in re.findall(r"""\bROOT\s*/\s*["']([^"']+)["']""", source)
                   if name in PAGES | {"docs"}}
-        found |= {(module, name) for name in re.findall(r"""["'](docs/[^"'/]+\.md)["']""", source)
-                  if name in pages}
+        found |= {(module, name) for name in re.findall(r"""["'](docs/[^"'/]+\.md)["']""", source)}
     return found
 
 
@@ -173,11 +174,13 @@ class SelectionTests(unittest.TestCase):
             "test_policy": 'build.read(build.ROOT / "PRIVACY.md")',
             "test_folder": 'pages = (ROOT / "docs").glob("*.md")',
             "test_loop": 'for path in ("LICENSE", "docs/install.md"):',
-            "test_generated": '(self.root / "README.md").write_text("docs/not-a-real-page.md")',
+            "test_generated": '(self.root / "README.md").write_text("text")',
+            "test_unknown": 'pages = ("docs/not-a-page-yet.md",)',
         }
         self.assertEqual(documentation_readers(synthetic), {
             ("test_direct", "README.md"), ("test_policy", "PRIVACY.md"),
             ("test_folder", "docs"), ("test_loop", "docs/install.md"),
+            ("test_unknown", "docs/not-a-page-yet.md"),
         })
         # This module names the pages without reading them. A helper that reads one has no selector, so it fails.
         sources = {path.stem: path.read_text(encoding="utf-8") for path in (ROOT / "tests").glob("*.py")
@@ -189,7 +192,7 @@ class SelectionTests(unittest.TestCase):
         sources["test_balanced_installer"] += '\n    def test_other(self): (ROOT / "docs/custom-skills.md").read_text()\n'
         self.assertIn(("test_balanced_installer", "docs/custom-skills.md"),
                       documentation_readers(separate(sources, INSTALLER_CASE)))
-        for module, page in sorted(readers):
+        for module, page in sorted(readers - INVENTED):
             with self.subTest(module=module, page=page):
                 selected = ci_scope.selection(["docs/any.md" if page == "docs" else page])
                 self.assertIn(module, selected)
