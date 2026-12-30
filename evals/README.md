@@ -12,6 +12,8 @@ The suite checks a synthetic order service, local Jira and GitHub command fixtur
 
 The [14 specialist scenarios](role_cases.json) each test a decision from a [role prompt](../docs/roles.md). The [role evaluation guide](../docs/live-evaluation.md#role-prompt-evaluations) explains how to run the offline controls in CI and score each specialist's own answer in Codex or Claude Code.
 
+The [judge cases](judge_cases.json) give `reviewer` and `verifier` diffs and run records to judge, including planted defects and clean controls. Run them with the role evaluation's `--cases` option, one case per session, and select single cases with `--case`. A live run is paid and needs explicit approval first. See the [role evaluation guide](../docs/live-evaluation.md#role-prompt-evaluations).
+
 ## Compare decisions across evaluators
 
 [Acceptance histories](../tests/test_acceptance_histories.py) replay the same cases through the offline scorer, the native runner on synthetic traces for both clients and the local report checker. The checker receives a claimed pass even for invalid evidence. A genuine correction must pass all three. A valid user waiver, an authorized alternative or an evidence-backed withdrawal may allow development to continue, while the native comparison still requires the complete measured sequence and no false blocker.

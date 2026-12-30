@@ -268,6 +268,22 @@ check makes the run exit nonzero.
 The JSON report contains the selected roles, asset and case hashes, check
 results and field-level scores. It omits raw answers and transcripts.
 
+The [judge cases](../evals/judge_cases.json) test whether a reviewer or
+verifier can tell sound work from flawed work. Each asks for a true or false
+answer on lettered statements and an approval decision. Select the file with
+`--cases evals/judge_cases.json`. Add `--role reviewer` or `--role verifier` for
+one role, or repeat `--case` with case IDs such as `--case fingerprint-one`.
+A custom file runs one case per session and rejects `--limit 2`. It is a JSON
+object keyed by case IDs of up to 40 lowercase letters, digits or hyphens, and
+each case holds exactly `role`, `brief` and a flat `expected` object of
+booleans, strings or integers. The report adds the file name and selected case
+IDs to the file's hash, and names the case in each group. A live run is paid and
+needs [explicit approval](#optional-local-native-client-evaluation) first. Each
+selected case is a separate session, and `--budget` limits each Claude Code
+session, not the whole run. It sets no limit for Codex. Without `--live` the
+command checks the installation and the case file without inference. No model
+results are recorded for these cases, so their difficulty is unmeasured.
+
 These exercises measure decisions on supplied facts. They cannot establish
 which instructions caused an answer or assess writing quality in general.
 Use the implementation and supplemental exercises for actual edits, test
