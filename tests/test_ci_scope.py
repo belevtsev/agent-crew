@@ -1,5 +1,6 @@
 """Check which tests CI runs for a set of changed files."""
 
+import importlib
 from pathlib import Path
 import re
 import subprocess
@@ -16,6 +17,35 @@ import ci_scope
 DOCUMENTATION = ["test_build", "test_native_coordination", "test_plugin_packages", "test_skill_routing"]
 INSTALLER_CASE = ("test_balanced_installer.BalancedInstallerTests."
                   "test_custom_skills_survive_install_update_and_rollback")
+# The tests that existed when the slowest class was split. None may be lost.
+BALANCED_CASES = {
+    "test_archify_hints_do_not_invoke_external_tools_or_require_them_to_install",
+    "test_balanced_install_refuses_a_rule_it_has_never_written",
+    "test_balanced_refuses_an_edited_or_unrecorded_old_rule",
+    "test_balanced_replaces_an_untouched_old_rule_and_plain_leaves_it",
+    "test_balanced_upgrade_refuses_an_edited_rule_without_explicit_replacement",
+    "test_balanced_upgrade_updates_an_untouched_rule_after_a_plain_release",
+    "test_both_target_rollback_keeps_client_already_using_balanced_preferences",
+    "test_check_reports_each_balanced_destination_drift_without_writes",
+    "test_claude_only_does_not_access_unselected_codex_profile",
+    "test_clean_install_and_repeat_preserve_bytes_modes_and_mtime",
+    "test_codex_only_does_not_access_unselected_claude_profile",
+    "test_commit_failure_restores_plain_profile_and_allows_retry",
+    "test_custom_profile_changes_only_requested_settings_and_preserves_claude_md",
+    "test_custom_skills_survive_install_update_and_rollback",
+    "test_first_same_release_opt_in_can_roll_back_to_plain",
+    "test_hard_stop_before_commit_can_recover_to_plain_profile",
+    "test_locks_only_current_state_does_not_strand_an_old_installation",
+    "test_malformed_settings_fail_without_partial_install_or_private_values_in_output",
+    "test_old_rule_that_returns_after_its_recorded_removal_is_a_conflict",
+    "test_partial_plain_repair_rollback_preserves_both_profiles",
+    "test_plain_expansion_rollback_preserves_prior_balanced_client",
+    "test_plain_version_upgrade_leaves_balanced_preferences_alone",
+    "test_rollback_cannot_recommend_or_use_an_invalid_preference_backup",
+    "test_rollback_refuses_later_edits_even_with_replace",
+    "test_rolled_back_current_state_does_not_strand_an_old_installation",
+    "test_symlinked_settings_and_rule_paths_fail_without_partial_install",
+}
 PAGES = {"README.md", "PRIVACY.md", "PUBLISHED_VERSION"}
 
 
@@ -47,7 +77,7 @@ class SelectionTests(unittest.TestCase):
         paths = ["README.md", "docs/install.md"]
         for added, rest, installer in (
             ([], DOCUMENTATION, "none"),
-            (["docs/tools.md"], [*DOCUMENTATION, "test_archify"], "none"),
+            (["docs/tools.md"], DOCUMENTATION, "test_archify"),
             (["docs/custom-skills.md", "PRIVACY.md", "PUBLISHED_VERSION"], DOCUMENTATION, INSTALLER_CASE),
         ):
             with self.subTest(added=added):
@@ -82,7 +112,7 @@ class SelectionTests(unittest.TestCase):
 
     def test_parts_cover_every_module_once(self):
         expected = {
-            "installer": ["test_balanced_installer", "test_doctor", "test_doctor_mcp", "test_doctor_profiles"],
+            "installer": ["test_balanced_installer", "test_release_workflows", "test_archify"],
             "git": ["test_direct_git", "test_installer", "test_isolated_git"],
         }
         found = []
@@ -94,6 +124,17 @@ class SelectionTests(unittest.TestCase):
             self.assertEqual(selected, expected.get(part, sorted(selected)))
             found += selected
         self.assertEqual(sorted(found), sorted(path.stem for path in (ROOT / "tests").glob("test_*.py")))
+
+    def test_balanced_installer_tests_are_split_once(self):
+        modules = sorted(path.stem for path in (ROOT / "tests").glob("test_balanced_installer*.py"))
+        self.assertEqual(modules, ["test_balanced_installer", "test_balanced_installer_more"])
+        halves = []
+        for module, name in zip(modules, ("BalancedInstallerTests", "BalancedInstallerMoreTests"), strict=True):
+            case = getattr(importlib.import_module(module), name)
+            halves.append(set(unittest.defaultTestLoader.getTestCaseNames(case)))
+        self.assertEqual(halves[0] & halves[1], set())
+        self.assertEqual(BALANCED_CASES - (halves[0] | halves[1]), set())
+        self.assertIn(INSTALLER_CASE.split(".")[-1], halves[0])
 
     def test_errors_never_look_like_an_empty_selection(self):
         for arguments, paths in (
