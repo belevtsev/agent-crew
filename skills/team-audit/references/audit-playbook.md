@@ -22,6 +22,8 @@ Measure a representative workload before evaluating alternatives. Include an adv
 
 Find the regression a test can detect by inspecting behavior and relevant failure history. Use a deliberately broken fixture and a passing control where feasible. A permanently green check can conceal a regression. Record whether the case fails for the expected reason. Compare equivalent suites when evaluating flakiness, and separate deterministic breakage from intermittent failures. Leave tests intact.
 
+To score a suite, list the behaviors whose silent failure would hurt most before reading its tests, and freeze the list. In a disposable copy have `coder` plant one bug per behavior, one at a time, and have `verifier` run the suite on each. Record caught or missed, and count a miss only when a caller could see the difference. Discard the copies and report each miss with the smallest test that would catch it. The audit writes no tests.
+
 ## CI/CD
 
 Use `github` for authorized CI records and `verifier` for measurements. Compare equivalent runs, with runner class, concurrency and cache state accounted for when observable. Report time to finish, aggregate runner time, retries, and failures separately. A faster workflow can cost more. Check what a proposed removal would stop detecting. Preserve required checks and approval rules.

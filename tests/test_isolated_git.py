@@ -2,19 +2,20 @@
 
 import os
 from pathlib import Path
-import re
 import shutil
 import subprocess
 import tempfile
 import unittest
 
+from git_inputs import clients_to_run, git_inputs
 from tools import build
 
 
 class IsolatedGitTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.payload = build.payload()
+        cls.inputs = git_inputs(build.payload())
+        cls.once = clients_to_run(cls.inputs)
 
     def fixture(self, client, *, merge=False):
         temp = tempfile.TemporaryDirectory(prefix="isolated git ")
@@ -24,18 +25,13 @@ class IsolatedGitTests(unittest.TestCase):
         self.repo.mkdir()
         self.env = dict(HOME=temp.name, TMPDIR=temp.name, PATH=os.environ["PATH"], GIT_CONFIG_NOSYSTEM="1",
                         snapshot=str(self.snapshot), task_branch="task/fix", message="approved changes")
-        prefix = f"{client}/skills/coding-team/"
+        inputs = self.inputs[client]
         helper = self.root / "candidate.sh"
-        helper.write_bytes(self.payload[prefix + "scripts/candidate.sh"])
+        helper.write_bytes(inputs["candidate.sh"])
         self.env["helper"] = str(helper)
-
-        def blocks(name):
-            guide = self.payload[prefix + "references/" + name].decode()
-            return re.findall(r"```sh\n(.*?)\n```", guide, re.S)
-
         self.commands = dict(zip(("definitions", "intake", "freeze", "check", "direct_commit"),
-                                 blocks("direct-git.md"), strict=True))
-        self.commands.update(zip(("worktree", "copy", "branch", "commit"), blocks("isolated-git.md"), strict=True))
+                                 inputs["direct-git.md"], strict=True))
+        self.commands.update(zip(("worktree", "copy", "branch", "commit"), inputs["isolated-git.md"], strict=True))
         self.git("init", "-q", "--initial-branch=topic")
         self.git("config", "user.name", "Fixture")
         self.git("config", "user.email", "fixture@example.invalid")
@@ -123,7 +119,7 @@ class IsolatedGitTests(unittest.TestCase):
         self.assertEqual(self.git("status", "--porcelain", cwd=self.snapshot), "")
 
     def test_mixed_checkout_is_checked_without_the_other_edits(self):
-        for client in build.PLATFORMS:
+        for client in self.once:
             with self.subTest(client=client):
                 self.fixture(client)
                 self.isolate()
@@ -137,14 +133,14 @@ class IsolatedGitTests(unittest.TestCase):
                 self.assertEqual(self.state(), before)
 
     def test_delivery_preserves_pending_merge_and_staging(self):
-        for client in build.PLATFORMS:
+        for client in self.once:
             with self.subTest(client=client):
                 self.fixture(client, merge=True)
                 self.isolate()
                 self.deliver()
 
     def test_history_overrides_hold_before_worktree_or_branch_creation(self):
-        for client in build.PLATFORMS:
+        for client in self.once:
             for kind in ("replacement", "packed replacement", "custom namespace", "graft", "custom graft"):
                 with self.subTest(client=client, kind=kind):
                     self.fixture(client)
@@ -171,7 +167,7 @@ class IsolatedGitTests(unittest.TestCase):
                     self.assertEqual(self.state(), before)
 
     def test_history_override_after_creation_holds_import_and_commit(self):
-        for client in build.PLATFORMS:
+        for client in self.once:
             for step in ("copy", "commit"):
                 with self.subTest(client=client, step=step):
                     self.fixture(client)
@@ -189,7 +185,7 @@ class IsolatedGitTests(unittest.TestCase):
                     self.assertEqual(self.state(), before)
 
     def test_isolation_disables_replacement_lookup_for_all_git_commands(self):
-        for client in build.PLATFORMS:
+        for client in self.once:
             with self.subTest(client=client):
                 self.fixture(client)
                 self.env["real_git"] = shutil.which("git")
@@ -204,7 +200,7 @@ class IsolatedGitTests(unittest.TestCase):
                 self.assertFalse((self.root / "unprotected").exists())
 
     def test_delivery_preserves_single_file_restored_after_copy(self):
-        for client in build.PLATFORMS:
+        for client in self.once:
             with self.subTest(client=client):
                 self.fixture(client)
                 self.paths = ("app",)
@@ -217,7 +213,7 @@ class IsolatedGitTests(unittest.TestCase):
                 self.assertEqual((self.repo / "app").read_text(), "base\n")
 
     def test_branch_specific_hook_can_reject_the_commit(self):
-        for client in build.PLATFORMS:
+        for client in self.once:
             with self.subTest(client=client):
                 self.fixture(client)
                 self.isolate()
@@ -232,7 +228,7 @@ class IsolatedGitTests(unittest.TestCase):
                 self.assertEqual(self.state(), before)
 
     def test_commit_requires_the_authorized_task_branch(self):
-        for client in build.PLATFORMS:
+        for client in self.once:
             for problem in ("no branch", "switched", "changed target", "detached", "original branch only"):
                 with self.subTest(client=client, problem=problem):
                     self.fixture(client)
@@ -253,7 +249,7 @@ class IsolatedGitTests(unittest.TestCase):
                     self.assertEqual(self.state(), before)
 
     def test_branch_approved_after_verification_can_receive_the_commit(self):
-        for client in build.PLATFORMS:
+        for client in self.once:
             for copied in (True, False):
                 with self.subTest(client=client, copied=copied):
                     self.fixture(client)
@@ -268,7 +264,7 @@ class IsolatedGitTests(unittest.TestCase):
                     self.deliver()
 
     def test_late_branch_survives_a_failing_checkout_hook(self):
-        for client in build.PLATFORMS:
+        for client in self.once:
             with self.subTest(client=client):
                 self.fixture(client)
                 branch = self.env.pop("task_branch")
@@ -283,7 +279,7 @@ class IsolatedGitTests(unittest.TestCase):
                 self.deliver()
 
     def test_late_branch_must_be_new_and_belong_to_the_detached_worktree(self):
-        for client in build.PLATFORMS:
+        for client in self.once:
             for problem, reason in (("not approved", "task_branch"), ("original branch", "already exists"),
                                     ("original checkout", "run in the task worktree"),
                                     ("already named", "already has a branch"),
@@ -309,7 +305,7 @@ class IsolatedGitTests(unittest.TestCase):
                                       self.git("rev-parse", "HEAD", cwd=self.snapshot)), before)
 
     def test_worktree_must_be_fresh_and_outside_the_original(self):
-        for client in build.PLATFORMS:
+        for client in self.once:
             for problem in ("existing", "nested", "linked parent", "original branch", "shared Git directory"):
                 with self.subTest(client=client, problem=problem):
                     self.fixture(client)
@@ -333,7 +329,7 @@ class IsolatedGitTests(unittest.TestCase):
                     self.assertNotIn("task/fix", self.git("branch", "--list"))
 
     def test_import_is_bound_to_the_original_checkout(self):
-        for client in build.PLATFORMS:
+        for client in self.once:
             with self.subTest(client=client):
                 self.fixture(client)
                 self.paths = ("app",)
@@ -347,7 +343,7 @@ class IsolatedGitTests(unittest.TestCase):
                 self.assertEqual(self.state(), before)
 
     def test_import_limits_a_file_to_directory_change_to_approved_children(self):
-        for client in build.PLATFORMS:
+        for client in self.once:
             with self.subTest(client=client):
                 self.fixture(client)
                 self.paths = ("app", "app/new")
@@ -370,7 +366,7 @@ class IsolatedGitTests(unittest.TestCase):
                 self.deliver()
 
     def test_import_preserves_literal_binary_and_round_trip_inputs(self):
-        for client in build.PLATFORMS:
+        for client in self.once:
             with self.subTest(client=client):
                 self.fixture(client)
                 (self.repo / ".git/info/attributes").write_text("app text eol=crlf\n")
@@ -397,7 +393,7 @@ class IsolatedGitTests(unittest.TestCase):
                 self.deliver()
 
     def test_import_refuses_staged_and_ambiguous_input(self):
-        for client in build.PLATFORMS:
+        for client in self.once:
             for problem in ("staged", "partial", "intent", "converted", "empty", "unchanged", "extra directory",
                             "link", "link ancestor", "missing snapshot", "wrong worktree", "outside root"):
                 with self.subTest(client=client, problem=problem):
@@ -440,7 +436,7 @@ class IsolatedGitTests(unittest.TestCase):
                     self.assertEqual(self.git("status", "--porcelain", cwd=self.snapshot), "")
 
     def test_delivery_keeps_prior_and_later_user_edits(self):
-        for client in build.PLATFORMS:
+        for client in self.once:
             for change in ("copied", "fixed", "one file dropped", "new edits", "later staging", "locked index",
                            "moved branch", "switched branch", "detached checkout", "untracked in the way",
                            "staged in the way", "signature display"):
@@ -481,7 +477,7 @@ class IsolatedGitTests(unittest.TestCase):
                     self.deliver()
 
     def test_directory_can_become_a_file(self):
-        for client in build.PLATFORMS:
+        for client in self.once:
             for paths in (("tool", "tool/run"), ("tool/run", "tool")):
                 for copied in (True, False):
                     with self.subTest(client=client, paths=paths, copied=copied):
@@ -500,7 +496,7 @@ class IsolatedGitTests(unittest.TestCase):
                         self.deliver()
 
     def test_copy_never_writes_through_a_link_in_the_worktree(self):
-        for client in build.PLATFORMS:
+        for client in self.once:
             for kind in ("file link", "directory link"):
                 with self.subTest(client=client, kind=kind):
                     self.fixture(client)

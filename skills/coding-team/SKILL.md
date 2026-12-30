@@ -5,7 +5,7 @@ description: Coordinate one feature, bug fix, trivial edit, plan or review. Skip
 
 # Coding team
 
-Use [review policy](../test-first/references/review-policy.md) first and [routing](references/skill-routing.md) for each affected directory and stage. The coordinator is orchestration-only. [Dispatch native subagents](references/assignments.md) and wait. Share six open slots or the client's lower limit. Freeze and check identity read-only. Never author a patch, edit candidate files or run implementation checks. Delegate trivial and follow-up fixes.
+Use [review policy](../test-first/references/review-policy.md) first and [routing](references/skill-routing.md) for each affected directory and stage. The coordinator is orchestration-only. [Dispatch native subagents](references/assignments.md) and wait. Share six open slots or the client's lower limit. Freeze and check identity read-only. Never author a patch, edit candidate files or run implementation checks. Delegate every fix, however small.
 
 ## 1. Understand
 
@@ -31,7 +31,7 @@ Recheck paths and freeze. Get passing writer checks on it. Assign fresh `verifie
 
 Review only. Supply criteria, exact head files and the local candidate and full diff, or `github` PR base, head, diff and checks. No reruns, repairs or delivery. Missing verification stays pending. Go to 7.
 
-Start separate implementation reviews only after verification passes or valid waiver. For standalone or separate review use `reviewer`, plus `risk_reviewer` for Critical. Send a failed rerun or finding to the same implementation owner, then repeat from 4. After two failed fixes, stop and report options.
+Start separate implementation reviews only after verification passes or valid waiver. For standalone or separate review use `reviewer`, plus `risk_reviewer` for Critical. Send a failed rerun or blocker to the same implementation owner, then repeat from 4. After two failed fixes, stop retries.
 
 ## 6. Deliver
 
@@ -39,4 +39,4 @@ Hold pending work. Only the user authorizes delivery. Commit only on request per
 
 ## 7. Report
 
-Give outcome, per-behavior status, candidate checks and decisions, CI, actual delivery, guidance, risks and needed actions separately.
+Lead with the outcome. Then give per-behavior status, candidate checks and decisions, CI, actual delivery, guidance, risks and needed actions separately. Omit empty parts.

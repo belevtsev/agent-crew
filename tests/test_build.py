@@ -21,6 +21,14 @@ def header(text):
     return yaml.safe_load(text.split("---\n", 2)[1])
 
 
+def role_text(files, client, role):
+    """Return one role's rendered instructions with whitespace collapsed."""
+    raw = files[f"{client}/agents/{build.native(client, role)}.{'md' if client == 'claude' else 'toml'}"].decode()
+    if client == "codex":
+        raw = tomllib.loads(raw)["developer_instructions"]
+    return " ".join(raw.split())
+
+
 class BundleTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -182,7 +190,8 @@ class BundleTests(unittest.TestCase):
                                 "External writes, push, merge, release, deployment and cleanup each require",
                                 "specific authorization"),
                     "Report": ("per-behavior status", "candidate checks and decisions", "CI, actual delivery",
-                               "risks and needed actions separately"),
+                               "risks and needed actions separately", "Lead with the outcome",
+                               "Omit empty parts"),
                 }.items():
                     for rule in rules:
                         self.assertIn(rule, sections[step], step)
@@ -199,9 +208,12 @@ class BundleTests(unittest.TestCase):
         definition = ("The candidate is the exact content under check: a commit, or a base revision plus "
                       "the listed working-tree changes, including relevant untracked files.")
         for client in build.PLATFORMS:
-            for path in ("coding-team/references/review.md", "test-first/references/review-policy.md"):
-                with self.subTest(client=client, path=path):
-                    self.assertIn(definition, self.files[f"{client}/skills/{path}"].decode())
+            with self.subTest(client=client, path="review-policy.md"):
+                self.assertIn(definition,
+                              self.files[f"{client}/skills/test-first/references/review-policy.md"].decode())
+            with self.subTest(client=client, path="review.md"):
+                self.assertNotIn(definition,
+                                 self.files[f"{client}/skills/coding-team/references/review.md"].decode())
             for role in build.roles():
                 with self.subTest(client=client, role=role):
                     name = build.native(client, role)
@@ -209,6 +221,86 @@ class BundleTests(unittest.TestCase):
                     if client == "codex":
                         raw = tomllib.loads(raw)["developer_instructions"]
                     self.assertIn(definition, " ".join(raw.split()))
+
+    def test_repairs_stop_on_one_issue_chain(self):
+        for client in build.PLATFORMS:
+            findings = self.files[f"{client}/skills/test-first/references/findings.md"].decode()
+            for phrase in ("counts as the same issue as the finding that repair answered",
+                           "remove or narrow that addition", "only if the plan the user saw says so",
+                           "one full round of checks and reviews", "report the number of repair rounds",
+                           "what happens if it fails", "or on the same behavior, counts as the same issue",
+                           "give the user the open findings and options before another attempt"):
+                with self.subTest(client=client, phrase=phrase):
+                    self.assertIn(phrase, findings)
+            guide = self.files[f"{client}/skills/coding-team/SKILL.md"].decode()
+            review = guide.split("## 5. Review")[1].split("## 6.")[0]
+            with self.subTest(client=client, section="Review"):
+                self.assertIn("After two failed fixes, stop retries.", review)
+                self.assertNotIn("report options", review)
+
+    def test_only_blockers_start_another_round(self):
+        mark = ("Mark each finding as a blocker or a follow-up. A defect in changed behavior with a concrete "
+                "failure scenario is always a blocker. The one exception is a defect that predates the change "
+                "and that the change neither causes nor exposes. Report it as a follow-up.")
+        for client in build.PLATFORMS:
+            for role in ("reviewer", "risk_reviewer", "verifier"):
+                with self.subTest(client=client, role=role):
+                    self.assertIn(mark, role_text(self.files, client, role))
+            findings = self.files[f"{client}/skills/test-first/references/findings.md"].decode()
+            for phrase in ("resolved, rejected against evidence or listed as a follow-up",
+                           "Never list a blocker as a follow-up",
+                           "Add no other stage or agent to judge findings again",
+                           "stands unless you can name a fault in its setup",
+                           "repeat it once, with the setup corrected and the candidate unchanged",
+                           "Once every required review approves", "They start no repair, check or review round"):
+                with self.subTest(client=client, phrase=phrase):
+                    self.assertIn(phrase, findings)
+            with self.subTest(client=client, path="coding-team/SKILL.md"):
+                self.assertNotIn("follow-up fixes", self.files[f"{client}/skills/coding-team/SKILL.md"].decode())
+
+    def test_verifier_scores_only_commands(self):
+        for client in build.PLATFORMS:
+            text = role_text(self.files, client, "verifier")
+            for phrase in ("Give pass or fail only for a check that has a command and an exit status",
+                           "Return any other assigned criterion as not verified here, for the review step",
+                           "criteria not verified here", "`Verification: blocked` when a check could not run",
+                           "does not make the line `blocked` when at least one assigned check ran",
+                           "When none ran, the line is `blocked`"):
+                with self.subTest(client=client, phrase=phrase):
+                    self.assertIn(phrase, text)
+
+    def test_docs_writer_lists_reader_cases(self):
+        for client in build.PLATFORMS:
+            findings = self.files[f"{client}/skills/test-first/references/findings.md"].decode()
+            for source, text, phrases in (
+                ("docs_writer", role_text(self.files, client, "docs_writer"),
+                 ("list the reader cases first", "exclude it by name", "the reader cases covered and excluded")),
+                ("reviewer", role_text(self.files, client, "reviewer"),
+                 ("check every reader case the writer listed",)),
+                ("findings.md", findings, ("list of reader cases",)),
+            ):
+                for phrase in phrases:
+                    with self.subTest(client=client, source=source, phrase=phrase):
+                        self.assertIn(phrase, text)
+
+    def test_report_reaches_the_coordinator(self):
+        for client in build.PLATFORMS:
+            for role in build.roles():
+                text = role_text(self.files, client, role)
+                for phrase in ("hand-back tool", "does not reach the coordinator",
+                               "start your report with one plain line",
+                               "`Status: done`, `Status: partial` or `Status: blocked`"):
+                    with self.subTest(client=client, role=role, phrase=phrase):
+                        self.assertIn(phrase, text)
+
+    def test_audit_scores_a_suite_with_planted_bugs(self):
+        for client in build.PLATFORMS:
+            playbook = self.files[f"{client}/skills/team-audit/references/audit-playbook.md"].decode()
+            for phrase in ("before reading its tests", "one bug per behavior",
+                           "count a miss only when a caller could see the difference",
+                           "The audit writes no tests", "Leave tests intact"):
+                with self.subTest(client=client, phrase=phrase):
+                    self.assertIn(phrase, playbook)
 
     def test_ordinary_git_is_the_default_and_isolation_is_explicit(self):
         for client in build.PLATFORMS:
@@ -377,6 +469,20 @@ class BundleTests(unittest.TestCase):
                 native_role = header(self.files[f"claude/agents/{name}.md"].decode())
                 self.assertEqual((native_role["model"], native_role["effort"]),
                                  ("claude-opus-5-6", effort))
+
+    def test_balanced_codex_luna_assignments(self):
+        luna_efforts = {
+            "lookup": "low",
+            "context_explorer": "high",
+            "verifier": "high",
+            "jira": "medium",
+            "github": "high",
+        }
+        for name, effort in luna_efforts.items():
+            with self.subTest(role=name):
+                native_role = tomllib.loads(self.files[f"codex/agents/{name}.toml"].decode())
+                self.assertEqual((native_role["model"], native_role["model_reasoning_effort"]),
+                                 ("gpt-6-luna", effort))
 
     def test_optional_openspec_writer_is_a_native_codex_role(self):
         path = build.ROOT / "platforms/codex/optional-agents/openspec_writer.toml"
@@ -632,6 +738,20 @@ class BundleTests(unittest.TestCase):
         verifier = next(line for line in roles.splitlines() if line.startswith("- [`verifier`]"))
         self.assertRegex(verifier, r"test-first instructions.+bounded low-risk waiver")
         self.assertNotIn("checkout candidate", verifier)
+
+    def test_docs_describe_repair_stops_and_check_owners(self):
+        for path, phrases in {"docs/workflows.md": ("counts as the same issue", "remove or narrow",
+                                                    "From v2.2.0 the writer runs the focused check",
+                                                    "the affected suites and project checks if it gets none",
+                                                    "From v2.2.0, lead with the outcome",
+                                                    "only a blocker or a failed check starts another round"),
+                              "docs/roles.md": ("who runs each check", "not verified here, for the review step",
+                                                "reader cases",
+                                                "marks each finding as a blocker or a follow-up")}.items():
+            text = build.read(build.ROOT / path)
+            for phrase in phrases:
+                with self.subTest(path=path, phrase=phrase):
+                    self.assertIn(phrase, text)
 
     def test_install_guide_distinguishes_rollback_diagnostics_and_version_risks(self):
         guide = build.read(build.ROOT / "docs/install.md")
