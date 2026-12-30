@@ -18,15 +18,38 @@ The runner cannot stop a script that writes to an absolute path, or a tool that 
 
 This applies when a change touches only `README.md`, `PRIVACY.md`, `PUBLISHED_VERSION` and `docs/*.md`.
 
-Do not run the full test suite locally, as writer or verifier. The required Validate jobs run it on the pull request before merge, so it is not needed before review, commit or push. Say in the report that it was left to CI. First install the [development requirements](README.md#development). Run the tests that read these files:
+Do not run the full test suite locally, as writer or verifier. Say in the report that it was left to CI. First install the [development requirements](README.md#development). Name every changed path, including new and deleted files and both names of a renamed file, and run the tests that read them:
 
 ```sh
-PYTHONPATH=tests python3 -m unittest -v test_build test_native_coordination test_plugin_packages test_skill_routing
+selection=$(python3 tools/ci_scope.py README.md docs/install.md) && PYTHONPATH=tests python3 -m unittest -v $(echo "$selection")
 ```
 
-- If `docs/tools.md` changed, add `test_archify`.
-- If `docs/custom-skills.md` changed, add `test_balanced_installer.BalancedInstallerTests.test_custom_skills_survive_install_update_and_rollback`.
+Replace the two example paths with yours. Keep `$(echo "$selection")`, because zsh does not split a plain `$selection` into test names. If the command exits 3, the change is not documentation-only and no test has run.
 
-The release test modules never check the value in this repository's own `PUBLISHED_VERSION`, so they are not in the list.
+On a pull request the Validate jobs run the same selection for these files. Every other change, and every push to `main`, runs the full suite, so a documentation change can still fail there after merge. The release gate reads that run.
+
+The release test modules never check the value in this repository's own `PUBLISHED_VERSION`, so they are not in the selection.
 
 Review levels, independent verification and full review stay the same.
+
+## Skill and role text
+
+This applies when a change adds or rewrites instructions under `skills/` or `roles/`.
+
+Add a rule only when one of these holds, and say which in the pull request:
+
+- The behaviour it corrects was seen in two separate runs, or an evaluation case reproduces it. Note any personal rule or session script that was in force.
+- A maintainer asked for the capability by name.
+- A client or model change made the shipped sentence false.
+
+Say why a script or a test cannot enforce it and which shipped text it replaces. Prefer replacing or deleting text to adding it. If a new sentence draws a blocking finding after one repair, remove it and record the gap.
+
+First install the [development requirements](README.md#development). Before review run these tests, which check the wording, and leave the rest of the suite to CI:
+
+```sh
+PYTHONPATH=tests python3 -m unittest -v test_build test_native_coordination test_skill_routing test_plugin_packages test_claude_directory
+```
+
+- If `skills/test-first/references/review-policy.md` changed, add `test_combined_standard`.
+- If `skills/coding-team/references/skill-routing.md` changed, add `test_guidelines`.
+- If one of the seven guides listed in `tools/measure_prompts.py` changed, also run `python3 tools/measure_prompts.py --check`, which needs `tiktoken==0.14.0`.
