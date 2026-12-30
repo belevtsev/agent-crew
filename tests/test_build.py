@@ -233,6 +233,38 @@ class BundleTests(unittest.TestCase):
                 self.assertIn("After two failed fixes, stop retries.", review)
                 self.assertNotIn("report options", review)
 
+    def test_verifier_scores_only_commands(self):
+        for client in build.PLATFORMS:
+            text = role_text(self.files, client, "verifier")
+            for phrase in ("Give pass or fail only for a check that has a command and an exit status",
+                           "not verified here", "does not make the line `blocked`"):
+                with self.subTest(client=client, phrase=phrase):
+                    self.assertIn(phrase, text)
+
+    def test_docs_writer_lists_reader_cases(self):
+        for client in build.PLATFORMS:
+            findings = self.files[f"{client}/skills/test-first/references/findings.md"].decode()
+            for source, text, phrases in (
+                ("docs_writer", role_text(self.files, client, "docs_writer"),
+                 ("list the reader cases first", "exclude it by name", "the reader cases covered and excluded")),
+                ("reviewer", role_text(self.files, client, "reviewer"),
+                 ("check every reader case the writer listed",)),
+                ("findings.md", findings, ("list of reader cases",)),
+            ):
+                for phrase in phrases:
+                    with self.subTest(client=client, source=source, phrase=phrase):
+                        self.assertIn(phrase, text)
+
+    def test_report_reaches_the_coordinator(self):
+        for client in build.PLATFORMS:
+            for role in build.roles():
+                text = role_text(self.files, client, role)
+                for phrase in ("hand-back tool", "does not reach the coordinator",
+                               "start your report with one plain line",
+                               "`Status: done`, `Status: partial` or `Status: blocked`"):
+                    with self.subTest(client=client, role=role, phrase=phrase):
+                        self.assertIn(phrase, text)
+
     def test_ordinary_git_is_the_default_and_isolation_is_explicit(self):
         for client in build.PLATFORMS:
             with self.subTest(client=client):
@@ -658,7 +690,7 @@ class BundleTests(unittest.TestCase):
 
     def test_docs_describe_repair_stops_and_check_owners(self):
         for path, phrases in {"docs/workflows.md": ("counts as the same issue", "remove or narrow"),
-                              "docs/roles.md": ("who runs each check",)}.items():
+                              "docs/roles.md": ("who runs each check", "not verified here", "reader cases")}.items():
             text = build.read(build.ROOT / path)
             for phrase in phrases:
                 with self.subTest(path=path, phrase=phrase):
