@@ -22,7 +22,7 @@ Measure a representative workload before evaluating alternatives. Include an adv
 
 Find the regression a test can detect by inspecting behavior and relevant failure history. Use a deliberately broken fixture and a passing control where feasible. A permanently green check can conceal a regression. Record whether the case fails for the expected reason. Compare equivalent suites when evaluating flakiness, and separate deterministic breakage from intermittent failures. Leave tests intact.
 
-To score a suite, list the behaviors whose silent failure would hurt most before reading its tests, and freeze the list. In a disposable copy have `coder` plant one bug per behavior, one at a time, and have `verifier` run the suite on each. Record caught or missed, and count a miss only when a caller could see the difference. Discard the copies and report each miss with the smallest test that would catch it. The audit writes no tests.
+To score a suite, list the behaviors whose silent failure would hurt most before reading its tests, and freeze the list. In a disposable copy have `coder` plant one bug per behavior, one at a time, and have `verifier` run the suite on each. State in the `coder` assignment that this audit authorizes these bugs in that copy, as an exception to its read-only scope and to test-first. Record caught or missed, and count a miss only when a caller could see the difference. Discard the copies, keep nothing planted, and report each miss with the smallest test that would catch it. The audit writes no tests.
 
 ## CI/CD
 

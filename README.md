@@ -26,9 +26,7 @@ Use the main session to coordinate a single change, run several Jira stories in 
 
 ## Install or update
 
-On macOS or Linux, download the latest published installer from an empty directory. The first release with installer downloads is v1.0.2. If the release assets are still being verified, use the [checkout instructions](docs/install.md#try-a-checkout).
-
-The project has been named Agent Crew since v2.0.0. If you have v1.0.2 installed, even if only as a plugin, read [Upgrade from v1.0.2](docs/install.md#upgrade-from-v102) before you run the installer or change the plugin.
+On macOS or Linux, download the latest published installer from an empty directory. If the release assets are still being verified, use the [checkout instructions](docs/install.md#try-a-checkout).
 
 If you use the Agent Crew plugin in Codex, do not run the installer below with `--target both` or `--target codex`, because it would add a second copy of each skill. Update the plugin through the [Codex release marketplace](docs/install.md#codex-release-marketplace) instead. You can still use `--target claude` for a standalone Claude Code setup.
 
@@ -124,7 +122,7 @@ You authorize external actions separately, including opening a pull request, mer
 
 ### Verification and review
 
-The coordinator selects the [highest applicable level](skills/test-first/references/review-policy.md) and reassesses it if scope changes. From v2.1.0, `architect` writes every plan in `coding-team` and `coding-teams`. Simple edits skip it. Plan-only and review-only requests stay read-only. The skill instructions guide the clients, and you can check agent compliance against the evidence each run returns.
+The coordinator selects the [highest applicable level](skills/test-first/references/review-policy.md) and reassesses it if scope changes. `architect` writes every plan in `coding-team` and `coding-teams`. Simple edits skip it. Plan-only and review-only requests stay read-only. The skill instructions guide the clients, and you can check agent compliance against the evidence each run returns.
 
 | Level | Example | Checks |
 | --- | --- | --- |
@@ -157,7 +155,7 @@ The coordinator looks for project instructions, READMEs, and architecture decisi
 
 ### Balanced role catalog
 
-The table shows the Balanced model and reasoning effort for the published v2.2.2 release and builds from this checkout. From v2.2.0, the Codex roles `context_explorer`, `verifier` and `github` use high effort. Claude Code uses hyphens in compound role names, such as `coder-pro`.
+The table shows the Balanced model and reasoning effort for the published v2.2.2 release and builds from this checkout. The Codex roles `context_explorer`, `verifier` and `github` use high effort. Claude Code uses hyphens in compound role names, such as `coder-pro`.
 
 <details>
 <summary>Show model assignments for both clients</summary>

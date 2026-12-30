@@ -92,7 +92,6 @@ check_classic() {
     test ! -e "$CODEX_HOME/config.toml"
     test ! -e "$CLAUDE_CONFIG_DIR/settings.json"
     test ! -e "$CLAUDE_CONFIG_DIR/rules/agent-crew.md"
-    test ! -e "$CLAUDE_CONFIG_DIR/rules/belevtsev-agents.md"
 }
 
 check_balanced() {
@@ -105,7 +104,6 @@ check_balanced() {
     jq -e '.model == "claude-sonnet-5-6" and
         .modelSettings["claude-sonnet-5-6"].effortLevel == "high"' "$CLAUDE_CONFIG_DIR/settings.json" >/dev/null
     test -s "$CLAUDE_CONFIG_DIR/rules/agent-crew.md"
-    test ! -e "$CLAUDE_CONFIG_DIR/rules/belevtsev-agents.md"
 }
 
 # Test client detection and ensure installation in disposable profiles uses no client or Python.

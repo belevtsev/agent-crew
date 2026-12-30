@@ -13,8 +13,7 @@ import tomllib
 import unittest
 
 from test_installer import (
-    BUILD, ROOT, SH, SYSTEM_PATH, as_predecessor, digest, executable, kill_group, move_command, path_snapshot,
-    run_printed_move,
+    BUILD, ROOT, SH, SYSTEM_PATH, digest, executable, kill_group, path_snapshot,
 )
 from tools import build
 
@@ -51,7 +50,6 @@ class BalancedFixture(unittest.TestCase):
         self.codex_config = self.codex_home / "config.toml"
         self.claude_settings = self.claude_home / "settings.json"
         self.claude_rule = self.claude_home / "rules/agent-crew.md"
-        self.old_rule = self.claude_home / "rules/belevtsev-agents.md"
         self.state = self.root / "state"
         self.heads = self.state / "agent-crew/heads.tsv"
         self.commands = self.root / "commands"
@@ -100,17 +98,6 @@ class BalancedFixture(unittest.TestCase):
         (release / "agent-crew.tar.gz").write_bytes(archive)
         executable(release / "install.sh", installer.decode())
         return release, files[rule_path]
-
-    def predecessor(self) -> Path:
-        """Act as v1.0.2, whose rule and state directory used the old name."""
-        release = self.root / "predecessor"
-        release.mkdir()
-        shutil.copyfile(self.release / "agent-crew.tar.gz", release / "agent-crew.tar.gz")
-        executable(release / "install.sh", as_predecessor((self.release / "install.sh").read_text()))
-        return release
-
-    def move_state(self) -> None:
-        run_printed_move(move_command(self.state))
 
     def command(
         self, *args: str, target: str = "both", balanced: bool = True, release: Path | None = None,
@@ -185,37 +172,6 @@ API_KEY = "{SECRET}"
         self.assertEqual(settings["model"], CLAUDE_MODEL)
         self.assertEqual(settings["modelSettings"][CLAUDE_MODEL]["effortLevel"], EFFORT)
         return settings
-
-    def upgrade_past_inactive_state(self, aside: str) -> None:
-        """Follow the printed steps from an old installation whose rollback is no longer possible."""
-        old = self.predecessor()
-        self.use_python()
-        current, previous = self.state / "agent-crew", self.state / "belevtsev-agents"
-        self.install(release=old)
-        self.codex_config.write_text(self.codex_config.read_text() + '\napproval_policy = "never"\n')
-        blocked = self.install("--rollback", balanced=False, release=old, success=False)
-        self.assertIn("Preferences changed after installation", blocked.stderr)
-        home, history = path_snapshot(self.home), path_snapshot(previous)
-        inactive = path_snapshot(current)
-
-        first = self.install(release=self.upgrade, success=False).stderr
-        self.assertIn("holds no active installation", first)
-        self.assertNotIn("--rollback", first)
-        self.assertIn(move_command(self.state, "agent-crew", aside), first.splitlines())
-        run_printed_move(first)
-        self.assertEqual(path_snapshot(self.state / aside), inactive)
-        second = self.install(release=self.upgrade, success=False).stderr
-        self.assertIn(move_command(self.state), second.splitlines())
-        run_printed_move(second)
-        self.assertEqual(path_snapshot(current), history)
-        self.assertEqual(path_snapshot(self.home), home)
-
-        heads = self.heads.read_bytes()
-        self.install(release=self.upgrade)
-        self.install("--check", release=self.upgrade)
-        self.install("--rollback", release=self.upgrade)
-        self.assertEqual(path_snapshot(self.home), home)
-        self.assertEqual(self.heads.read_bytes(), heads)
 
     def preference_backup(self, path: Path) -> Path:
         client = "codex" if path == self.codex_config else "claude"

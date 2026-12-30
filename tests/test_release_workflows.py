@@ -370,7 +370,7 @@ class ContextTests(unittest.TestCase):
             (self.prior["assets"][1], "digest", "sha256:" + "d" * 64),
             (self.prior["assets"][0], "state", "new"),
             (self.prior["assets"][0], "name", "agent-crew.tar.gz"),
-            (self.prior["assets"][1], "name", "agents.tar.gz"),
+            (self.prior["assets"][1], "name", "other.tar.gz"),
         ):
             with self.subTest(key=key), patch.dict(source, {key: value}):
                 self.assertEqual(self.context.main(["previous"]), 2)
@@ -446,14 +446,14 @@ gh() {
         writes = [call for call in calls if call.startswith(("--method ", "upload"))]
         return result, calls, writes
 
-    def test_predecessor_with_the_old_archive_name_blocks_promotion(self):
-        self.previous["assets"][1]["name"] = "agents.tar.gz"
+    def test_predecessor_with_another_archive_name_blocks_promotion(self):
+        self.previous["assets"][1]["name"] = "other.tar.gz"
         result, _, writes = self.publish(self.previous)
         self.assertNotEqual(result.returncode, 0)
         self.assertEqual(writes, [])
 
-    def test_candidate_with_the_old_archive_name_is_never_promoted(self):
-        self.candidate["assets"][1]["name"] = "agents.tar.gz"
+    def test_candidate_with_another_archive_name_is_never_promoted(self):
+        self.candidate["assets"][1]["name"] = "other.tar.gz"
         result, _, writes = self.publish(self.previous)
         self.assertNotEqual(result.returncode, 0)
         self.assertNotIn("make_latest=true", str(writes))
@@ -615,7 +615,7 @@ done
                 *previous,
             ]),
             (["--local", str(root), "v2.0.0", "v2.0.0", digest, digest], []),
-            (["--local", str(root), "v1.0.2", "belevtsev/agents@v1.2.2", digest, digest], []),
+            (["--local", str(root), "v2.2.0", "other@v2.1.0", digest, digest], []),
         ):
             with self.subTest(args=args[:4]):
                 calls.write_text("")

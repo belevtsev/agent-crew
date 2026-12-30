@@ -5,7 +5,7 @@ description: Coordinate one feature, bug fix, trivial edit, plan or review. Skip
 
 # Coding team
 
-Use [review policy](../test-first/references/review-policy.md) first and [routing](references/skill-routing.md) for each affected directory and stage. The coordinator is orchestration-only. [Dispatch native subagents](references/assignments.md) and wait. Share six open slots or the client's lower limit. Freeze and check identity read-only. Never author a patch, edit candidate files or run implementation checks. Delegate every fix, however small.
+Use [review policy](../test-first/references/review-policy.md) first and [routing](references/skill-routing.md) for each affected directory and stage. The coordinator is orchestration-only. [Dispatch native subagents](references/assignments.md). Share six open slots or the client's lower limit. Freeze and check identity read-only. Never author a patch, edit candidate files or run implementation checks. Delegate every fix.
 
 ## 1. Understand
 
@@ -21,7 +21,7 @@ Before edits [check baseline](references/review.md). For Simple edits, skip the 
 
 ## 3. Implement
 
-Follow policy ownership. Hold without a writer. Use [test-first](../test-first/SKILL.md) for every behavior change and `debugger` for unexplained failures. Assign docs to `docs_writer`, requested diagrams to `diagram_writer` via `archify` before freeze.
+Follow policy ownership. Use [test-first](../test-first/SKILL.md) for every behavior change and `debugger` for unexplained failures. Assign docs to `docs_writer`, requested diagrams to `diagram_writer` via `archify` before freeze.
 
 ## 4. Verify
 

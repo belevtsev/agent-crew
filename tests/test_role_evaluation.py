@@ -428,6 +428,14 @@ class JudgeCaseTests(unittest.TestCase):
                 self.assertEqual(set(values), {True, False})
                 self.assertGreaterEqual(3 * values.count(True), len(values))
 
+    def test_code_briefs_say_that_unchanged_imports_are_not_shown(self):
+        code = {identity: case["brief"] for identity, case in self.cases.items()
+                if re.search(r"^\+\+\+ b/\S+\.py$", case["brief"], re.M)}
+        self.assertEqual(code.keys(), {"interval-total-one", "interval-total-two", "fingerprint-one", "fingerprint-two"})
+        for identity, brief in code.items():
+            with self.subTest(case=identity):
+                self.assertIn("Unchanged imports are not shown.", brief.split("```", 1)[0])
+
     def test_each_statement_has_a_boolean_and_the_brief_hides_the_answers(self):
         self.assertTrue(self.cases)
         self.assertEqual(len({case["brief"] for case in self.cases.values()}), len(self.cases))

@@ -230,7 +230,9 @@ class BundleTests(unittest.TestCase):
                            "one full round of checks and reviews", "report the number of repair rounds",
                            "what each earlier fix changed and why it failed, and what happens if this one fails",
                            "or on the same behavior, counts as the same issue",
-                           "give the user the open findings and options before another attempt"):
+                           "If every open finding sits in an addition the criteria do not require",
+                           "If that round fails, or in any other case, give the user the open findings and options "
+                           "before another attempt"):
                 with self.subTest(client=client, phrase=phrase):
                     self.assertIn(phrase, findings)
             guide = self.files[f"{client}/skills/coding-team/SKILL.md"].decode()
@@ -254,6 +256,8 @@ class BundleTests(unittest.TestCase):
                            "Add no other stage or agent to judge findings again",
                            "stands unless you can name a fault in its setup",
                            "repeat it once, with the setup corrected and the candidate unchanged",
+                           "If it passes, the pass replaces only the failed check it repeats. A blocker stays open "
+                           "until it is resolved or withdrawn.",
                            "Once every required review approves", "They start no repair, check or review round"):
                 with self.subTest(client=client, phrase=phrase):
                     self.assertIn(phrase, findings)
@@ -319,6 +323,9 @@ class BundleTests(unittest.TestCase):
             playbook = self.files[f"{client}/skills/team-audit/references/audit-playbook.md"].decode()
             for phrase in ("before reading its tests", "one bug per behavior",
                            "count a miss only when a caller could see the difference",
+                           "State in the `coder` assignment that this audit authorizes these bugs in that copy, as an "
+                           "exception to its read-only scope and to test-first.",
+                           "Discard the copies, keep nothing planted, and report each miss",
                            "The audit writes no tests", "Leave tests intact"):
                 with self.subTest(client=client, phrase=phrase):
                     self.assertIn(phrase, playbook)
@@ -762,14 +769,16 @@ class BundleTests(unittest.TestCase):
 
     def test_docs_describe_repair_stops_and_check_owners(self):
         for path, phrases in {"docs/workflows.md": ("counts as the same issue", "remove or narrow",
-                                                    "From v2.2.0 the writer runs the focused check",
+                                                    "writer runs the focused check",
                                                     "the affected suites and project checks if it gets none",
-                                                    "From v2.2.0, lead with the outcome",
-                                                    "only a blocker or a failed check starts another round"),
+                                                    "with the outcome, then give the status of each behavior",
+                                                    "a blocker or a failed check starts another round"),
                               "docs/roles.md": ("who runs each check", "not verified here, for the review step",
                                                 "reader cases",
-                                                "marks each finding as a blocker or a follow-up")}.items():
-            text = build.read(build.ROOT / path)
+                                                "marks each finding as a blocker or a follow-up"),
+                              "docs/live-evaluation.md": ("A custom file runs one case per session and rejects "
+                                                          "`--limit 2`",)}.items():
+            text = " ".join(build.read(build.ROOT / path).split())
             for phrase in phrases:
                 with self.subTest(path=path, phrase=phrase):
                     self.assertIn(phrase, text)
