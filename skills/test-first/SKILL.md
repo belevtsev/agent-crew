@@ -15,7 +15,7 @@ Before edits [check the starting state](../coding-team/references/review.md) or 
 
 Make the smallest fix. Recheck routing and freeze tests, material documentation and code. Guard identity through delivery. Test in place. Isolate mixed or uncertain inputs and repeat green and affected checks there.
 
-**Green.** Rerun unchanged or use authorized alternatives. Require executed, passing assertions and zero exit. Run control and assigned checks. If none are assigned, run affected suites and project checks. Never weaken expectations. Changed checks or requirements restart red on original behavior.
+**Green.** Rerun unchanged or use authorized alternatives. Require executed, passing assertions and zero exit. Run control and assigned checks. If no others are assigned, run affected suites and project checks. Never weaken expectations. Changed checks or requirements restart red on original behavior.
 
 **Independent verification.** Finish the writer's checks before dispatch. Unless waived, `verifier` reruns unchanged in the same checkout without edits. Compare frozen inputs read-only before and after verification and review. Never rerun tests to check identity. Later reruns require fresh verification and review except hooks and CI on the unchanged candidate.
 

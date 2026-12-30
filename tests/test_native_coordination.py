@@ -274,17 +274,22 @@ class NativeCoordinationTests(unittest.TestCase):
 
     def test_writer_runs_assigned_checks(self):
         roles = {
-            "architect": ("For each check name who runs it", "gates the merge, not the commit or the push",
+            "architect": ("For each check name who runs it", "Include the affected suites and project checks",
+                          "State in the plan that a check given to CI gates the merge, not the commit or the push",
                           "may be removed or narrowed if repairs stop"),
-            "coder": ("the checks the assignment names", "If it names none, run the affected suites"),
-            "coder_pro": ("the checks the assignment names",),
-            "verifier": ("any broader check the assignment names",),
+            "coder": ("the checks the assignment names", "If it names none, run the affected suites",
+                      "Leave a suite the plan gives to `verifier` or CI to them and say so"),
+            "coder_pro": ("the checks the assignment names",
+                          "If it names none, run the affected suites and relevant integration checks",
+                          "Leave a suite the plan gives to `verifier` or CI to them and say so"),
+            "verifier": ("any broader check the assignment names",
+                         "Name a suite it leaves out as a gap and do not run it"),
         }
         for client in build.PLATFORMS:
             skills = f"{client}/skills/"
             proof = self.files[skills + "test-first/SKILL.md"].decode()
             with self.subTest(client=client, path="test-first/SKILL.md"):
-                self.assertRegex(proof, r"Run control and assigned checks\. If none are assigned, "
+                self.assertRegex(proof, r"Run control and assigned checks\. If no others are assigned, "
                                         r"run affected suites and project checks\.")
             with self.subTest(client=client, rule="read-only is stated once"):
                 self.assertNotIn("Plans, audits and reviews stay read-only", proof)

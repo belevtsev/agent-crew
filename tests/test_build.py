@@ -228,7 +228,8 @@ class BundleTests(unittest.TestCase):
             for phrase in ("counts as the same issue as the finding that repair answered",
                            "remove or narrow that addition", "only if the plan the user saw says so",
                            "one full round of checks and reviews", "report the number of repair rounds",
-                           "what happens if it fails"):
+                           "what happens if it fails", "or on the same behavior, counts as the same issue",
+                           "give the user the open findings and options before another attempt"):
                 with self.subTest(client=client, phrase=phrase):
                     self.assertIn(phrase, findings)
             guide = self.files[f"{client}/skills/coding-team/SKILL.md"].decode()
@@ -241,7 +242,10 @@ class BundleTests(unittest.TestCase):
         for client in build.PLATFORMS:
             text = role_text(self.files, client, "verifier")
             for phrase in ("Give pass or fail only for a check that has a command and an exit status",
-                           "not verified here", "does not make the line `blocked`"):
+                           "Return any other assigned criterion as not verified here, for the review step",
+                           "criteria not verified here", "`Verification: blocked` when a check could not run",
+                           "does not make the line `blocked` when at least one assigned check ran",
+                           "When none ran, the line is `blocked`"):
                 with self.subTest(client=client, phrase=phrase):
                     self.assertIn(phrase, text)
 
@@ -702,8 +706,12 @@ class BundleTests(unittest.TestCase):
         self.assertNotIn("checkout candidate", verifier)
 
     def test_docs_describe_repair_stops_and_check_owners(self):
-        for path, phrases in {"docs/workflows.md": ("counts as the same issue", "remove or narrow"),
-                              "docs/roles.md": ("who runs each check", "not verified here", "reader cases")}.items():
+        for path, phrases in {"docs/workflows.md": ("counts as the same issue", "remove or narrow",
+                                                    "From v2.2.0 the writer runs the focused check",
+                                                    "the affected suites and project checks if it gets none",
+                                                    "From v2.2.0, lead with the outcome"),
+                              "docs/roles.md": ("who runs each check", "not verified here, for the review step",
+                                                "reader cases")}.items():
             text = build.read(build.ROOT / path)
             for phrase in phrases:
                 with self.subTest(path=path, phrase=phrase):
