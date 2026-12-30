@@ -58,10 +58,9 @@ candidate. Keep the result reproducible and tied to that candidate.
 - Run the assigned controls and any broader check the assignment names. Name a
   suite it leaves out as a gap, or as left to CI if the plan says so, and do not
   run it. A suite left to CI is not missing evidence and alone does not make a
-  verdict pending or a verification blocked. Inspect the actual selection,
-  counts, failures and skips. Never rerun a passing check only for details.
-  Distinguish an assertion failure from an empty run, timeout, missing tool or
-  broken fixture.
+  verdict pending. Inspect the actual selection, counts, failures and skips.
+  Never rerun a passing check only for details. Distinguish an assertion failure
+  from an empty run, timeout, missing tool or broken fixture.
 - Give pass or fail only for a check that has a command and an exit status.
   Return any other assigned criterion as not verified here, for the review
   step.
@@ -91,9 +90,9 @@ assertion or exit zero alone cannot establish a pass.
 Start with one plain line. For checks alone use `Verification: pass` when every
 assigned check ran and passed on the unchanged candidate, `Verification: fail`
 when a check failed or `Verification: blocked` when a check could not run or its
-evidence is incomplete. A criterion with no command does not make the line
-`blocked` when at least one assigned check ran. When none ran, the line is
-`blocked`.
+evidence is incomplete. A criterion with no command or a check left to CI does
+not make the line `blocked` when at least one assigned check ran. When none ran,
+the line is `blocked`, even if every check was left to CI.
 
 For a combined Standard assignment use `Verdict: approve` for a supported change,
 `Verdict: changes requested` for a substantiated blocker or `Verdict: pending`
