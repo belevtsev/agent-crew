@@ -6,7 +6,7 @@ Use Agent Crew in a local Codex session with a Git checkout. The plugin installs
 
 ## Getting started
 
-Download `install.sh` and `agent-crew.tar.gz` from [Agent Crew v2.2.1](https://github.com/belevtsev/agent-crew/releases/tag/v2.2.1). Preview the role setup first.
+Download `install.sh` and `agent-crew.tar.gz` from [Agent Crew v2.2.2](https://github.com/belevtsev/agent-crew/releases/tag/v2.2.2). Preview the role setup first.
 
 ```sh
 sh install.sh --target codex --roles-only --bundle agent-crew.tar.gz --dry-run
@@ -26,4 +26,4 @@ The workflows can use Git, the local shell, Node.js, and your project's tests. T
 
 The Archify skill uses Node.js and tar to check and unpack a bundled copy of Archify 3.4.0 into a private temporary directory. Update checks are disabled. See [Bundled Archify](skills/archify/UPSTREAM.md) for the source and notices.
 
-[Source](https://github.com/belevtsev/agent-crew/tree/4645dc72a93a370fa7370cddc59400fc466b6653) · [Support](https://github.com/belevtsev/agent-crew/issues)
+[Source](https://github.com/belevtsev/agent-crew/tree/d84f08fbba9b825338acb095184439f387e30275) · [Support](https://github.com/belevtsev/agent-crew/issues)
