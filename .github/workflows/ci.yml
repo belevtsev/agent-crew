@@ -52,11 +52,13 @@ jobs:
         env:
           PART: ${{ matrix.part }}
           EVENT: ${{ github.event_name }}
+          BASE: ${{ github.base_ref }}
           PYTHONPATH: tests
         run: |
-          # A pull request that changes only documentation runs the tests that read it.
-          # Every other change, every push and any diff error run the whole part.
-          if [ "$EVENT" = pull_request ] && git rev-parse -q --verify HEAD^2 >/dev/null &&
+          # A pull request into main that changes only documentation runs the tests that read it.
+          # Every other pull request, every push and any diff error run the whole part.
+          # Changing the base starts no new run, so a result for another base may later count for main.
+          if [ "$EVENT" = pull_request ] && [ "$BASE" = main ] && git rev-parse -q --verify HEAD^2 >/dev/null &&
               git diff --name-only --no-renames -z HEAD^1 HEAD > "$RUNNER_TEMP/changed"; then
             modules=$(python tools/ci_scope.py --part "$PART" --null < "$RUNNER_TEMP/changed")
           else

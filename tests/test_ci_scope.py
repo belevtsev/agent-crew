@@ -1,10 +1,14 @@
 """Check which tests CI runs for a set of changed files."""
 
+import ast
 import importlib
+import os
 from pathlib import Path
 import re
+import shutil
 import subprocess
 import sys
+from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 
@@ -60,6 +64,16 @@ def documentation_readers(sources):
         found |= {(module, name) for name in re.findall(r"""["'](docs/[^"'/]+\.md)["']""", source)
                   if name in pages}
     return found
+
+
+def separate(sources, selector):
+    """Move the one test that a selector names out of its module, so each is scanned by itself."""
+    module, case, test = selector.split(".")
+    source = sources[module]
+    node = next(item for owner in ast.parse(source).body if getattr(owner, "name", "") == case
+                for item in owner.body if getattr(item, "name", "") == test)
+    body = ast.get_source_segment(source, node)
+    return {**sources, module: source.replace(body, ""), selector: body}
 
 
 def run(*arguments, paths=b""):
@@ -165,31 +179,95 @@ class SelectionTests(unittest.TestCase):
             ("test_direct", "README.md"), ("test_policy", "PRIVACY.md"),
             ("test_folder", "docs"), ("test_loop", "docs/install.md"),
         })
-        # This module names the pages without reading them.
-        readers = documentation_readers({path.stem: path.read_text(encoding="utf-8")
-                                         for path in (ROOT / "tests").glob("test_*.py")
-                                         if path != Path(__file__).resolve()})
+        # This module names the pages without reading them. A helper that reads one has no selector, so it fails.
+        sources = {path.stem: path.read_text(encoding="utf-8") for path in (ROOT / "tests").glob("*.py")
+                   if path != Path(__file__).resolve()}
+        readers = documentation_readers(separate(sources, INSTALLER_CASE))
         self.assertIn(("test_archify", "docs/tools.md"), readers)
+        self.assertIn((INSTALLER_CASE, "docs/custom-skills.md"), readers)
+        # A second reader next to the selected test is found.
+        sources["test_balanced_installer"] += '\n    def test_other(self): (ROOT / "docs/custom-skills.md").read_text()\n'
+        self.assertIn(("test_balanced_installer", "docs/custom-skills.md"),
+                      documentation_readers(separate(sources, INSTALLER_CASE)))
         for module, page in sorted(readers):
             with self.subTest(module=module, page=page):
                 selected = ci_scope.selection(["docs/any.md" if page == "docs" else page])
-                self.assertIn(module, {name.split(".")[0] for name in selected})
+                self.assertIn(module, selected)
 
 
 class WorkflowTests(unittest.TestCase):
     def setUp(self):
         self.workflow = yaml.safe_load((ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8"))
         self.job = self.workflow["jobs"]["test"]
+        self.step = next(step for step in self.job["steps"] if "unittest" in step.get("run", ""))
 
     def test_workflow_uses_the_selector(self):
         checkout = next(step for step in self.job["steps"] if "actions/checkout@" in step.get("uses", ""))
         self.assertEqual(checkout["with"].get("fetch-depth"), 2)
-        step = next(step for step in self.job["steps"] if "unittest" in step.get("run", ""))
         for text in ('tools/ci_scope.py --part "$PART" --full', 'tools/ci_scope.py --part "$PART" --null',
                      "pull_request", "HEAD^2", "--no-renames -z HEAD^1 HEAD"):
-            self.assertIn(text, step["run"])
-        self.assertEqual(step["shell"], "bash")
-        self.assertNotIn("if", step)
+            self.assertIn(text, self.step["run"])
+        self.assertEqual(self.step["shell"], "bash")
+        self.assertNotIn("if", self.step)
+        self.assertEqual(self.step["env"], {
+            "PART": "${{ matrix.part }}", "EVENT": "${{ github.event_name }}",
+            "BASE": "${{ github.base_ref }}", "PYTHONPATH": "tests",
+        })
+
+    def test_only_a_documentation_pull_request_into_main_is_reduced(self):
+        temp = TemporaryDirectory(prefix="ci step ")
+        self.addCleanup(temp.cleanup)
+        root = Path(temp.name)
+        # Run the real selector, but only print the test command.
+        python = root / "bin/python"
+        python.parent.mkdir()
+        python.write_text('#!/bin/sh\nif [ "$1" = -m ]; then echo "ran $*"; exit; fi\n'
+                          'shift\nexec "$real_python" -B "$selector" "$@"\n')
+        python.chmod(0o755)
+        env = {"PATH": f"{python.parent}:{os.environ['PATH']}", "HOME": temp.name, "RUNNER_TEMP": temp.name,
+               "GIT_CONFIG_NOSYSTEM": "1", "real_python": sys.executable,
+               "selector": str(ROOT / "tools/ci_scope.py")}
+        repo = root / "repo"
+        repo.mkdir()
+
+        def git(*arguments):
+            subprocess.run(["git", "-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid",
+                            *arguments], cwd=repo, env=env, check=True, capture_output=True)
+
+        def merge(branch, path):
+            git("checkout", "-q", "-b", branch, "base")
+            (repo / path).write_text("changed\n")
+            git("add", ".")
+            git("commit", "-qm", branch)
+            git("checkout", "-q", "-b", f"merge-{branch}", "base")
+            git("merge", "-q", "--no-ff", "--no-edit", branch)
+
+        git("init", "-q")
+        git("commit", "-q", "--allow-empty", "-m", "base")
+        git("branch", "base")
+        merge("page", "README.md")
+        merge("code", "build.py")
+        bash = shutil.which("bash")
+        for revision, event, base, reduced in (
+            ("merge-page", "pull_request", "main", True),
+            # GitHub starts no new run when the base changes, so this result may later stand for main.
+            ("merge-page", "pull_request", "topic", False),
+            ("merge-page", "push", "", False),
+            ("merge-code", "pull_request", "main", False),
+            # Not a merge commit, so there is no base to compare with.
+            ("page", "pull_request", "main", False),
+        ):
+            git("checkout", "-q", revision)
+            for part in ("git", "rest"):
+                with self.subTest(revision=revision, event=event, base=base, part=part):
+                    result = subprocess.run([bash, "--noprofile", "--norc", "-eo", "pipefail", "-c", self.step["run"]],
+                                            cwd=repo, env={**env, "PART": part, "EVENT": event, "BASE": base},
+                                            capture_output=True, text=True)
+                    self.assertEqual(result.returncode, 0, result.stderr)
+                    whole = run("--part", part, "--full").stdout.decode().strip()
+                    expected = {"git": "none", "rest": " ".join(DOCUMENTATION)}[part] if reduced else whole
+                    command = "" if expected == "none" else f"ran -m unittest -v {expected}\n"
+                    self.assertEqual(result.stdout, f"Selected: {expected}\n{command}")
 
     def test_workflow_shape_is_unchanged(self):
         self.assertEqual(self.workflow["name"], "Validate")

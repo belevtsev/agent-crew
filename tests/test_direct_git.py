@@ -1,5 +1,6 @@
 """Exercise the direct Git instructions from each installed guide with ordinary sh."""
 
+import inspect
 import os
 from pathlib import Path
 import re
@@ -675,6 +676,8 @@ exec "$real_git" "$@"
     def publish(self, client, approved, branch="main", base_branch=None, head=None, approved_base_history=None):
         import tomllib
 
+        # The role command differs by client, so a test that publishes must not use the shortened list.
+        self.assertNotIn("self.once", inspect.getsource(getattr(self, self._testMethodName)))
         suffix = "toml" if client == "codex" else "md"
         role = self.payload[f"{client}/agents/github.{suffix}"].decode()
         if client == "codex":

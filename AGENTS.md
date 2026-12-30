@@ -26,7 +26,7 @@ selection=$(python3 tools/ci_scope.py README.md docs/install.md) && PYTHONPATH=t
 
 Replace the two example paths with yours. Keep `$(echo "$selection")`, because zsh does not split a plain `$selection` into test names. If the command exits 3, the change is not documentation-only and no test has run.
 
-On a pull request the Validate jobs run the same selection for these files. Every other change, and every push to `main`, runs the full suite, so a documentation change can still fail there after merge. The release gate reads that run.
+On a pull request into `main` the Validate jobs run the same selection for these files. Every other pull request, and every push to `main`, runs the full suite, so a documentation change can still fail there after merge. The release gate reads that run.
 
 The release test modules never check the value in this repository's own `PUBLISHED_VERSION`, so they are not in the selection.
 
