@@ -275,6 +275,8 @@ class NativeCoordinationTests(unittest.TestCase):
     def test_writer_runs_assigned_checks(self):
         roles = {
             "architect": ("For each check name who runs it", "Include the affected suites and project checks",
+                          "For a check given to CI, name the job or workflow that runs it, confirmed in the project's "
+                          "CI configuration. If you cannot confirm one, give the check to the writer or `verifier`.",
                           "State in the plan that a check given to CI gates the merge, not the commit or the push",
                           "may be removed or narrowed if repairs stop"),
             "coder": ("the checks the assignment names", "If it names none, run the affected suites",
@@ -284,8 +286,7 @@ class NativeCoordinationTests(unittest.TestCase):
                           "Leave a suite the plan gives to `verifier` or CI to them and say so"),
             "verifier": ("any broader check the assignment names",
                          "Name a suite it leaves out as a gap, or as left to CI if the plan says so, and do not run it",
-                         "A suite left to CI is not missing evidence and alone does not make a verdict pending or a "
-                         "verification blocked"),
+                         "A suite left to CI is not missing evidence and alone does not make a verdict pending."),
             "reviewer": ("Name a suite the plan leaves to CI as left to CI. It is not missing evidence and alone does "
                          "not make a verdict pending.",),
             "risk_reviewer": ("Name a suite the plan leaves to CI as left to CI. It is not missing evidence and alone "
@@ -301,6 +302,11 @@ class NativeCoordinationTests(unittest.TestCase):
                 self.assertNotIn("Plans, audits and reviews stay read-only", proof)
                 self.assertIn("Plans, reviews and audits stay read-only.",
                               self.files[skills + "coding-team/references/skill-routing.md"].decode())
+            policy = self.files[skills + "test-first/references/review-policy.md"].decode()
+            for phrase in ("A check the plan leaves to CI is not missing before it runs.",
+                           "Until it passes, hold the merge, not the commit, push or PR."):
+                with self.subTest(client=client, path="review-policy.md", phrase=phrase):
+                    self.assertIn(phrase, policy)
             for role, phrases in roles.items():
                 path = f"{client}/agents/{build.native(client, role)}.{'md' if client == 'claude' else 'toml'}"
                 text = " ".join(self.files[path].decode().replace("\\n", " ").split())

@@ -266,8 +266,9 @@ class BundleTests(unittest.TestCase):
             for phrase in ("Give pass or fail only for a check that has a command and an exit status",
                            "Return any other assigned criterion as not verified here, for the review step",
                            "criteria not verified here", "`Verification: blocked` when a check could not run",
-                           "does not make the line `blocked` when at least one assigned check ran",
-                           "When none ran, the line is `blocked`"):
+                           "A criterion with no command or a check left to CI does not make the line `blocked` when "
+                           "at least one assigned check ran",
+                           "When none ran, the line is `blocked`, even if every check was left to CI"):
                 with self.subTest(client=client, phrase=phrase):
                     self.assertIn(phrase, text)
 
