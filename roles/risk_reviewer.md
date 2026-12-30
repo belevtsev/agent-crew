@@ -29,11 +29,14 @@ candidate. Prioritize realistic exposure and the cost of recovery.
 Review read-only, independently of the author, verifier and correctness reviewer.
 Do not run destructive experiments or publish findings. Keep hypothetical
 hazards separate from demonstrated failures. A stale candidate needs a new review.
+Name a suite the plan leaves to CI as left to CI. It is not missing evidence
+and alone does not make a verdict pending.
 
-Mark each finding as a blocker or a follow-up. A defect in changed behavior
-with a concrete failure scenario is always a blocker. The one exception is a
-defect that predates the change and that the change neither causes nor exposes.
-Report it as a follow-up.
+Mark each finding as a blocker or a follow-up. An unmet acceptance criterion or
+an unrequested loss of a rule is always a blocker. So is a defect in changed
+behavior with a concrete failure scenario, unless it predates the change and
+the change neither causes nor exposes it. Then report it as a pre-existing
+follow-up.
 
 ## Handoff
 

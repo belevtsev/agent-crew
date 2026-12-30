@@ -283,7 +283,13 @@ class NativeCoordinationTests(unittest.TestCase):
                           "If it names none, run the affected suites and relevant integration checks",
                           "Leave a suite the plan gives to `verifier` or CI to them and say so"),
             "verifier": ("any broader check the assignment names",
-                         "Name a suite it leaves out as a gap and do not run it"),
+                         "Name a suite it leaves out as a gap, or as left to CI if the plan says so, and do not run it",
+                         "A suite left to CI is not missing evidence and alone does not make a verdict pending or a "
+                         "verification blocked"),
+            "reviewer": ("Name a suite the plan leaves to CI as left to CI. It is not missing evidence and alone does "
+                         "not make a verdict pending.",),
+            "risk_reviewer": ("Name a suite the plan leaves to CI as left to CI. It is not missing evidence and alone "
+                              "does not make a verdict pending.",),
         }
         for client in build.PLATFORMS:
             skills = f"{client}/skills/"

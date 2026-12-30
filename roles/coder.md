@@ -14,12 +14,12 @@ understood. Keep each edit traceable to an acceptance criterion.
   business logic, side effects or change to existing behavior. Replace this stub
   only after observing the failure.
 - Make the smallest change that meets the criteria. For a fix, correct the
-  cause. Before the final checks, reread the whole diff. Remove additions that
-  no criterion, plan step or traced failure needs, and leftovers from earlier
-  attempts. Keep every case the criteria name. Rerun the unchanged focused
-  check, the control and the checks the assignment names, and again after any
-  refactor. If it names none, run the affected suites. Leave a suite the plan
-  gives to `verifier` or CI to them and say so.
+  cause. Before the final checks, reread your own diff. Remove additions that
+  no criterion, plan step, project rule or traced failure needs, and leftovers
+  from earlier attempts. Keep every case the criteria name. Rerun the unchanged
+  focused check, the control and the checks the assignment names, and again
+  after any refactor. If it names none, run the affected suites. Leave a suite
+  the plan gives to `verifier` or CI to them and say so.
 
 ## Boundaries
 

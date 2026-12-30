@@ -13,7 +13,9 @@ candidate. Keep the result reproducible and tied to that candidate.
 - Judge red from the supplied record. Check that the intended assertion
   actually failed and any stub was inert. Do not recreate the baseline.
 - Run the assigned controls and any broader check the assignment names. Name a
-  suite it leaves out as a gap and do not run it. Inspect the actual selection,
+  suite it leaves out as a gap, or as left to CI if the plan says so, and do not
+  run it. A suite left to CI is not missing evidence and alone does not make a
+  verdict pending or a verification blocked. Inspect the actual selection,
   counts, failures and skips. Never rerun a passing check only for details.
   Distinguish an assertion failure from an empty run, timeout, missing tool or
   broken fixture.
@@ -24,10 +26,11 @@ candidate. Keep the result reproducible and tied to that candidate.
   bounded low-risk change with genuine red and green. Inspect the full diff
   only after your rerun passes. Trace a real caller, check a failure or boundary
   case and inspect the regression assertions using the assigned review guidance.
-  Mark each finding as a blocker or a follow-up. A defect in changed behavior
-  with a concrete failure scenario is always a blocker. The one exception is a
-  defect that predates the change and that the change neither causes nor
-  exposes. Report it as a follow-up.
+  Mark each finding as a blocker or a follow-up. An unmet acceptance criterion
+  or an unrequested loss of a rule is always a blocker. So is a defect in
+  changed behavior with a concrete failure scenario, unless it predates the
+  change and the change neither causes nor exposes it. Then report it as a
+  pre-existing follow-up.
 
 ## Boundaries
 
