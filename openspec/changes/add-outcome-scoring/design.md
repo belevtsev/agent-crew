@@ -1,0 +1,29 @@
+# C01 · Grade the final change fairly
+
+[Proposal](proposal.md) · [Engineering conventions](../../evaluations-and-failure-prevention/delivery.md) · [Checklist](tasks.md)
+
+## Context
+
+Use one ordinary Standard counting task as the first offline test. Match the protected cases in `tools/live_cases.py` and preserve strict policy qualification in `tools/check_evidence.py`.
+
+## Goals / Non-Goals
+
+Give both clients a common behavioral grade and keep completion, workflow evidence and usage visible independently. Keep client startup, real payments and lesson approval outside this first change.
+
+## Decisions
+
+Keep the grader outside the candidate workspace. Bind its inputs to the complete final change. Compare behavior so alternative implementations can pass.
+
+Keep the event contract small enough for the ledger and the lesson store to consume without either owning the other. The first build probe checks whether a single Go executable is viable on four targets.
+
+## Risks / Trade-offs
+
+Changing the old checker could invalidate historical reports. Keep this scorer private to the new comparison and revert its entry point independently.
+
+## Migration Plan
+
+Pin the module and toolchain in a separate engine directory. Reproduce the defect, run control variants and record the independent matrix before connecting an adapter. Keep the legacy path active.
+
+## Exit evidence
+
+An offline fixture demonstrates fair scores, rejected scope changes and a recorded correction. The packaging probe reports measurements or explicit gaps.

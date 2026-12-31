@@ -1,0 +1,29 @@
+# C06 · Keep incidents private to an enabled project
+
+[Proposal](proposal.md) · [Engineering conventions](../../evaluations-and-failure-prevention/delivery.md) · [Checklist](tasks.md)
+
+## Context
+
+Use `agent-crew learn` in the same Go module. Borrow SQLite experience from `visualizer/go.mod` while keeping the recording process and data independent.
+
+## Goals / Non-Goals
+
+Let a project owner control learning, preserve one record per observed incident and expire unapproved drafts predictably. Keep review decisions, cross-project copies and ranking in C07. Leave the office database untouched.
+
+## Decisions
+
+Keep owner settings and one private database per project outside Git. Use `database/sql` with a pinned `modernc.org/sqlite`, bounded transactions, schema versions and unique event keys.
+
+Separate read-only access from migrations and cleanup. Track an immutable event history, a current draft version and the last substantive edit. The launch ledger and shared catalog have distinct storage.
+
+## Risks / Trade-offs
+
+A moved checkout or newer schema can invalidate access. Suspend learning until identity is verified or a compatible version is restored. Preserve backups and never downgrade in place.
+
+## Migration Plan
+
+Initialize consent only on an owner action. Upgrade a copy under a transaction, verify it and retain a protected recovery copy. Test restoration and refusal of newer data before enabling writes.
+
+## Exit evidence
+
+Two clients can record the same incident once. An unrelated clone has no access. Boundary-clock tests demonstrate expiry, disabling and deletion.

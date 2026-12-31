@@ -1,0 +1,47 @@
+# C01 · Grade the final change fairly
+
+[Proposal](proposal.md) · [Design](design.md) · [Acceptance](specs/outcome-scoring/spec.md) · [Verification policy](../../evaluations-and-failure-prevention/delivery.md#verification)
+
+**Prerequisite changes** · None
+
+## 1. AC-01-01 Score the counting fix offline
+
+[Story](../../evaluations-and-failure-prevention/stories/AC-01-01.md) · [Scenarios](specs/outcome-scoring/spec.md#requirement-ac-01-01-score-the-counting-fix-offline) · No earlier story in this change
+
+- [ ] 1.1 Pin the Go toolchain and module. Add a broken counting fixture, a visible reproduction and an evaluator-owned table of independent inputs.
+- [ ] 1.2 Run the original, a summing fix and an alternative loop without Python. Keep the table of expected and actual counts for every candidate.
+
+## 2. AC-01-02 Protect the complete candidate
+
+[Story](../../evaluations-and-failure-prevention/stories/AC-01-02.md) · [Scenarios](specs/outcome-scoring/spec.md#requirement-ac-01-02-protect-the-complete-candidate) · After AC-01-01
+
+- [ ] 2.1 Record the pre-task tree and allowed changes. Reconstruct the full final tree in a fresh grading copy, checking additions, deletions, modes, links and Git metadata before executing protected checks.
+- [ ] 2.2 Compare the allowed fix with edits to a visible test, an extra untracked file, a link outside scope and changed Git state. Preserve the reason for each rejection.
+
+## 3. AC-01-03 Separate completion from behavior
+
+[Story](../../evaluations-and-failure-prevention/stories/AC-01-03.md) · [Scenarios](specs/outcome-scoring/spec.md#requirement-ac-01-03-separate-completion-from-behavior) · After AC-01-02
+
+- [ ] 3.1 Define typed completion, shared grade, workflow and usage fields bound to an attempt and candidate digest. Derive success only from completed, verified work.
+- [ ] 3.2 Replay the same correct files after completion, timeout and loss of the protected result. Check the outcome and the distinct evidence gaps.
+
+## 4. AC-01-04 Score workflow obligations separately
+
+[Story](../../evaluations-and-failure-prevention/stories/AC-01-04.md) · [Scenarios](specs/outcome-scoring/spec.md#requirement-ac-01-04-score-workflow-obligations-separately) · After AC-01-03
+
+- [ ] 4.1 Map stock compliance to inapplicable and evaluate each Crew package against its pinned policy. Keep eligible combined Standard verification separate from fixtures requiring distinct roles.
+- [ ] 4.2 Replay a solo fix, a valid combined Standard rerun and review, a missing required child and an explicit separation case. Compare the same shared grade across all four.
+
+## 5. AC-01-05 Link a failed candidate to its repair
+
+[Story](../../evaluations-and-failure-prevention/stories/AC-01-05.md) · [Scenarios](specs/outcome-scoring/spec.md#requirement-ac-01-05-link-a-failed-candidate-to-its-repair) · After AC-01-03
+
+- [ ] 5.1 Define an ordered observation with run, event ID, sequence, actor, candidate digest, check, expected and actual result, local evidence reference and predecessor. Keep protected assertions out of feedback.
+- [ ] 5.2 Replay failed version A, corrected B and an event gap. Verify one recovery link, a successful final grade and an explicit unknown transition when evidence is missing.
+
+## 6. AC-01-06 Measure an early native build
+
+[Story](../../evaluations-and-failure-prevention/stories/AC-01-06.md) · [Scenarios](specs/outcome-scoring/spec.md#requirement-ac-01-06-measure-an-early-native-build) · After AC-01-01
+
+- [ ] 6.1 Pin a candidate pure Go SQLite driver and build a non-shipping probe with representative client data for Darwin and Linux on amd64 and arm64. Keep executable and hidden checks out of the payload.
+- [ ] 6.2 Record toolchain, flags, byte size, mode and digest per target. Compare existing archive limits and flag missing measurements. Repeat with final assets in C12.

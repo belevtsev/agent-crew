@@ -1,0 +1,29 @@
+# C04 · Reserve sessions and account for cost
+
+[Proposal](proposal.md) · [Engineering conventions](../../evaluations-and-failure-prevention/delivery.md) · [Checklist](tasks.md)
+
+## Context
+
+Preserve the accounting examples in `tools/accounting.py` and checkpoint behavior in `tools/report_output.py`. Output directories are disposable.
+
+## Goals / Non-Goals
+
+Give operators a durable count of every started session and a reconciled per-client spending record across restarts. Keep reporting and the learning database separate. No reservation or planning action grants permission to spend.
+
+## Decisions
+
+Use a dedicated SQLite ledger keyed by pilot, schedule version, slot and launch ID. Reserve under a short transaction before spawning. Reconcile ambiguous dispatches explicitly.
+
+Use exact arithmetic, a pinned price table and monotonic elapsed time. Keep Codex credits separate from estimated Claude API dollars. Treat provider enforcement separately from local launch controls.
+
+## Risks / Trade-offs
+
+A killed process can leave a reservation unresolved. Stop further launches, reconcile receipts and rebuild exports from the ledger without erasing the original attempt.
+
+## Migration Plan
+
+Use a temporary ledger with a fake clock and provider. Simulate crashes before and after dispatch. Verify recovery on a separate process before routing a launch through it.
+
+## Exit evidence
+
+Two simulated workers cannot cross a checkpoint or overspend a reservation. Crash recovery keeps both the charge and the original slot visible.
