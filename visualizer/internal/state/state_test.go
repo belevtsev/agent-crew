@@ -2,6 +2,8 @@ package state
 
 import (
 	"context"
+	"crypto/rand"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"os"
@@ -16,7 +18,7 @@ func TestActivationIsPrivateAndGenerationGuarded(t *testing.T) {
 	if _, err := Load(ctx, root); !errors.Is(err, ErrInactive) {
 		t.Fatalf("load absent state: %v", err)
 	}
-	initial, err := Enable(ctx, root, false)
+	initial, err := activate(ctx, root, false)
 	if err != nil || initial.Root != root || initial.Generation == "" || initial.Detailed || initial.RetentionDays != 30 {
 		t.Fatalf("enable metadata state = %+v, %v", initial, err)
 	}
@@ -31,24 +33,24 @@ func TestActivationIsPrivateAndGenerationGuarded(t *testing.T) {
 	if err := WithActive(ctx, initial, func(k [32]byte) error { key = k; return nil }); err != nil || key == [32]byte{} {
 		t.Fatalf("active operation could not acquire the current identity key: %v", err)
 	}
-	again, err := Enable(ctx, root, false)
-	if err != nil || again != initial {
-		t.Fatalf("repeated enable = %+v, %v", again, err)
+	if err := Commit(ctx, initial); err != nil {
+		t.Fatalf("repeated commit = %v", err)
 	}
-	detailed, err := Enable(ctx, root, true)
-	if err != nil || detailed.Generation != initial.Generation || !detailed.Detailed {
-		t.Fatalf("enable current generation in detailed mode = %+v, %v", detailed, err)
+	if again, err := Load(ctx, root); err != nil || again != initial {
+		t.Fatalf("load after a repeated commit = %+v, %v", again, err)
 	}
-	assertInactive(t, initial)
-	if err := Disable(ctx, root); err != nil {
+	detailed := initial
+	detailed.Detailed = true
+	assertInactive(t, detailed)
+	if err := deactivate(ctx, initial); err != nil {
 		t.Fatal(err)
 	}
-	assertInactive(t, detailed)
-	fresh, err := Enable(ctx, root, false)
+	assertInactive(t, initial)
+	fresh, err := activate(ctx, root, false)
 	if err != nil || fresh.Generation == initial.Generation {
 		t.Fatalf("enable after disable = %+v, %v", fresh, err)
 	}
-	assertInactive(t, detailed)
+	assertInactive(t, initial)
 	if err := WithActive(ctx, fresh, func(k [32]byte) error {
 		if k == key {
 			t.Error("re-enabling reused the identity key")
@@ -59,10 +61,10 @@ func TestActivationIsPrivateAndGenerationGuarded(t *testing.T) {
 	}
 }
 
-func TestDisableSerializesAndDeletesRecordingFiles(t *testing.T) {
+func TestRevocationSerializesAndDeletesRecordingFiles(t *testing.T) {
 	ctx := context.Background()
 	root := filepath.Join(t.TempDir(), "state")
-	config, err := Enable(ctx, root, false)
+	config, err := activate(ctx, root, false)
 	if err != nil {
 		t.Fatalf("enable for active operation: %v", err)
 	}
@@ -87,25 +89,24 @@ func TestDisableSerializesAndDeletesRecordingFiles(t *testing.T) {
 	}
 	bounded, cancel := context.WithTimeout(ctx, 30*time.Millisecond)
 	defer cancel()
-	if err := Disable(bounded, root); !errors.Is(err, context.DeadlineExceeded) {
+	if err := deactivate(bounded, config); !errors.Is(err, context.DeadlineExceeded) {
 		close(release)
 		<-opResult
-		t.Fatalf("disable completed while an operation held the lock: %v", err)
+		t.Fatalf("revocation completed while an operation held the lock: %v", err)
 	}
 	close(release)
 	if err := <-opResult; err != nil {
 		t.Fatal(err)
 	}
-	if err := Disable(ctx, root); err != nil {
-		t.Fatal(err)
-	}
-	if err := Disable(ctx, root); err != nil {
-		t.Fatalf("repeated disable: %v", err)
+	for range 2 {
+		if err := deactivate(ctx, config); err != nil {
+			t.Fatal(err)
+		}
 	}
 	assertInactive(t, config)
 	entries, err := os.ReadDir(root)
 	if err != nil || len(entries) != 1 || entries[0].Name() != "lifecycle.lock" {
-		t.Fatalf("files after disable = %v, %v", entries, err)
+		t.Fatalf("files after revocation = %v, %v", entries, err)
 	}
 }
 
@@ -115,16 +116,41 @@ func TestStateRejectsInsecureRoot(t *testing.T) {
 	if err := os.Mkdir(root, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := Enable(ctx, root, false); err == nil {
+	if _, err := activate(ctx, root, false); err == nil {
 		t.Error("enable accepted a state root accessible to other users")
 	}
 	link := filepath.Join(t.TempDir(), "link")
 	if err := os.Symlink(root, link); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := Enable(ctx, link, false); err == nil {
+	if _, err := activate(ctx, link, false); err == nil {
 		t.Error("enable followed a symlink state root")
 	}
+}
+
+// prepare, activate and deactivate use the calls of the Office switch with a
+// new generation each time.
+func prepare(ctx context.Context, root string, detailed bool) (Config, error) {
+	var generation [16]byte
+	if _, err := rand.Read(generation[:]); err != nil {
+		return Config{}, err
+	}
+	return PrepareWithGeneration(ctx, root, detailed, hex.EncodeToString(generation[:]))
+}
+
+func activate(ctx context.Context, root string, detailed bool) (Config, error) {
+	config, err := prepare(ctx, root, detailed)
+	if err != nil {
+		return Config{}, err
+	}
+	return config, Commit(ctx, config)
+}
+
+func deactivate(ctx context.Context, config Config) error {
+	if _, err := RevokeForSetup(ctx, config.Root); err != nil {
+		return err
+	}
+	return RetireSetupRevocation(ctx, config.Root, config.Generation)
 }
 
 func assertInactive(t *testing.T, config Config) {
@@ -138,10 +164,10 @@ func assertInactive(t *testing.T, config Config) {
 	}
 }
 
-func TestPreparedActivationStaysInactiveAndCanBeAborted(t *testing.T) {
+func TestPreparedActivationStaysInactiveAndCanBeDiscarded(t *testing.T) {
 	ctx := context.Background()
 	root := filepath.Join(t.TempDir(), "state")
-	prepared, err := Prepare(ctx, root, true)
+	prepared, err := prepare(ctx, root, true)
 	if err != nil || !prepared.Detailed || prepared.Generation == "" {
 		t.Fatalf("prepare activation = %+v, %v", prepared, err)
 	}
@@ -149,24 +175,21 @@ func TestPreparedActivationStaysInactiveAndCanBeAborted(t *testing.T) {
 	if _, err := Load(ctx, root); !errors.Is(err, ErrInactive) {
 		t.Fatalf("load while prepared = %v", err)
 	}
-	if _, err := Prepare(ctx, root, false); !errors.Is(err, ErrPreparationPending) {
+	if _, err := prepare(ctx, root, false); !errors.Is(err, ErrPreparationPending) {
 		t.Fatalf("overlapping prepare = %v", err)
 	}
-	if _, err := Enable(ctx, root, false); !errors.Is(err, ErrPreparationPending) {
-		t.Fatalf("enable took over a preparation: %v", err)
-	}
-	if err := Abort(ctx, prepared); err != nil {
+	if err := DiscardUnpublished(ctx, root, prepared.Generation); err != nil {
 		t.Fatal(err)
 	}
 	if err := Commit(ctx, prepared); !errors.Is(err, ErrInactive) {
-		t.Fatalf("commit after abort = %v", err)
+		t.Fatalf("commit after discard = %v", err)
 	}
-	fresh, err := Prepare(ctx, root, false)
+	fresh, err := prepare(ctx, root, false)
 	if err != nil || fresh.Generation == prepared.Generation {
-		t.Fatalf("prepare after abort = %+v, %v", fresh, err)
+		t.Fatalf("prepare after discard = %+v, %v", fresh, err)
 	}
-	if err := Abort(ctx, prepared); !errors.Is(err, ErrInactive) {
-		t.Fatalf("stale abort = %v", err)
+	if err := DiscardUnpublished(ctx, root, prepared.Generation); !errors.Is(err, ErrPreparationMismatch) {
+		t.Fatalf("stale discard = %v", err)
 	}
 	if err := Commit(ctx, fresh); err != nil {
 		t.Fatal(err)
@@ -174,14 +197,14 @@ func TestPreparedActivationStaysInactiveAndCanBeAborted(t *testing.T) {
 	if err := Commit(ctx, fresh); err != nil {
 		t.Fatalf("commit retry = %v", err)
 	}
-	if err := Abort(ctx, fresh); err != nil {
-		t.Fatalf("abort following committed activation = %v", err)
+	if err := DiscardUnpublished(ctx, root, fresh.Generation); !errors.Is(err, ErrAlreadyActive) {
+		t.Fatalf("discard following committed activation = %v", err)
 	}
 	loaded, err := Load(ctx, root)
 	if err != nil || loaded != fresh {
 		t.Fatalf("load committed activation = %+v, %v", loaded, err)
 	}
-	if _, err := Prepare(ctx, root, true); !errors.Is(err, ErrAlreadyActive) {
+	if _, err := prepare(ctx, root, true); !errors.Is(err, ErrAlreadyActive) {
 		t.Fatalf("prepare took over an active installation: %v", err)
 	}
 }
@@ -194,7 +217,7 @@ func TestInactiveOperationsKeepPrecreatedRootAvailableForEnable(t *testing.T) {
 		want error
 	}{
 		{"serve load", func(_ *testing.T, root string) error { _, err := Load(ctx, root); return err }, ErrInactive},
-		{"disable", func(_ *testing.T, root string) error { return Disable(ctx, root) }, nil},
+		{"revoke", func(_ *testing.T, root string) error { _, err := RevokeForSetup(ctx, root); return err }, nil},
 		{"stale viewer", func(t *testing.T, root string) error {
 			return WithActive(ctx, Config{Root: root, Generation: "stale"}, func([32]byte) error {
 				t.Error("stale viewer entered an operation")
@@ -216,7 +239,7 @@ func TestInactiveOperationsKeepPrecreatedRootAvailableForEnable(t *testing.T) {
 			if err != nil || len(files) != 0 {
 				t.Fatalf("inactive call left the future setup root nonempty: %v, %v", files, err)
 			}
-			prepared, err := Prepare(ctx, root, false)
+			prepared, err := prepare(ctx, root, false)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -230,7 +253,7 @@ func TestInactiveOperationsKeepPrecreatedRootAvailableForEnable(t *testing.T) {
 	}
 }
 
-func TestConcurrentPrepareLoadAndDisableKeepGenerationGuard(t *testing.T) {
+func TestConcurrentPrepareLoadAndRevokeKeepGenerationGuard(t *testing.T) {
 	ctx := context.Background()
 	root := filepath.Join(t.TempDir(), "precreated")
 	if err := os.Mkdir(root, 0o700); err != nil {
@@ -241,7 +264,7 @@ func TestConcurrentPrepareLoadAndDisableKeepGenerationGuard(t *testing.T) {
 	errs := make(chan error, 3)
 	go func() {
 		<-start
-		config, err := Prepare(ctx, root, false)
+		config, err := prepare(ctx, root, false)
 		prepared <- config
 		errs <- err
 	}()
@@ -259,7 +282,8 @@ func TestConcurrentPrepareLoadAndDisableKeepGenerationGuard(t *testing.T) {
 	}()
 	go func() {
 		<-start
-		errs <- Disable(ctx, root)
+		_, err := RevokeForSetup(ctx, root)
+		errs <- err
 	}()
 	close(start)
 	for range 3 {
@@ -269,13 +293,13 @@ func TestConcurrentPrepareLoadAndDisableKeepGenerationGuard(t *testing.T) {
 	}
 	config := <-prepared
 	assertInactive(t, config)
-	if err := Disable(ctx, root); err != nil {
+	if err := DiscardUnpublished(ctx, root, config.Generation); err != nil {
 		t.Fatal(err)
 	}
 	if err := Commit(ctx, config); !errors.Is(err, ErrInactive) {
-		t.Fatalf("commit revoked preparation = %v", err)
+		t.Fatalf("commit discarded preparation = %v", err)
 	}
-	fresh, err := Prepare(ctx, root, false)
+	fresh, err := prepare(ctx, root, false)
 	if err != nil || fresh.Generation == config.Generation {
 		t.Fatalf("prepare fresh generation = %+v, %v", fresh, err)
 	}
@@ -289,7 +313,7 @@ func TestMissingLifecycleLockPreservesRecordingsUntilOriginalLockIsRestored(t *t
 	ctx := context.Background()
 	base := t.TempDir()
 	root := filepath.Join(base, "state")
-	active, err := Enable(ctx, root, false)
+	active, err := activate(ctx, root, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -324,19 +348,15 @@ func TestMissingLifecycleLockPreservesRecordingsUntilOriginalLockIsRestored(t *t
 	if err := os.Rename(currentLock, savedLock); err != nil {
 		t.Fatal(err)
 	}
-	if err := Disable(ctx, root); !errors.Is(err, ErrLifecycleLockMissing) {
-		t.Fatalf("disable with missing lock = %v, want explicit non-revocation error", err)
-	}
-	if revoked, err := DisableWithOutcome(ctx, root); revoked || !errors.Is(err, ErrLifecycleLockMissing) {
-		t.Fatalf("disable retry with missing lock = revoked %t, %v", revoked, err)
+	for range 2 {
+		if got, err := RevokeForSetup(ctx, root); got != (Lifecycle{}) || !errors.Is(err, ErrLifecycleLockMissing) {
+			t.Fatalf("revocation with missing lock = %+v, %v, want explicit non-revocation error", got, err)
+		}
 	}
 	if _, err := Load(ctx, root); !errors.Is(err, ErrLifecycleLockMissing) {
 		t.Fatalf("load damaged active state = %v", err)
 	}
-	if _, err := Enable(ctx, root, false); !errors.Is(err, ErrLifecycleLockMissing) {
-		t.Fatalf("enable over an uncoordinated active recorder = %v", err)
-	}
-	if _, err := Prepare(ctx, root, false); !errors.Is(err, ErrLifecycleLockMissing) {
+	if _, err := prepare(ctx, root, false); !errors.Is(err, ErrLifecycleLockMissing) {
 		t.Fatalf("prepare over an uncoordinated active recorder = %v", err)
 	}
 	if _, err := os.Lstat(currentLock); !errors.Is(err, os.ErrNotExist) {
@@ -352,22 +372,22 @@ func TestMissingLifecycleLockPreservesRecordingsUntilOriginalLockIsRestored(t *t
 	}
 	bounded, cancel := context.WithTimeout(ctx, 30*time.Millisecond)
 	defer cancel()
-	if revoked, err := DisableWithOutcome(bounded, root); revoked || !errors.Is(err, context.DeadlineExceeded) {
-		t.Fatalf("disable while restored original lock is held = revoked %t, %v", revoked, err)
+	if got, err := RevokeForSetup(bounded, root); got != (Lifecycle{}) || !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("revocation while restored original lock is held = %+v, %v", got, err)
 	}
 	close(release)
 	released = true
 	if err := <-done; err != nil {
 		t.Fatal(err)
 	}
-	if revoked, err := DisableWithOutcome(ctx, root); !revoked || err != nil {
-		t.Fatalf("disable retry after coordination restored = revoked %t, %v", revoked, err)
+	if err := deactivate(ctx, active); err != nil {
+		t.Fatalf("revocation after coordination restored = %v", err)
 	}
 	entries, err := os.ReadDir(root)
 	if err != nil || len(entries) != 1 || entries[0].Name() != lockName {
 		t.Fatalf("files after retry = %v, %v", entries, err)
 	}
-	fresh, err := Prepare(ctx, root, false)
+	fresh, err := prepare(ctx, root, false)
 	if err != nil || fresh.Generation == active.Generation {
 		t.Fatalf("prepare after recovery = %+v, %v", fresh, err)
 	}
@@ -387,10 +407,10 @@ func TestMissingLifecycleLockDetectsResidualJournal(t *testing.T) {
 	if err := os.WriteFile(journal, []byte("synthetic journal"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if err := Disable(ctx, root); !errors.Is(err, ErrLifecycleLockMissing) {
-		t.Fatalf("disable with only a residual journal = %v", err)
+	if _, err := RevokeForSetup(ctx, root); !errors.Is(err, ErrLifecycleLockMissing) {
+		t.Fatalf("revocation with only a residual journal = %v", err)
 	}
-	if _, err := Prepare(ctx, root, false); !errors.Is(err, ErrLifecycleLockMissing) {
+	if _, err := prepare(ctx, root, false); !errors.Is(err, ErrLifecycleLockMissing) {
 		t.Fatalf("prepare with only a residual journal = %v", err)
 	}
 	if files, err := os.ReadDir(root); err != nil || len(files) != 1 || files[0].Name() != DatabaseName+"-journal" {
@@ -398,40 +418,10 @@ func TestMissingLifecycleLockDetectsResidualJournal(t *testing.T) {
 	}
 }
 
-func TestDisableOutcomeReportsRevocationEvenWhenPurgeFails(t *testing.T) {
-	ctx := context.Background()
-	root := filepath.Join(t.TempDir(), "state")
-	active, err := Enable(ctx, root, false)
-	if err != nil {
-		t.Fatal(err)
-	}
-	blocked := filepath.Join(root, DatabaseName)
-	if err := os.Mkdir(blocked, 0o700); err != nil {
-		t.Fatal(err)
-	}
-	child := filepath.Join(blocked, "synthetic-purge-failure")
-	if err := os.WriteFile(child, nil, 0o600); err != nil {
-		t.Fatal(err)
-	}
-	if revoked, err := DisableWithOutcome(ctx, root); !revoked || err == nil {
-		t.Fatalf("disable with failed purge = revoked %t, %v, want revoked with error", revoked, err)
-	}
-	assertInactive(t, active)
-	if err := os.Remove(child); err != nil {
-		t.Fatal(err)
-	}
-	if revoked, err := DisableWithOutcome(ctx, root); !revoked || err != nil {
-		t.Fatalf("retry after failed purge = revoked %t, %v", revoked, err)
-	}
-	if _, err := os.Stat(blocked); !errors.Is(err, os.ErrNotExist) {
-		t.Fatalf("retry left recording data: %v", err)
-	}
-}
-
 func TestActivationPersistsFreshnessBoundaryWhenPublished(t *testing.T) {
 	ctx := context.Background()
 	root := filepath.Join(t.TempDir(), "state")
-	prepared, err := Prepare(ctx, root, false)
+	prepared, err := prepare(ctx, root, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -460,25 +450,26 @@ func TestActivationPersistsFreshnessBoundaryWhenPublished(t *testing.T) {
 	if after := time.Now().UnixMilli(); committed < before || committed > after {
 		t.Fatalf("committed activation boundary %d outside [%d, %d]", committed, before, after)
 	}
-	if _, err := Enable(ctx, root, true); err != nil {
+	time.Sleep(2 * time.Millisecond)
+	if err := Commit(ctx, prepared); err != nil {
 		t.Fatal(err)
 	}
 	if got := readBoundary(activationName); got != committed {
-		t.Fatalf("capture mode change moved freshness boundary from %d to %d", committed, got)
+		t.Fatalf("a repeated commit moved freshness boundary from %d to %d", committed, got)
 	}
 }
 
-func TestCheckInactiveDistinguishesPreparedActiveAndEmptyRoots(t *testing.T) {
+func TestCheckRecordingsPurgedDistinguishesPreparedActiveAndEmptyRoots(t *testing.T) {
 	ctx := context.Background()
 	t.Run("pristine paths stay empty", func(t *testing.T) {
 		root := filepath.Join(t.TempDir(), "state")
-		if err := CheckInactive(ctx, root); err != nil {
+		if err := CheckRecordingsPurged(ctx, root); err != nil {
 			t.Fatalf("check missing root: %v", err)
 		}
 		if err := os.Mkdir(root, 0o700); err != nil {
 			t.Fatalf("inactive check created a missing root: %v", err)
 		}
-		if err := CheckInactive(ctx, root); err != nil {
+		if err := CheckRecordingsPurged(ctx, root); err != nil {
 			t.Fatalf("check pristine directory: %v", err)
 		}
 		if files, err := os.ReadDir(root); err != nil || len(files) != 0 {
@@ -487,48 +478,49 @@ func TestCheckInactiveDistinguishesPreparedActiveAndEmptyRoots(t *testing.T) {
 	})
 	t.Run("pending generation", func(t *testing.T) {
 		root := filepath.Join(t.TempDir(), "state")
-		prepared, err := Prepare(ctx, root, false)
+		prepared, err := prepare(ctx, root, false)
 		if err != nil {
 			t.Fatal(err)
 		}
 		if _, err := Load(ctx, root); !errors.Is(err, ErrInactive) {
 			t.Fatalf("prepared generation exposed as active: %v", err)
 		}
-		if err := CheckInactive(ctx, root); !errors.Is(err, ErrPreparationPending) {
+		if err := CheckRecordingsPurged(ctx, root); !errors.Is(err, ErrPreparationPending) {
 			t.Fatalf("cleanup check with a prepared generation = %v, want pending", err)
 		}
-		if err := Abort(ctx, prepared); err != nil {
+		if err := DiscardUnpublished(ctx, root, prepared.Generation); err != nil {
 			t.Fatal(err)
 		}
-		if err := CheckInactive(ctx, root); err != nil {
-			t.Fatalf("aborted preparation still blocks cleanup: %v", err)
+		if err := CheckRecordingsPurged(ctx, root); err != nil {
+			t.Fatalf("discarded preparation still blocks cleanup: %v", err)
 		}
 	})
 	t.Run("active generation", func(t *testing.T) {
 		root := filepath.Join(t.TempDir(), "state")
-		if _, err := Enable(ctx, root, false); err != nil {
+		config, err := activate(ctx, root, false)
+		if err != nil {
 			t.Fatal(err)
 		}
-		if err := CheckInactive(ctx, root); !errors.Is(err, ErrAlreadyActive) {
+		if err := CheckRecordingsPurged(ctx, root); !errors.Is(err, ErrAlreadyActive) {
 			t.Fatalf("cleanup check with an active generation = %v, want active", err)
 		}
-		if err := Disable(ctx, root); err != nil {
+		if err := deactivate(ctx, config); err != nil {
 			t.Fatal(err)
 		}
-		if err := CheckInactive(ctx, root); err != nil {
-			t.Fatalf("disabled generation still blocks cleanup: %v", err)
+		if err := CheckRecordingsPurged(ctx, root); err != nil {
+			t.Fatalf("revoked generation still blocks cleanup: %v", err)
 		}
 	})
 	t.Run("residual state with missing lock", func(t *testing.T) {
 		root := filepath.Join(t.TempDir(), "state")
-		if _, err := Prepare(ctx, root, false); err != nil {
+		if _, err := prepare(ctx, root, false); err != nil {
 			t.Fatal(err)
 		}
 		lock := filepath.Join(root, lockName)
 		if err := os.Remove(lock); err != nil {
 			t.Fatal(err)
 		}
-		if err := CheckInactive(ctx, root); !errors.Is(err, ErrLifecycleLockMissing) {
+		if err := CheckRecordingsPurged(ctx, root); !errors.Is(err, ErrLifecycleLockMissing) {
 			t.Fatalf("cleanup check with residual state and missing lock = %v", err)
 		}
 		if _, err := os.Stat(lock); !errors.Is(err, os.ErrNotExist) {
@@ -545,16 +537,16 @@ func TestCheckInactiveDistinguishesPreparedActiveAndEmptyRoots(t *testing.T) {
 		if err := os.Symlink(root, link); err != nil {
 			t.Fatal(err)
 		}
-		if err := CheckInactive(ctx, link); err == nil {
+		if err := CheckRecordingsPurged(ctx, link); err == nil {
 			t.Fatal("inactive check followed a symbolic link")
 		}
 	})
 }
 
-func TestCheckInactiveWaitsForLifecycleLock(t *testing.T) {
+func TestCheckRecordingsPurgedWaitsForLifecycleLock(t *testing.T) {
 	ctx := context.Background()
 	root := filepath.Join(t.TempDir(), "state")
-	config, err := Enable(ctx, root, false)
+	config, err := activate(ctx, root, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -574,7 +566,7 @@ func TestCheckInactiveWaitsForLifecycleLock(t *testing.T) {
 	}
 	bounded, cancel := context.WithTimeout(ctx, 30*time.Millisecond)
 	defer cancel()
-	observed := CheckInactive(bounded, root)
+	observed := CheckRecordingsPurged(bounded, root)
 	close(release)
 	if err := <-done; err != nil {
 		t.Fatal(err)

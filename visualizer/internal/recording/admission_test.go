@@ -16,7 +16,7 @@ import (
 )
 
 func TestClaudeStartupRetriesDoNotExtendEligibilityAndResumeRevokesReceipt(t *testing.T) {
-	s, _ := setup(t, false)
+	s, _ := setup(t)
 	ctx := context.Background()
 	start := s.now()
 	input := Input{Client: Claude, Session: "claude-observed-startup", Project: privateProject, Call: "native-call"}
@@ -64,7 +64,7 @@ CREATE INDEX sessions_by_activity ON sessions(last_activity, id);
 CREATE TABLE activity (session_id TEXT NOT NULL REFERENCES sessions(id) ON DELETE CASCADE, sequence INTEGER NOT NULL, source TEXT NOT NULL, at INTEGER NOT NULL, kind TEXT NOT NULL, actor TEXT NOT NULL, parent TEXT NOT NULL, target TEXT NOT NULL, role TEXT NOT NULL, tool TEXT NOT NULL, tool_phase TEXT NOT NULL, text TEXT NOT NULL, PRIMARY KEY(session_id, sequence), UNIQUE(session_id, source)) WITHOUT ROWID;
 PRAGMA user_version=1;
 `
-	s, config := setup(t, false)
+	s, config := setup(t)
 	ctx := context.Background()
 	path := filepath.Join(config.Root, state.DatabaseName)
 	if err := os.WriteFile(path, nil, 0o600); err != nil {
@@ -104,7 +104,7 @@ PRAGMA user_version=1;
 }
 
 func TestMalformedProjectClaimCannotConsumeEnrollment(t *testing.T) {
-	s, _ := setup(t, false)
+	s, _ := setup(t)
 	ctx := context.Background()
 	input := Input{Client: Codex, Session: privateSession, Turn: privateTurn, Call: privateCall}
 	observe(t, s, input, Startup)
@@ -125,7 +125,7 @@ func TestMalformedProjectClaimCannotConsumeEnrollment(t *testing.T) {
 }
 
 func TestResumeClosureAdvancesCursorWithoutChangingHistoricalView(t *testing.T) {
-	s, _ := setup(t, false)
+	s, _ := setup(t)
 	ctx := context.Background()
 	id := enroll(t, s, privateSession)
 	lastAccepted := syntheticTime.Add(time.Minute)
@@ -168,7 +168,7 @@ func TestObservedClockRollbackInvalidatesPendingEnrollmentAcrossCatchUp(t *testi
 	for _, client := range []Client{Codex, Claude} {
 		for _, first := range []string{"request proof", "consume proof"} {
 			t.Run(string(client)+"/"+first, func(t *testing.T) {
-				s, _ := setup(t, false)
+				s, _ := setup(t)
 				start := s.now()
 				session := "synthetic-claude-session"
 				if client == Codex {

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -55,6 +56,40 @@ func TestExistingInstallPausesAndResumesWithRows(t *testing.T) {
 	requireCount(t, svc, f.ctx, 1)
 	recordOfficeFixture(t, svc, f.ctx, "second")
 	requireCount(t, svc, f.ctx, 2)
+}
+
+// An earlier version could activate detailed capture.
+func TestDetailedActivationIsRefusedAndCanBeDeleted(t *testing.T) {
+	f := newFixture(t)
+	svc, root := enabled(t, f, recording.Claude)
+	recordOfficeFixture(t, svc, f.ctx, "record")
+	path := filepath.Join(root, "activation.json")
+	metadata, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	detailed := strings.Replace(string(metadata), `"detailed":false`, `"detailed":true`, 1)
+	if detailed == string(metadata) {
+		t.Fatal("the activation does not name its capture mode")
+	}
+	if err := os.WriteFile(path, []byte(detailed), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if status, err := svc.Status(f.ctx); err == nil || status.Recording != Unknown || status.Reason != ReasonRecordDamaged {
+		t.Errorf("status = %+v, %v", status, err)
+	}
+	callHook(t, svc, f.ctx, startup("other", "startup"))
+	requireCount(t, svc, f.ctx, 0)
+	if status, err := svc.SetEnabled(f.ctx, true); err == nil || status.Enabled {
+		t.Errorf("enable = %+v, %v", status, err)
+	}
+	requireRowsOnDisk(t, root, 1)
+	if status, err := svc.SetEnabled(f.ctx, false); err != nil || status.Recording != Off {
+		t.Errorf("delete = %+v, %v", status, err)
+	}
+	if _, err := os.Stat(filepath.Join(root, state.DatabaseName)); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("recordings remain: %v", err)
+	}
 }
 
 func TestOlderBinaryGenerationIsNotConfirmed(t *testing.T) {

@@ -19,7 +19,7 @@ const (
 // loadedWithoutDefinition leaves a launchd job whose plist is gone.
 func loadedWithoutDefinition(t *testing.T) (Config, *fakeManager, []string) {
 	t.Helper()
-	cfg, manager, files := fixture(t, "darwin")
+	cfg, manager, files := fixture(t)
 	cfg.Generation, cfg.ConfirmRemoval = firstGeneration, true
 	if err := requireScheduler(t, cfg).Install(context.Background()); err != nil {
 		t.Fatal(err)
@@ -97,7 +97,7 @@ func TestLaunchdJobWithoutDefinitionIsOwned(t *testing.T) {
 
 func TestUnregisterLeavesTheRunningJobForBootout(t *testing.T) {
 	ctx := context.Background()
-	cfg, manager, files := fixture(t, "darwin")
+	cfg, manager, files := fixture(t)
 	cfg.Generation, cfg.ConfirmRemoval = firstGeneration, true
 	s := requireScheduler(t, cfg)
 	if err := s.Install(ctx); err != nil {
@@ -130,7 +130,7 @@ func TestUnregisterLeavesTheRunningJobForBootout(t *testing.T) {
 
 func TestVerifyDoesNotHoldTheFolderLock(t *testing.T) {
 	ctx := context.Background()
-	cfg, manager, _ := fixture(t, "darwin")
+	cfg, manager, _ := fixture(t)
 	cfg.Generation = firstGeneration
 	s := requireScheduler(t, cfg)
 	if err := s.Install(ctx); err != nil {
@@ -164,7 +164,7 @@ func TestVerifyDoesNotHoldTheFolderLock(t *testing.T) {
 
 func TestSchedulerErrorsNameTheirCause(t *testing.T) {
 	ctx := context.Background()
-	cfg, _, files := fixture(t, "darwin")
+	cfg, _, files := fixture(t)
 	s := requireScheduler(t, cfg)
 	if err := s.Verify(ctx); err == nil || errors.Is(err, ErrUnverified) || errors.Is(err, ErrUnsafeFolder) {
 		t.Errorf("a missing job is a definite failure, got %v", err)

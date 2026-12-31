@@ -70,7 +70,7 @@ printf 'foreground-response\n'`)
 func managerCommand(t *testing.T, script string) (*Scheduler, string) {
 	t.Helper()
 	t.Setenv("GORACE", "atexit_sleep_ms=0")
-	cfg, _, _ := fixture(t, "linux")
+	cfg, _, _ := fixture(t)
 	cfg.Run = nil
 	path := filepath.Join(cfg.HomeDir, "disposable-manager")
 	if err := os.WriteFile(path, []byte("#!/bin/sh\nset -eu\n"+script+"\n"), 0o700); err != nil {

@@ -34,7 +34,7 @@ func TestNativeOfficePlanRequiresSuccessfulRootToolProof(t *testing.T) {
 			in, candidate, err := DecodePluginObservation(client, strings.NewReader(fixture(t, "PostToolUse", f)))
 			if err != nil || candidate != nil || in.Kind != recording.PlanUpdate || in.Receipt != fixturePlanProof || in.Plan == nil ||
 				in.Plan.Revision != 1 || len(in.Plan.Steps) != 1 || in.Plan.Steps[0].Title != "Inspect plan – 猫" ||
-				in.Session != "root" || in.Call != "root-call" || in.Text != "" || len(in.Details) != 0 {
+				in.Session != "root" || in.Call != "root-call" {
 				t.Errorf("native root plan not decoded as dedicated title metadata: %+v %v", in, err)
 			}
 			for _, test := range []struct {

@@ -1,7 +1,9 @@
+// Package viewer builds the native office page and its data.
 package viewer
 
 import (
 	"context"
+	"embed"
 	"encoding/base64"
 	"errors"
 	"sort"
@@ -10,6 +12,9 @@ import (
 
 	"github.com/belevtsev/agent-crew/visualizer/internal/recording"
 )
+
+//go:embed web/index.html web/app.css web/app.js web/native.js web/office.png web/characters.json web/plan.css web/plan.js
+var assets embed.FS
 
 var appHTML = sync.OnceValue(func() string {
 	const policy = `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">`
@@ -38,19 +43,6 @@ var appHTML = sync.OnceValue(func() string {
 
 // AppHTML returns the self-contained MCP Apps resource.
 func AppHTML() string { return appHTML() }
-
-// AppSessions returns session metadata in the viewer wire format.
-func AppSessions(ctx context.Context, reader recording.Reader) (any, error) {
-	summaries, err := reader.List(ctx)
-	if err != nil {
-		return nil, err
-	}
-	result := make([]sessionData, 0, len(summaries))
-	for _, summary := range summaries {
-		result = append(result, sessionFrom(summary))
-	}
-	return result, nil
-}
 
 type sessionPageData struct {
 	Sessions        []sessionData `json:"sessions"`
@@ -89,15 +81,6 @@ func AppSessionPage(ctx context.Context, reader recording.PageReader, cursor, se
 		}
 	}
 	return nil, errors.New("recorded session page exceeds the response size limit")
-}
-
-// AppView returns the snapshot and activity at a position in the viewer wire format.
-func AppView(ctx context.Context, reader recording.Reader, id string, through *uint64) (any, error) {
-	view, err := reader.Read(ctx, id, through)
-	if err != nil {
-		return nil, err
-	}
-	return viewFrom(view), nil
 }
 
 // ErrViewTooLarge indicates that the snapshot exceeds the budget without activity.

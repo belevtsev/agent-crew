@@ -58,113 +58,7 @@ func TestReplayBoundaryAndParallelIdentity(t *testing.T) {
 	}
 }
 
-func TestReplayDeduplicatesAcrossSequences(t *testing.T) {
-	start := Event{Sequence: 1, ID: "launch-a", Kind: AgentStarted, AgentID: "a", Role: "coder"}
-	repeated := start
-	repeated.Sequence = 4
-	log := newLog(t, []Event{
-		repeated,
-		start,
-		start,
-		{Sequence: 2, ID: "launch-b", Kind: AgentStarted, AgentID: "b", Role: "coder"},
-		{Sequence: 3, ID: "stop", Kind: AgentStopped, AgentID: "a"},
-	})
-	assertSnapshot(t, log.At(4), Snapshot{Agents: []Agent{
-		{ID: "a", Role: "coder", Status: Stopped, StartObserved: true},
-		{ID: "b", Role: "coder", Status: Started, StartObserved: true},
-	}})
-}
-
-func TestReplayWithholdsConflictingEventIdentityWithinBoundary(t *testing.T) {
-	log := newLog(t, []Event{
-		{Sequence: 2, ID: "shared-id", Kind: AgentCompleted, AgentID: "agent-b"},
-		{Sequence: 1, ID: "shared-id", Kind: AgentStarted, AgentID: "agent-a"},
-		{Sequence: 3, ID: "other", Kind: AgentStarted, AgentID: "agent-c"},
-	})
-	assertSnapshot(t, log.At(1), Snapshot{Agents: []Agent{{ID: "agent-a", Status: Started, StartObserved: true}}})
-	assertSnapshot(t, log.At(3), Snapshot{
-		Agents: []Agent{{ID: "agent-c", Status: Started, StartObserved: true}},
-		Issues: []Issue{
-			{Kind: ConflictingEventID, From: 1, Through: 1, EventID: "shared-id", AgentID: "agent-a"},
-			{Kind: ConflictingEventID, From: 2, Through: 2, EventID: "shared-id", AgentID: "agent-b"},
-		},
-	})
-}
-
-func TestReplayDetectsIdentityConflictsAtAmbiguousPositions(t *testing.T) {
-	started := Agent{ID: "a", Status: Started, StartObserved: true}
-	completed := Agent{ID: "a", Status: Completed, StartObserved: true}
-	for _, test := range []struct {
-		name       string
-		events     []Event
-		conflictAt uint64
-		before     Snapshot
-		after      Snapshot
-	}{
-		{
-			name: "contradiction in later collision",
-			events: []Event{
-				{Sequence: 1, ID: "start", Kind: AgentStarted, AgentID: "a"},
-				{Sequence: 2, ID: "end", Kind: AgentCompleted, AgentID: "a"},
-				{Sequence: 3, ID: "end", Kind: AgentStopped, AgentID: "a"},
-				{Sequence: 3, ID: "other", Kind: AgentStarted, AgentID: "b"},
-			},
-			conflictAt: 3,
-			before:     Snapshot{Agents: []Agent{completed}},
-			after: Snapshot{
-				Agents: []Agent{started},
-				Issues: []Issue{
-					{Kind: ConflictingEventID, From: 2, Through: 2, EventID: "end", AgentID: "a"},
-					{Kind: ConflictingSequence, From: 3, Through: 3},
-				},
-			},
-		},
-		{
-			name: "contradiction in earlier collision",
-			events: []Event{
-				{Sequence: 1, ID: "shared", Kind: AgentStarted, AgentID: "a"},
-				{Sequence: 1, ID: "other", Kind: AgentStarted, AgentID: "b"},
-				{Sequence: 2, ID: "shared", Kind: AgentCompleted, AgentID: "a"},
-			},
-			conflictAt: 2,
-			before:     Snapshot{Issues: []Issue{{Kind: ConflictingSequence, From: 1, Through: 1}}},
-			after: Snapshot{Issues: []Issue{
-				{Kind: ConflictingSequence, From: 1, Through: 1},
-				{Kind: ConflictingEventID, From: 2, Through: 2, EventID: "shared", AgentID: "a"},
-			}},
-		},
-	} {
-		t.Run(test.name, func(t *testing.T) {
-			log := newLog(t, test.events)
-			assertSnapshot(t, log.At(test.conflictAt-1), test.before)
-			assertSnapshot(t, log.At(test.conflictAt), test.after)
-
-			slices.Reverse(test.events)
-			reversed := newLog(t, test.events)
-			assertSnapshot(t, reversed.At(test.conflictAt), test.after)
-			assertSnapshot(t, reversed.At(test.conflictAt-1), test.before)
-		})
-	}
-}
-
-func TestReplayWithholdsConflictingSequenceAndAcceptsIndependentRepeat(t *testing.T) {
-	events := []Event{
-		{Sequence: 1, ID: "launch-a", Kind: AgentStarted, AgentID: "a"},
-		{Sequence: 1, ID: "launch-b", Kind: AgentStarted, AgentID: "b"},
-		{Sequence: 2, ID: "launch-a", Kind: AgentStarted, AgentID: "a"},
-	}
-	log := newLog(t, events)
-	assertSnapshot(t, log.At(1), Snapshot{Issues: []Issue{{Kind: ConflictingSequence, From: 1, Through: 1}}})
-	want := Snapshot{
-		Agents: []Agent{{ID: "a", Status: Started, StartObserved: true}},
-		Issues: []Issue{{Kind: ConflictingSequence, From: 1, Through: 1}},
-	}
-	assertSnapshot(t, log.At(2), want)
-	slices.Reverse(events)
-	assertSnapshot(t, newLog(t, events).At(2), want)
-}
-
-func TestReplayReportsMissingAndUnknownObservations(t *testing.T) {
+func TestReplayReportsUnidentifiedAndUnknownObservations(t *testing.T) {
 	log := newLog(t, []Event{
 		// A synthetic unrecognized kind cannot trigger a tool or affect the agent.
 		{Sequence: 3, ID: "tool-hook", Kind: Kind(255), AgentID: "tool"},
@@ -175,11 +69,9 @@ func TestReplayReportsMissingAndUnknownObservations(t *testing.T) {
 	want := Snapshot{
 		Agents: []Agent{{ID: "partial", Status: Stopped}},
 		Issues: []Issue{
-			{Kind: MissingSequence, From: 1, Through: 2},
 			{Kind: UnknownKind, From: 3, Through: 3, EventID: "tool-hook", AgentID: "tool"},
 			{Kind: MissingEventID, From: 4, Through: 4, AgentID: "unidentified-event"},
 			{Kind: MissingAgentID, From: 5, Through: 5, EventID: "unidentified-agent"},
-			{Kind: MissingSequence, From: 7, Through: math.MaxUint64},
 		},
 	}
 	snapshot := log.At(math.MaxUint64)

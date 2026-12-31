@@ -50,15 +50,25 @@ func openCapture(t *testing.T, client recording.Client, name string, edits ...st
 		}
 		c.events = append(c.events, event)
 	}
-	config, err := state.Enable(context.Background(), filepath.Join(t.TempDir(), "state"), false)
-	if err != nil {
-		t.Fatal(err)
-	}
+	config := activate(t, filepath.Join(t.TempDir(), "state"))
 	c.store, err = recording.OpenWithClock(context.Background(), config, func() time.Time { return started.Add(time.Second) })
 	if err != nil {
 		t.Fatal(err)
 	}
 	return c
+}
+
+// activate uses the calls of the Office switch.
+func activate(t *testing.T, root string) state.Config {
+	t.Helper()
+	config, err := state.PrepareWithGeneration(t.Context(), root, false, strings.Repeat("a1", 16))
+	if err == nil {
+		err = state.Commit(t.Context(), config)
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	return config
 }
 
 // openRecorded feeds the session start and enrolls that session.
@@ -147,7 +157,7 @@ func (c *capture) send(event map[string]any) {
 	if err != nil {
 		c.t.Fatal(err)
 	}
-	in, candidate, err := decodeObservation(c.client, strings.NewReader(string(raw)), false, PluginClaudeBeginTool, pluginClaudeBeginServer, c.transcript)
+	in, candidate, err := decodeObservation(c.client, strings.NewReader(string(raw)), PluginClaudeBeginTool, pluginClaudeBeginServer, c.transcript)
 	if errors.Is(err, ErrIgnored) {
 		return
 	}

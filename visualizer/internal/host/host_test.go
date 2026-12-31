@@ -8,7 +8,6 @@ import (
 	"reflect"
 	"strings"
 	"testing"
-	"unicode/utf8"
 
 	"github.com/belevtsev/agent-crew/visualizer/internal/recording"
 )
@@ -142,7 +141,7 @@ func TestDecodeSessionStartSources(t *testing.T) {
 					fields["source"] = tc.source
 				}
 				raw := fixture(t, "SessionStart", fields)
-				got, candidate, err := DecodeObservation(client, strings.NewReader(raw), true)
+				got, candidate, err := DecodeObservation(client, strings.NewReader(raw))
 				want := recording.Input{Client: client, Session: session, Kind: tc.want}
 				if client == recording.Claude && tc.source == "clear" {
 					want.Kind = recording.Startup
@@ -244,43 +243,36 @@ func (failingReader) Read([]byte) (int, error) {
 	return 0, errors.New("synthetic sensitive transport error")
 }
 
-func TestDecodeCodexDetailed(t *testing.T) {
+func TestDecodeKeepsNoVisibleText(t *testing.T) {
+	const child = "a71d28542588ac6bf"
 	for _, tc := range []struct {
 		name, event string
+		client      recording.Client
 		fields      map[string]any
-		want        []recording.Detail
+		ignored     bool
 	}{
-		{"prompt", "UserPromptSubmit", map[string]any{"prompt": "visible fixture prompt"}, []recording.Detail{{Kind: recording.MessageDetail, Text: "visible fixture prompt"}}},
-		{"Bash command", "PreToolUse", map[string]any{"tool_name": "Bash", "tool_use_id": "call-command", "tool_input": map[string]any{"command": "visible fixture command", "unknown": "hidden details"}}, []recording.Detail{{Kind: recording.CommandDetail, Text: "visible fixture command"}}},
-		{"Bash output", "PostToolUse", map[string]any{"tool_name": "Bash", "tool_use_id": "call-command", "tool_response": "visible fixture output"}, []recording.Detail{{Kind: recording.OutputDetail, Text: "visible fixture output"}}},
-		{"MCP text blocks", "PostToolUse", map[string]any{"tool_name": "mcp__fixture__probe", "tool_use_id": "call-output", "tool_response": map[string]any{"content": []map[string]string{{"type": "text", "text": "visible MCP result"}, {"type": "image", "text": "not text output"}}, "structuredContent": map[string]string{"unknown": "hidden details"}}}, []recording.Detail{{Kind: recording.OutputDetail, Text: "visible MCP result"}}},
-		{"turn message", "Stop", map[string]any{"last_assistant_message": "visible fixture reply"}, []recording.Detail{{Kind: recording.MessageDetail, Text: "visible fixture reply"}}},
-		{"arbitrary error", "PostToolUseFailure", map[string]any{"tool_name": "Bash", "tool_use_id": "call-command", "error": "hidden error", "last_assistant_message": "wrong hook"}, nil},
+		{"Codex prompt", "UserPromptSubmit", recording.Codex, map[string]any{"prompt": "visible fixture prompt"}, true},
+		{"Codex command", "PreToolUse", recording.Codex, map[string]any{"tool_name": "Bash", "tool_input": map[string]any{"command": "visible fixture command", "unknown": "hidden details"}}, false},
+		{"Codex output", "PostToolUse", recording.Codex, map[string]any{"tool_name": "Bash", "tool_response": "visible fixture output"}, false},
+		{"Codex MCP text blocks", "PostToolUse", recording.Codex, map[string]any{"tool_name": "mcp__fixture__probe", "tool_response": map[string]any{"content": []map[string]string{{"type": "text", "text": "visible MCP result"}}, "structuredContent": map[string]string{"unknown": "hidden details"}}}, false},
+		{"Codex turn message", "Stop", recording.Codex, map[string]any{"last_assistant_message": "visible fixture reply"}, false},
+		{"Codex error", "PostToolUseFailure", recording.Codex, map[string]any{"tool_name": "Bash", "error": "hidden error", "last_assistant_message": "visible fixture reply"}, false},
+		{"Claude prompt", "UserPromptSubmit", recording.Claude, map[string]any{"prompt": "visible fixture prompt"}, true},
+		{"Claude Bash stdout", "PostToolUse", recording.Claude, map[string]any{"tool_name": "Bash", "tool_response": map[string]any{"stdout": "visible fixture output", "stderr": "visible tool warning"}}, false},
+		{"Claude background assignment", "PostToolUse", recording.Claude, map[string]any{"tool_name": "Agent", "tool_input": map[string]any{"prompt": "visible fixture assignment"}, "tool_response": map[string]any{"status": "async_launched", "agentId": child, "prompt": "visible duplicate"}}, false},
+		{"Claude foreground assignment", "PostToolUse", recording.Claude, map[string]any{"tool_name": "Agent", "tool_input": map[string]any{"prompt": "visible fixture assignment"}, "tool_response": map[string]any{"status": "completed", "agentId": child, "content": []map[string]string{{"type": "text", "text": "visible fixture report"}, {"type": "thinking", "text": "hidden fixture reasoning"}}}}, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			tc.fields["reasoning"] = "hidden details"
-			tc.fields["private_instructions"] = "hidden details"
-			raw := fixture(t, tc.event, tc.fields)
-			got, err := DecodeDetailed(recording.Codex, strings.NewReader(raw))
-			if err != nil {
-				t.Fatal(err)
+			tc.fields["tool_use_id"], tc.fields["reasoning"], tc.fields["private_instructions"] = "call", "hidden details", "hidden details"
+			got, err := Decode(tc.client, strings.NewReader(fixture(t, tc.event, tc.fields)))
+			if tc.ignored != errors.Is(err, ErrIgnored) || !tc.ignored && err != nil {
+				t.Fatalf("decode error = %v, want ignored %t", err, tc.ignored)
 			}
-			if !reflect.DeepEqual(got.Details, tc.want) || got.Text != "" {
-				t.Fatalf("details = %+v, unclassified text = %q, want %+v", got.Details, got.Text, tc.want)
+			decoded, err := json.Marshal(got)
+			if err != nil || strings.Contains(string(decoded), "visible") || strings.Contains(string(decoded), "hidden") {
+				t.Errorf("decoded input keeps text: %s, %v", decoded, err)
 			}
 		})
-	}
-}
-
-func TestDecodeDetailedTruncatesAtUTF8Boundary(t *testing.T) {
-	text := "x" + strings.Repeat("α", MaxDetailBytes)
-	raw := fixture(t, "Stop", map[string]any{"last_assistant_message": text})
-	got, err := DecodeDetailed(recording.Codex, strings.NewReader(raw))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(got.Details) != 1 || len(got.Details[0].Text) != MaxDetailBytes-1 || !utf8.ValidString(got.Details[0].Text) || !strings.HasPrefix(text, got.Details[0].Text) {
-		t.Fatalf("invalid bounded detail: %d fields", len(got.Details))
 	}
 }
 
@@ -313,7 +305,7 @@ func TestDecodeCodexEnrollmentCandidate(t *testing.T) {
 				fields[key] = value
 			}
 			raw := fixture(t, "PostToolUse", fields)
-			in, candidate, err := DecodeObservation(recording.Codex, strings.NewReader(raw), true)
+			in, candidate, err := DecodeObservation(recording.Codex, strings.NewReader(raw))
 			wantError := error(ErrIgnored)
 			if tc.want != nil {
 				wantError = nil

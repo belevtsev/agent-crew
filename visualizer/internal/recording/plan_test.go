@@ -9,8 +9,6 @@ import (
 	"strings"
 	"testing"
 	"time"
-
-	"github.com/belevtsev/agent-crew/visualizer/internal/state"
 )
 
 func TestParsePlanUsesExactBoundedTitleSchema(t *testing.T) {
@@ -50,7 +48,7 @@ func TestParsePlanUsesExactBoundedTitleSchema(t *testing.T) {
 }
 
 func TestOfficePlanReceiptRequiresActiveEnrollmentAndExactRootBinding(t *testing.T) {
-	s, cfg := setup(t, false)
+	s, cfg := setup(t)
 	ctx := context.Background()
 	plan := Plan{Revision: 1, Steps: []PlanStep{{"PRIVATE_PLAN_TITLE_CANARY", "in_progress"}, {"Verify status", "pending"}}}
 	if _, err := s.IssuePlanReceipt(ctx, Codex, privateSession, "turn", "PLAN_CALL_ID_CANARY_1834", plan); !errors.Is(err, ErrNotEligible) {
@@ -110,7 +108,7 @@ func TestOfficePlanReceiptRequiresActiveEnrollmentAndExactRootBinding(t *testing
 }
 
 func TestOfficePlanReplaysAndRollsBackWithItsActivity(t *testing.T) {
-	s, cfg := setup(t, false)
+	s, cfg := setup(t)
 	id := enroll(t, s, privateSession)
 	ctx := context.Background()
 	issue := func(revision uint64, call string) Input {
@@ -178,9 +176,7 @@ func TestOfficePlanReplaysAndRollsBackWithItsActivity(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	if err := state.Disable(ctx, cfg.Root); err != nil {
-		t.Fatal(err)
-	}
+	deactivate(t, cfg)
 }
 
 func TestOfficePlanReceiptsExpireAndClockRollbackInvalidates(t *testing.T) {
@@ -192,7 +188,7 @@ func TestOfficePlanReceiptsExpireAndClockRollbackInvalidates(t *testing.T) {
 		{"wall rollback", syntheticTime.Add(-time.Second)},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			s, _ := setup(t, false)
+			s, _ := setup(t)
 			id := enroll(t, s, privateSession)
 			ctx := context.Background()
 			plan := Plan{Revision: 1, Steps: []PlanStep{{"Inspect only", "pending"}}}
@@ -213,7 +209,7 @@ func TestOfficePlanReceiptsExpireAndClockRollbackInvalidates(t *testing.T) {
 }
 
 func TestOfficePlanFollowsEnrolledRootWhenWorkingDirectoryChanges(t *testing.T) {
-	s, _ := setup(t, false)
+	s, _ := setup(t)
 	id := enroll(t, s, privateSession)
 	ctx := context.Background()
 	plan := Plan{Revision: 1, Steps: []PlanStep{{"Review the next directory", "pending"}}}
@@ -252,7 +248,7 @@ func publishPlan(t *testing.T, s *Store, call string, revision uint64) error {
 }
 
 func TestRepeatedBeginReportsLastRevision(t *testing.T) {
-	s, _ := setup(t, false)
+	s, _ := setup(t)
 	enroll(t, s, privateSession)
 	begin := func() error {
 		_, err := s.IssueEnrollment(context.Background(), privateSession, "turn", "begin-again")
@@ -270,7 +266,7 @@ func TestRepeatedBeginReportsLastRevision(t *testing.T) {
 }
 
 func TestRefusedPlanReportsLastRevision(t *testing.T) {
-	s, _ := setup(t, false)
+	s, _ := setup(t)
 	if err := publishPlan(t, s, "early", 1); !errors.Is(err, ErrNotEligible) || errors.Is(err, ErrPlanRevision) {
 		t.Errorf("plan without a recording = %v, want %v", err, ErrNotEligible)
 	}

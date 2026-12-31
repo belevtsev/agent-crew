@@ -12,7 +12,7 @@ import (
 )
 
 func TestRepeatedLifecycleKeepsFirstSourceKey(t *testing.T) {
-	s, _ := setup(t, false)
+	s, _ := setup(t)
 	id := enroll(t, s, privateSession)
 	worker := Input{Client: Codex, Session: privateSession, Actor: privateActor, Turn: privateTurn, Role: "coder"}
 	for _, kind := range []Kind{Start, Start, Stop, Stop, Start, Start, Stop, Start} {
@@ -43,7 +43,7 @@ func TestRepeatedLifecycleKeepsFirstSourceKey(t *testing.T) {
 
 // Rows and tables from a later version must not stop this reader.
 func TestUnknownActivityKindsAreIgnored(t *testing.T) {
-	s, _ := setup(t, false)
+	s, _ := setup(t)
 	id := enroll(t, s, privateSession)
 	observe(t, s, Input{Client: Codex, Session: privateSession, Actor: privateActor, Turn: privateTurn, Role: "coder"}, Start)
 	before := read(t, s, id, nil)
@@ -69,7 +69,7 @@ func TestUnknownActivityKindsAreIgnored(t *testing.T) {
 }
 
 func TestClaudeToolBindingIsBoundedAndExpires(t *testing.T) {
-	s, _ := setup(t, false)
+	s, _ := setup(t)
 	ctx := context.Background()
 	start := func(session string) {
 		observe(t, s, Input{Client: Claude, Session: session}, Startup)
@@ -127,7 +127,7 @@ func TestFallbackWorkersShowNoPresetEffort(t *testing.T) {
 		{"native role", Input{AgentPath: "/root/a"}, Input{Actor: "child", AgentPath: "/root/a", Role: "reviewer"}, true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			s, _ := setup(t, false)
+			s, _ := setup(t)
 			id := enroll(t, s, privateSession)
 			tc.dispatch.Client, tc.dispatch.Session, tc.dispatch.Call, tc.dispatch.Turn = Codex, privateSession, "spawn", "root-turn"
 			tc.start.Client, tc.start.Session, tc.start.Turn, tc.start.Model = Codex, privateSession, "turn", "gpt-6.3-astra"
@@ -145,7 +145,7 @@ func TestFallbackWorkersShowNoPresetEffort(t *testing.T) {
 }
 
 func TestAgentPathsAreStoredOnlyAsHashes(t *testing.T) {
-	s, config := setup(t, false)
+	s, config := setup(t)
 	id := enroll(t, s, privateSession)
 	input := Input{Client: Codex, Session: privateSession, Turn: privateTurn, Call: "spawn", AgentPath: "/root/LABEL_CANARY"}
 	observe(t, s, input, Dispatch)

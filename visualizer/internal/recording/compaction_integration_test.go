@@ -15,13 +15,23 @@ import (
 	"github.com/belevtsev/agent-crew/visualizer/internal/state"
 )
 
-func TestNativeCompactionPreservesRecordingWithoutAuthorizingEnrollment(t *testing.T) {
-	ctx := context.Background()
-	root := filepath.Join(t.TempDir(), "state")
-	config, err := state.Enable(ctx, root, false)
+// activate uses the calls of the Office switch.
+func activate(t *testing.T, root string) state.Config {
+	t.Helper()
+	config, err := state.PrepareWithGeneration(t.Context(), root, false, strings.Repeat("a1", 16))
+	if err == nil {
+		err = state.Commit(t.Context(), config)
+	}
 	if err != nil {
 		t.Fatal(err)
 	}
+	return config
+}
+
+func TestNativeCompactionPreservesRecordingWithoutAuthorizingEnrollment(t *testing.T) {
+	ctx := context.Background()
+	root := filepath.Join(t.TempDir(), "state")
+	config := activate(t, root)
 	store, err := recording.Open(ctx, config)
 	if err != nil {
 		t.Fatal(err)
@@ -107,10 +117,7 @@ func TestNativeCompactionPreservesRecordingWithoutAuthorizingEnrollment(t *testi
 func TestNativeCompactionAloneDoesNotCreateAdmissionStorage(t *testing.T) {
 	ctx := context.Background()
 	root := filepath.Join(t.TempDir(), "state")
-	config, err := state.Enable(ctx, root, false)
-	if err != nil {
-		t.Fatal(err)
-	}
+	config := activate(t, root)
 	store, err := recording.Open(ctx, config)
 	if err != nil {
 		t.Fatal(err)

@@ -18,7 +18,7 @@ func TestEveryShippedScriptParses(t *testing.T) {
 		t.Skip("Node.js is not installed")
 	}
 	scripts, err := filepath.Glob("../viewer/web/*.js")
-	if err != nil || len(scripts) != 4 {
+	if err != nil || len(scripts) != 3 {
 		t.Fatalf("office scripts = %q, %v", scripts, err)
 	}
 	for _, path := range append(scripts, "register.js") {

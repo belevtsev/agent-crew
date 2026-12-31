@@ -260,7 +260,7 @@ def package_files(version: str, binary: bytes) -> dict[str, bytes]:
 def compile_crew(version: str, path: Path) -> None:
     subprocess.run(
         ["go", "build", "-trimpath", "-buildvcs=false", "-mod=readonly",
-         "-ldflags", f"-X main.version={version}", "-o", str(path), "./cmd/crew"],
+         "-ldflags", f"-s -w -X main.version={version}", "-o", str(path), "./cmd/crew"],
         cwd=release.ROOT / "visualizer",
         env={**os.environ, "GOOS": "darwin", "GOARCH": "arm64", "CGO_ENABLED": "0",
              "GOARM64": "v8.0", "GOWORK": "off"},

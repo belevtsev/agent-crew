@@ -25,25 +25,25 @@ type Config struct {
 	// Set it when recovering or removing a job with a setup receipt.
 	ConfirmRemoval bool
 
-	// Platform and UID default to the current OS and user ID.
+	// Platform and UID default to the current OS and user ID. Only darwin has a
+	// scheduler. Tests on another OS name it to check the macOS definition.
 	Platform string
 	UID      *int
-	// HomeDir overrides the current user's home. ConfigDir overrides the
-	// Linux XDG configuration directory.
-	HomeDir, ConfigDir string
+	// HomeDir overrides the current user's home.
+	HomeDir string
 	// Run receives a program and distinct arguments and returns combined output.
-	// An override must honor cancellation. The default supervises the process
-	// and bounds output from both streams.
+	// An override must honor cancellation. The default bounds output from both
+	// streams.
 	Run func(context.Context, string, ...string) (string, error)
 }
 
 // Scheduler manages the job associated with one configuration.
 type Scheduler struct {
-	platform, label, binary, dir, domain string
-	run                                  func(context.Context, string, ...string) (string, error)
-	files                                []artifact
-	cleanupArgs                          []string
-	confirmRemoval                       bool
+	label, binary, dir, domain string
+	run                        func(context.Context, string, ...string) (string, error)
+	definition                 artifact
+	cleanupArgs                []string
+	confirmRemoval             bool
 }
 
 var (
@@ -75,7 +75,7 @@ func DiscoverGeneration(cfg Config) (generation string, found bool, err error) {
 	if err != nil {
 		return "", false, err
 	}
-	artifact := s.files[0]
+	artifact := s.definition
 	if _, err := os.Lstat(artifact.path); errors.Is(err, os.ErrNotExist) {
 		return "", false, nil
 	} else if err != nil {
@@ -118,7 +118,7 @@ func DiscoverGeneration(cfg Config) (generation string, found bool, err error) {
 		start := len(prefix) + len(field)
 		cfg.Generation = string(data[start : start+len(noGeneration)])
 		if cfg.Generation == noGeneration || !discoveryGeneration.MatchString(cfg.Generation) ||
-			launchdFiles(s.dir, cfg)[0].contents != string(data) {
+			launchdDefinition(s.dir, cfg).contents != string(data) {
 			return unowned
 		}
 		generation, found = cfg.Generation, true
@@ -138,41 +138,30 @@ func New(cfg Config) (*Scheduler, error) {
 	if cfg.Platform == "" {
 		cfg.Platform = runtime.GOOS
 	}
-	if cfg.Platform != "darwin" && cfg.Platform != "linux" {
+	if cfg.Platform != "darwin" {
 		return nil, fmt.Errorf("scheduled cleanup is unavailable on %s", cfg.Platform)
 	}
 
+	home, err := homeDirectory(cfg.HomeDir)
+	if err != nil {
+		return nil, err
+	}
+	uid := os.Getuid()
+	if cfg.UID != nil {
+		uid = *cfg.UID
+	}
+	if uid < 0 {
+		return nil, errors.New("invalid launchd user ID")
+	}
 	s := &Scheduler{
-		platform: cfg.Platform, label: cfg.Label, binary: cfg.Binary,
+		label: cfg.Label, binary: cfg.Binary, domain: fmt.Sprintf("gui/%d", uid),
+		dir: filepath.Join(home, "Library", "LaunchAgents"),
 		run: cfg.Run, cleanupArgs: cleanupArguments(cfg), confirmRemoval: cfg.ConfirmRemoval,
 	}
 	if s.run == nil {
 		s.run = runManager
 	}
-	switch cfg.Platform {
-	case "darwin":
-		home, err := homeDirectory(cfg.HomeDir)
-		if err != nil {
-			return nil, err
-		}
-		uid := os.Getuid()
-		if cfg.UID != nil {
-			uid = *cfg.UID
-		}
-		if uid < 0 {
-			return nil, errors.New("invalid launchd user ID")
-		}
-		s.domain = fmt.Sprintf("gui/%d", uid)
-		s.dir = filepath.Join(home, "Library", "LaunchAgents")
-		s.files = launchdFiles(s.dir, cfg)
-	case "linux":
-		config, err := configDirectory(cfg)
-		if err != nil {
-			return nil, err
-		}
-		s.dir = filepath.Join(config, "systemd", "user")
-		s.files = systemdFiles(s.dir, cfg)
-	}
+	s.definition = launchdDefinition(s.dir, cfg)
 	return s, nil
 }
 
@@ -197,27 +186,6 @@ func homeDirectory(home string) (string, error) {
 	return home, nil
 }
 
-func configDirectory(cfg Config) (string, error) {
-	dir := cfg.ConfigDir
-	if dir == "" {
-		// The XDG specification ignores relative environment values.
-		if xdg := os.Getenv("XDG_CONFIG_HOME"); filepath.IsAbs(xdg) {
-			dir = filepath.Clean(xdg)
-		}
-	}
-	if dir == "" {
-		home, err := homeDirectory(cfg.HomeDir)
-		if err != nil {
-			return "", err
-		}
-		dir = filepath.Join(home, ".config")
-	}
-	if !validPath(dir) {
-		return "", errors.New("scheduler configuration directory must be a clean absolute path")
-	}
-	return dir, nil
-}
-
 // Install establishes a persistent hourly job and verifies its activation.
 // On failure it rolls back the registration and files created by this attempt
 // when their ownership and stopped state can be verified.
@@ -231,48 +199,33 @@ func (s *Scheduler) Install(ctx context.Context) error {
 }
 
 func (s *Scheduler) install(ctx context.Context) error {
-	existing, err := s.checkFiles()
+	present, err := s.definition.check()
 	if err != nil {
 		return err
 	}
-	before, err := s.inspect(ctx, existing)
+	loaded, err := s.inspect(ctx, present)
 	if err != nil {
 		return err
 	}
 	if err := s.checkEnabled(ctx); err != nil {
 		return err
 	}
-	if before.timer == active && before.worker != unresolved && len(existing) == len(s.files) {
+	if loaded && present {
 		return nil
 	}
-	if s.platform == "darwin" && before.timer == active && len(existing) == 0 {
+	if loaded {
 		// The running job lost its definition. Replace it.
-		if err := s.stop(ctx, existing, false); err != nil {
+		if err := s.stop(ctx, present); err != nil {
 			return err
 		}
-		before.timer = inactive
 	}
-	if before.timer != active && !stopped(before.timer) {
-		return errors.New("cleanup timer is changing state; retry installation")
-	}
-
-	var created []artifact
-	for _, file := range s.files {
-		if existing[file.path] {
-			continue
+	created := !present
+	if created {
+		if err := s.definition.create(); err != nil {
+			return err
 		}
-		if err := file.create(); err != nil {
-			return errors.Join(err, removeArtifacts(created))
-		}
-		created = append(created, file)
 	}
-
-	registered := false
-	if err = s.reload(ctx); err == nil && before.timer != active {
-		registered = true // A failed acknowledgement can follow a successful start.
-		err = s.start(ctx)
-	}
-	if err == nil {
+	if err = s.start(ctx); err == nil {
 		err = s.verify(ctx)
 	}
 	if err == nil {
@@ -280,23 +233,21 @@ func (s *Scheduler) install(ctx context.Context) error {
 	}
 
 	// Continue recovery if the original operation failed because its context
-	// was cancelled. Keep owned files if stopping the job cannot be confirmed.
+	// was cancelled. Keep the owned file if stopping the job cannot be confirmed.
+	// A failed acknowledgement can follow a successful start.
 	recovery, cancel := context.WithTimeout(context.WithoutCancel(ctx), 20*time.Second)
 	defer cancel()
-	if registered {
-		present, checkErr := s.checkFiles()
-		if checkErr != nil {
-			return errors.Join(err, fmt.Errorf("recover cleanup registration: %w", checkErr))
-		}
-		if stopErr := s.stop(recovery, present, stopped(before.worker)); stopErr != nil {
-			return errors.Join(err, fmt.Errorf("recover cleanup registration: %w", stopErr))
-		}
+	present, checkErr := s.definition.check()
+	if checkErr != nil {
+		return errors.Join(err, fmt.Errorf("recover cleanup registration: %w", checkErr))
 	}
-	if removeErr := removeArtifacts(created); removeErr != nil {
-		return errors.Join(err, fmt.Errorf("recover cleanup files: %w", removeErr))
+	if stopErr := s.stop(recovery, present); stopErr != nil {
+		return errors.Join(err, fmt.Errorf("recover cleanup registration: %w", stopErr))
 	}
-	if len(created) > 0 {
-		err = errors.Join(err, s.reload(recovery))
+	if created {
+		if removeErr := s.definition.remove(); removeErr != nil {
+			return errors.Join(err, fmt.Errorf("recover cleanup files: %w", removeErr))
+		}
 	}
 	return err
 }
@@ -311,22 +262,19 @@ func (s *Scheduler) Verify(ctx context.Context) error {
 }
 
 func (s *Scheduler) verify(ctx context.Context) error {
-	present, err := s.checkFiles()
+	present, err := s.definition.check()
 	if err != nil {
 		return err
 	}
-	if len(present) != len(s.files) {
+	if !present {
 		return errIncomplete
 	}
-	state, err := s.inspect(ctx, present)
+	loaded, err := s.inspect(ctx, present)
 	if err != nil {
 		return err
 	}
-	if state.timer != active {
-		return fmt.Errorf("cleanup timer is %s", state.timer)
-	}
-	if state.worker == unresolved {
-		return errors.New("the systemd user manager could not load the cleanup service")
+	if !loaded {
+		return errors.New("cleanup timer is inactive")
 	}
 	return s.checkEnabled(ctx)
 }
@@ -336,11 +284,11 @@ func (s *Scheduler) verify(ctx context.Context) error {
 // orphan's worker file need not still exist. Remove repeats the checks.
 func (s *Scheduler) VerifyRemoval(ctx context.Context) error {
 	return s.withDirectory(ctx, false, func() error { return errIncomplete }, func() error {
-		present, err := s.checkFiles()
+		present, err := s.definition.check()
 		if err != nil {
 			return err
 		}
-		if len(present) != len(s.files) {
+		if !present {
 			return errIncomplete
 		}
 		_, err = s.inspect(ctx, present)
@@ -355,27 +303,24 @@ func (s *Scheduler) VerifyRemoval(ctx context.Context) error {
 func (s *Scheduler) Remove(ctx context.Context) error {
 	confirmMissing := func() error {
 		if s.confirmRemoval {
-			if err := s.stop(ctx, nil, true); err != nil {
+			if err := s.stop(ctx, false); err != nil {
 				return fmt.Errorf("cannot confirm removal of cleanup job %q; check the user service manager and retry disable: %w", s.label, err)
 			}
 		}
 		return nil
 	}
 	return s.withDirectory(ctx, false, confirmMissing, func() error {
-		present, err := s.checkFiles()
+		present, err := s.definition.check()
 		if err != nil {
 			return err
 		}
-		if len(present) == 0 {
+		if !present {
 			return confirmMissing()
 		}
-		if err := s.stop(ctx, present, true); err != nil {
+		if err := s.stop(ctx, present); err != nil {
 			return err
 		}
-		if err := removeArtifacts(s.files); err != nil {
-			return err
-		}
-		return s.reload(ctx)
+		return s.definition.remove()
 	})
 }
 
@@ -383,31 +328,23 @@ func (s *Scheduler) Remove(ctx context.Context) error {
 // job itself can call it. Bootout then ends that job.
 func (s *Scheduler) Unregister(ctx context.Context) error {
 	missing := func() error {
-		_, err := s.inspect(ctx, nil)
+		_, err := s.inspect(ctx, false)
 		return err
 	}
 	return s.withDirectory(ctx, false, missing, func() error {
-		present, err := s.checkFiles()
+		present, err := s.definition.check()
 		if err != nil {
 			return err
 		}
-		if s.platform == "darwin" {
-			_, err = s.inspect(ctx, present)
-		} else {
-			err = s.stop(ctx, present, false)
-		}
-		if err != nil {
+		if _, err := s.inspect(ctx, present); err != nil {
 			return err
 		}
-		if err := removeArtifacts(s.files); err != nil {
-			return err
-		}
-		return s.reload(ctx)
+		return s.definition.remove()
 	})
 }
 
 // Bootout stops a job that Unregister left without a definition.
-func (s *Scheduler) Bootout(ctx context.Context) error { return s.stop(ctx, nil, false) }
+func (s *Scheduler) Bootout(ctx context.Context) error { return s.stop(ctx, false) }
 
 func (s *Scheduler) checkExecutable() error {
 	info, err := os.Lstat(s.binary)
@@ -433,9 +370,5 @@ func (s *Scheduler) invoke(ctx context.Context, program string, args ...string) 
 	if err == nil {
 		return out, nil
 	}
-	op := args[0]
-	if op == "--user" {
-		op = args[1]
-	}
-	return out, managerFailure{operation: filepath.Base(program) + " " + op, cause: err}
+	return out, managerFailure{operation: filepath.Base(program) + " " + args[0], cause: err}
 }

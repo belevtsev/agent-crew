@@ -161,6 +161,7 @@ class IntegratedPluginContents(unittest.TestCase):
         lines = self.log.read_text().splitlines()
         self.assertEqual(Path(lines[0]).resolve(), (self.source / "visualizer").resolve())
         self.assertEqual(lines[1:8], ["darwin", "arm64", "0", "build", "-trimpath", "-buildvcs=false", "-mod=readonly"])
+        self.assertEqual(lines[8:10], ["-ldflags", f"-s -w -X main.version={self.version}"])
         self.assertEqual(lines[-1], "./cmd/crew")
         self.assertNotIn("--install", lines)
         names = self.archive.namelist()

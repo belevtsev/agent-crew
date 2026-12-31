@@ -2,8 +2,6 @@ package host
 
 import (
 	"encoding/json"
-	"reflect"
-	"strings"
 	"testing"
 
 	"github.com/belevtsev/agent-crew/visualizer/internal/recording"
@@ -53,13 +51,7 @@ func TestDecodeCodexModelUsage(t *testing.T) {
 				checkIgnored(t, recording.Codex, payload)
 				return
 			}
-			input := recording.Input{Kind: recording.ModelUsage, Usage: tc.want}
-			checkInput(t, recording.Codex, payload, input)
-			input.Client, input.Session = recording.Codex, session
-			detailed, err := DecodeDetailed(recording.Codex, strings.NewReader(payload))
-			if err != nil || !reflect.DeepEqual(detailed, input) {
-				t.Fatalf("detailed usage projection = %+v, want only numeric usage and its correlation fields; error %v", detailed, err)
-			}
+			checkInput(t, recording.Codex, payload, recording.Input{Kind: recording.ModelUsage, Usage: tc.want})
 		})
 	}
 }

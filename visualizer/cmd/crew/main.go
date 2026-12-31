@@ -15,7 +15,6 @@ import (
 
 	"github.com/belevtsev/agent-crew/visualizer/internal/claudemod"
 	"github.com/belevtsev/agent-crew/visualizer/internal/mcp"
-	"github.com/belevtsev/agent-crew/visualizer/internal/nativeproc"
 	"github.com/belevtsev/agent-crew/visualizer/internal/office"
 	"github.com/belevtsev/agent-crew/visualizer/internal/recording"
 	"github.com/belevtsev/agent-crew/visualizer/internal/state"
@@ -25,9 +24,6 @@ var version = "development"
 
 func main() {
 	args := os.Args[1:]
-	if nativeproc.IsSupervisor(args) {
-		os.Exit(nativeproc.RunSupervisor(args[1:]))
-	}
 	ctx := context.Background()
 	if len(args) != 0 && (args[0] == "pane" || args[0] == "cleanup" || args[0] == "disable") {
 		var stop context.CancelFunc

@@ -12,7 +12,7 @@ import (
 )
 
 type artifact struct {
-	path, contents, target string
+	path, contents string
 }
 
 func (s *Scheduler) withDirectory(ctx context.Context, create bool, missing, fn func() error) error {
@@ -62,23 +62,6 @@ func secureDirectory(path string, create bool) error {
 	return nil
 }
 
-func (s *Scheduler) checkFiles() (map[string]bool, error) {
-	present := make(map[string]bool, len(s.files))
-	for _, file := range s.files {
-		exists, err := file.check()
-		if err != nil {
-			return nil, err
-		}
-		if exists {
-			if file.target != "" && !present[filepath.Join(filepath.Dir(file.path), file.target)] {
-				return nil, fmt.Errorf("cleanup enrollment at %q has no matching timer", file.path)
-			}
-			present[file.path] = true
-		}
-	}
-	return present, nil
-}
-
 func (a artifact) check() (bool, error) {
 	if err := secureDirectory(filepath.Dir(a.path), false); err != nil {
 		if errors.Is(err, fs.ErrNotExist) {
@@ -94,19 +77,6 @@ func (a artifact) check() (bool, error) {
 		return false, err
 	}
 	collision := fmt.Errorf("unowned scheduler entry at %q", a.path)
-	if a.target != "" {
-		if info.Mode()&os.ModeSymlink == 0 {
-			return false, collision
-		}
-		target, err := os.Readlink(a.path)
-		if err != nil {
-			return false, err
-		}
-		if target != a.target {
-			return false, collision
-		}
-		return true, nil
-	}
 	if !info.Mode().IsRegular() || !trustedFile(info) {
 		return false, collision
 	}
@@ -137,9 +107,6 @@ func (a artifact) create() error {
 	if err := secureDirectory(dir, true); err != nil {
 		return err
 	}
-	if a.target != "" {
-		return os.Symlink(a.target, a.path)
-	}
 	// Publish only complete files. Link fails if any entry already occupies
 	// the final name. Both paths remain on the same filesystem.
 	tmp, err := os.CreateTemp(dir, ".agent-crew-job-")
@@ -157,18 +124,13 @@ func (a artifact) create() error {
 	return os.Link(tmp.Name(), a.path)
 }
 
-func removeArtifacts(files []artifact) error {
-	for i := len(files) - 1; i >= 0; i-- {
-		file := files[i]
-		present, err := file.check()
-		if err != nil {
-			return err
-		}
-		if present {
-			if err := os.Remove(file.path); err != nil && !errors.Is(err, fs.ErrNotExist) {
-				return err
-			}
-		}
+func (a artifact) remove() error {
+	present, err := a.check()
+	if err != nil || !present {
+		return err
+	}
+	if err := os.Remove(a.path); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return err
 	}
 	return nil
 }

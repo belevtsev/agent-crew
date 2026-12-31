@@ -1,10 +1,10 @@
-// Package viewer serves a local, read-only workflow visualizer.
 package viewer
 
 import (
+	"context"
 	"crypto/rand"
 	"crypto/subtle"
-	"embed"
+	_ "embed"
 	"encoding/base64"
 	"encoding/json"
 	"errors"
@@ -18,12 +18,13 @@ import (
 	"github.com/belevtsev/agent-crew/visualizer/internal/recording"
 )
 
-//go:embed web/index.html web/app.css web/app.js web/local.js web/native.js web/office.png web/characters.json web/plan.css web/plan.js
-var assets embed.FS
+//go:embed testdata/local.js
+var localScript []byte
 
 const policy = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"
 
-// Server connects the embedded viewer to a recording reader for one launch.
+// Server gives the browser tests the embedded viewer and a recording reader
+// over HTTP. The program has no local server.
 type Server struct {
 	listener net.Listener
 	http     *http.Server
@@ -116,7 +117,8 @@ func (s *Server) handle(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "text/javascript; charset=utf-8")
 		_, _ = w.Write([]byte(officeDesignScript()))
 	case "/local.js":
-		serveAsset(w, "local.js", "text/javascript; charset=utf-8")
+		w.Header().Set("Content-Type", "text/javascript; charset=utf-8")
+		_, _ = w.Write(localScript)
 	case "/office.png":
 		serveAsset(w, "office.png", "image/png")
 	case "/api/sessions", "/api/view":
@@ -191,4 +193,26 @@ func (s *Server) read(w http.ResponseWriter, r *http.Request) {
 func writeJSON(w http.ResponseWriter, value any) {
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	_ = json.NewEncoder(w).Encode(value)
+}
+
+// AppSessions returns session metadata in the viewer wire format.
+func AppSessions(ctx context.Context, reader recording.Reader) (any, error) {
+	summaries, err := reader.List(ctx)
+	if err != nil {
+		return nil, err
+	}
+	result := make([]sessionData, 0, len(summaries))
+	for _, summary := range summaries {
+		result = append(result, sessionFrom(summary))
+	}
+	return result, nil
+}
+
+// AppView returns the snapshot and activity at a position in the viewer wire format.
+func AppView(ctx context.Context, reader recording.Reader, id string, through *uint64) (any, error) {
+	view, err := reader.Read(ctx, id, through)
+	if err != nil {
+		return nil, err
+	}
+	return viewFrom(view), nil
 }

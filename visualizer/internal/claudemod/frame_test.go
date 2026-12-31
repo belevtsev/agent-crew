@@ -748,7 +748,7 @@ func TestEveryStatusReachesWireAndFrame(t *testing.T) {
 		visible := buildOfficeFixture(t, reader)
 		reader.view.Activity = append(reader.view.Activity,
 			recording.Activity{Kind: string(recording.Active), Actor: "worker"}, recording.Activity{Kind: string(recording.ModelUsage)})
-		wire, err := viewer.AppView(context.Background(), reader, reader.view.Session.ID, nil)
+		wire, err := viewer.AppViewBounded(context.Background(), reader, reader.view.Session.ID, nil, func(any) bool { return true })
 		if err != nil {
 			t.Fatal(err)
 		}

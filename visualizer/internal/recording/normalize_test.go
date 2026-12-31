@@ -29,7 +29,7 @@ func TestCapturedCollaborationToolsAreAgentTools(t *testing.T) {
 		}
 	}
 	for tool := range captured {
-		_, activity := normalize([32]byte{}, "session", Input{Client: Codex, Session: "session", Kind: Tool, Tool: tool, ToolPhase: "before", Call: "call"}, false)
+		_, activity := normalize([32]byte{}, "session", Input{Client: Codex, Session: "session", Kind: Tool, Tool: tool, ToolPhase: "before", Call: "call"})
 		if activity.Tool != "agent" {
 			t.Errorf("%s is recorded as %q, want agent", tool, activity.Tool)
 		}

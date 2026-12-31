@@ -30,7 +30,7 @@ var (
 )
 
 func TestAdmissionRequiresNewSessionAndExplicitEnrollment(t *testing.T) {
-	s, config := setup(t, false)
+	s, config := setup(t)
 	input := Input{Client: Codex, Session: privateSession, Project: privateProject}
 	observe(t, s, input, Start)
 	if err := observeErr(s, input, Enroll); !errors.Is(err, ErrNotEligible) {
@@ -88,7 +88,7 @@ func TestAdmissionRequiresNewSessionAndExplicitEnrollment(t *testing.T) {
 }
 
 func TestMetadataAllowlistAndReplayAtCursor(t *testing.T) {
-	s, config := setup(t, false)
+	s, config := setup(t)
 	id := enroll(t, s, privateSession)
 	root := Input{Client: Codex, Session: privateSession, Project: privateProject, Actor: privateActor, Role: "coder"}
 	observe(t, s, root, Start)
@@ -96,11 +96,8 @@ func TestMetadataAllowlistAndReplayAtCursor(t *testing.T) {
 	observe(t, s, child, Start)
 	tool := child
 	tool.Call, tool.Tool, tool.ToolPhase = privateCall, "TOOL_CANARY_76544", "before"
-	tool.Details = []Detail{{CommandDetail, "COMMAND_CANARY_63265"}}
-	tool.Text = "RAW_TOOL_CANARY_59921"
 	observe(t, s, tool, Tool)
 	tool.ToolPhase = "after"
-	tool.Details = []Detail{{OutputDetail, "OUTPUT_CANARY_99683"}}
 	observe(t, s, tool, Tool)
 	observe(t, s, tool, Tool)
 	observe(t, s, child, Complete)
@@ -136,53 +133,15 @@ func TestMetadataAllowlistAndReplayAtCursor(t *testing.T) {
 		t.Errorf("read beyond latest = %v", err)
 	}
 	assertFilesExclude(t, config.Root, privateSession, privateProject, privateActor, privateCall, privateTurn,
-		"ROLE_CANARY_70598", "TOOL_CANARY_76544", "COMMAND_CANARY_63265", "RAW_TOOL_CANARY_59921", "OUTPUT_CANARY_99683", "child-canary", "/wrong/project")
-}
-
-func TestDetailedTextClassifiesRedactsAndBounds(t *testing.T) {
-	s, config := setup(t, true)
-	id := enroll(t, s, privateSession)
-	input := Input{Client: Codex, Session: privateSession, Tool: "shell", Call: "tool-one", ToolPhase: "before"}
-	input.Text = "RAW_UNCLASSIFIED_CANARY_61835"
-	input.Details = []Detail{{CommandDetail, "echo visible-command --password=PASSWORD_CANARY_78901 /tmp/PATH_CANARY_12345 ROOT_CANARY_1222/item '/tmp/QUOTED_CANARY_99991 FILE_CANARY_99992'"}, {OutputDetail, "WRONG_PHASE_CANARY_89242"}}
-	observe(t, s, input, Tool)
-	input.ToolPhase = "after"
-	input.Details = []Detail{{OutputDetail, "visible-output\nAuthorization: Bearer AUTH_CANARY_19290\nemail address canary-private@example.test"}}
-	observe(t, s, input, Tool)
-	input.ToolPhase = "failure"
-	input.Details = []Detail{{OutputDetail, "RAW_ERROR_CANARY_82099"}}
-	observe(t, s, input, Tool)
-	input.Turn = "turn-one"
-	input.Details = []Detail{{MessageDetail, "visible-message " + strings.Repeat("é", 1500)}}
-	observe(t, s, input, TurnEnd)
-	input.Turn = "turn-two"
-	input.Details = []Detail{{MessageDetail, "<analysis>PRIVATE_REASONING_CANARY_61932</analysis>"}}
-	observe(t, s, input, TurnEnd)
-	input.Turn = "turn-three"
-	input.Details = []Detail{{MessageDetail, "visible-prompt"}}
-	observe(t, s, input, Prompt)
-	view := read(t, s, id, nil)
-	if len(view.Activity) != 7 {
-		t.Fatalf("detailed activity count = %d", len(view.Activity))
-	}
-	for at, visible := range map[int]string{1: "visible-command", 2: "visible-output", 4: "visible-message", 6: "visible-prompt"} {
-		if act := view.Activity[at]; !strings.Contains(act.Text, visible) || len(act.Text) > 1024 {
-			t.Errorf("visible activity %d missing or unbounded: %q", at, act.Text)
-		}
-	}
-	if view.Activity[3].Text != "" || view.Activity[5].Text != "" {
-		t.Error("failure or reasoning became detailed activity")
-	}
-	assertFilesExclude(t, config.Root, "RAW_UNCLASSIFIED_CANARY_61835", "WRONG_PHASE_CANARY_89242", "PASSWORD_CANARY_78901", "PATH_CANARY_12345", "ROOT_CANARY_1222", "QUOTED_CANARY_99991", "FILE_CANARY_99992",
-		"AUTH_CANARY_19290", "canary-private@example.test", "RAW_ERROR_CANARY_82099", "PRIVATE_REASONING_CANARY_61932")
+		"ROLE_CANARY_70598", "TOOL_CANARY_76544", "child-canary", "/wrong/project")
 }
 
 func TestExpiryIgnoresDuplicatesAndCannotResurrect(t *testing.T) {
-	s, config := setup(t, true)
+	s, config := setup(t)
 	id := enroll(t, s, privateSession)
 	pending := Input{Client: Codex, Session: fixtureCodexSession(syntheticTime, 4), Project: privateProject}
 	observe(t, s, pending, Startup)
-	event := Input{Client: Codex, Session: privateSession, Call: "one", Tool: "shell", ToolPhase: "after", Details: []Detail{{OutputDetail, "EXPIRED_CANARY_84324"}}}
+	event := Input{Client: Codex, Session: privateSession, Call: "one", Tool: "shell", ToolPhase: "after"}
 	s.now = func() time.Time { return syntheticTime.Add(24 * time.Hour) }
 	observe(t, s, event, Tool)
 	last := syntheticTime.Add(24 * time.Hour)
@@ -201,7 +160,6 @@ func TestExpiryIgnoresDuplicatesAndCannotResurrect(t *testing.T) {
 	if err := s.Prune(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	assertFilesExclude(t, config.Root, "EXPIRED_CANARY_84324")
 	input := Input{Client: Codex, Session: privateSession, Project: privateProject}
 	observe(t, s, input, Startup)
 	if err := observeErr(s, input, Enroll); !errors.Is(err, ErrNotEligible) {
@@ -211,15 +169,11 @@ func TestExpiryIgnoresDuplicatesAndCannotResurrect(t *testing.T) {
 	if err := observeErr(s, pending, Enroll); !errors.Is(err, ErrNotEligible) {
 		t.Fatalf("expired unconfirmed startup enrollment = %v", err)
 	}
-	if err := state.Disable(context.Background(), config.Root); err != nil {
-		t.Fatal(err)
-	}
+	deactivate(t, config)
 	if _, err := s.List(context.Background()); !errors.Is(err, state.ErrInactive) {
 		t.Fatalf("previously opened viewer after disable = %v", err)
 	}
-	if _, err := state.Enable(context.Background(), config.Root, false); err != nil {
-		t.Fatal(err)
-	}
+	activate(t, config.Root, strings.Repeat("b2", 16))
 	if err := observeErr(s, input, Startup); !errors.Is(err, state.ErrInactive) {
 		t.Fatalf("stale generation writer after re-enable = %v", err)
 	}
@@ -229,7 +183,7 @@ func TestExpiryIgnoresDuplicatesAndCannotResurrect(t *testing.T) {
 }
 
 func TestCrossProcessRetryAssignsGaplessSequence(t *testing.T) {
-	s, config := setup(t, false)
+	s, config := setup(t)
 	id := enroll(t, s, privateSession)
 	const processes = 8
 	for i := 0; i < processes; i++ {
@@ -282,13 +236,10 @@ func TestHookProcessHelper(t *testing.T) {
 	observe(t, s, input, Tool)
 }
 
-func setup(t *testing.T, detailed bool) (*Store, state.Config) {
+func setup(t *testing.T) (*Store, state.Config) {
 	t.Helper()
 	ctx := context.Background()
-	config, err := state.Enable(ctx, filepath.Join(t.TempDir(), "state"), detailed)
-	if err != nil {
-		t.Fatal(err)
-	}
+	config := activate(t, filepath.Join(t.TempDir(), "state"), strings.Repeat("a1", 16))
 	s, err := Open(ctx, config)
 	if err != nil {
 		t.Fatal(err)
@@ -297,6 +248,30 @@ func setup(t *testing.T, detailed bool) (*Store, state.Config) {
 	s.activatedAt = syntheticTime.Add(-time.Second)
 	s.now = func() time.Time { return syntheticTime }
 	return s, config
+}
+
+// activate and deactivate use the calls of the Office switch.
+func activate(t *testing.T, root, generation string) state.Config {
+	t.Helper()
+	config, err := state.PrepareWithGeneration(t.Context(), root, false, generation)
+	if err == nil {
+		err = state.Commit(t.Context(), config)
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	return config
+}
+
+func deactivate(t *testing.T, config state.Config) {
+	t.Helper()
+	_, err := state.RevokeForSetup(t.Context(), config.Root)
+	if err == nil {
+		err = state.RetireSetupRevocation(t.Context(), config.Root, config.Generation)
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
 }
 
 func enroll(t *testing.T, s *Store, session string) string {
@@ -381,7 +356,7 @@ func assertFilesExclude(t *testing.T, root string, canaries ...string) {
 }
 
 func TestCodexEnrollmentReceiptIsPrivateBoundExpiringAndSingleUse(t *testing.T) {
-	s, config := setup(t, true)
+	s, config := setup(t)
 	ctx := context.Background()
 	input := Input{Client: Codex, Session: privateSession, Project: privateProject, Turn: privateTurn, Call: privateCall}
 	if _, err := s.IssueEnrollment(ctx, input.Session, input.Turn, input.Call); !errors.Is(err, ErrNotEligible) {
@@ -431,13 +406,12 @@ func TestCodexEnrollmentReceiptIsPrivateBoundExpiringAndSingleUse(t *testing.T) 
 	}
 	observe(t, s, Input{
 		Client: Codex, Session: input.Session, Tool: "mcp", ToolPhase: "after", Call: input.Call,
-		Details: []Detail{{OutputDetail, "agent-crew:enrollment-accepted:v1:" + input.Receipt + " token appeared alone " + input.Receipt}},
 	}, Tool)
 	assertFilesExclude(t, config.Root, expired, input.Receipt, privateCall, privateTurn, privateProject)
 }
 
 func TestEnrollmentTransactionRollsBackOnAppendFailure(t *testing.T) {
-	s, config := setup(t, false)
+	s, config := setup(t)
 	ctx := context.Background()
 	input := Input{Client: Codex, Session: privateSession, Project: privateProject, Turn: privateTurn, Call: privateCall}
 	observe(t, s, input, Startup)
@@ -474,7 +448,7 @@ WHEN NEW.kind = 'enroll' BEGIN SELECT RAISE(ABORT, '` + fault + `'); END`)
 }
 
 func TestToolCallIdentityIncludesNativeTurn(t *testing.T) {
-	s, _ := setup(t, false)
+	s, _ := setup(t)
 	id := enroll(t, s, privateSession)
 	input := Input{Client: Codex, Session: privateSession, Turn: "one", Call: "same-call", Tool: "shell", ToolPhase: "after"}
 	observe(t, s, input, Tool)
@@ -487,7 +461,7 @@ func TestToolCallIdentityIncludesNativeTurn(t *testing.T) {
 }
 
 func TestDispatchLinksChildAtObservedCursorAndKeepsRepeatedStops(t *testing.T) {
-	s, _ := setup(t, false)
+	s, _ := setup(t)
 	id := enroll(t, s, privateSession)
 	parent := Input{Client: Codex, Session: privateSession, Actor: "parent", Role: "coder"}
 	child := Input{Client: Codex, Session: privateSession, Actor: "child", Role: "reviewer", Turn: "first"}
@@ -523,7 +497,7 @@ func TestDispatchLinksChildAtObservedCursorAndKeepsRepeatedStops(t *testing.T) {
 }
 
 func TestUnenrolledMarkersExpireDuringCleanupAndStayExpired(t *testing.T) {
-	s, _ := setup(t, false)
+	s, _ := setup(t)
 	ctx := context.Background()
 	start := s.now()
 	input := Input{Client: Codex, Session: fixtureCodexSession(start, 31)}
@@ -549,7 +523,7 @@ func TestUnenrolledMarkersExpireDuringCleanupAndStayExpired(t *testing.T) {
 }
 
 func TestOldAndOpaqueCodexStartupOrResumeLeaveNoAdmission(t *testing.T) {
-	s, _ := setup(t, false)
+	s, _ := setup(t)
 	ctx := context.Background()
 	now := s.now()
 	oldID := fixtureCodexSession(now.Add(-31*24*time.Hour), 32)
@@ -571,7 +545,7 @@ func TestOldAndOpaqueCodexStartupOrResumeLeaveNoAdmission(t *testing.T) {
 }
 
 func TestExpiredEndedRecordingDropsAdmissionAndRejectsDuplicateStartup(t *testing.T) {
-	s, config := setup(t, false)
+	s, config := setup(t)
 	ctx := context.Background()
 	start := s.now()
 	input := Input{Client: Codex, Session: fixtureCodexSession(start, 34), Project: privateProject}
@@ -615,7 +589,7 @@ func admissionCount(t *testing.T, s *Store) int {
 }
 
 func TestClaudeEnrollmentRequiresPrivateBoundSingleUseReceipt(t *testing.T) {
-	s, config := setup(t, true)
+	s, config := setup(t)
 	ctx := context.Background()
 	input := Input{Client: Claude, Session: "CLAUDE_SESSION_CANARY_4595", Project: privateProject, Call: "CLAUDE_CALL_CANARY_8763"}
 	observe(t, s, input, Startup)
@@ -663,17 +637,16 @@ func TestClaudeEnrollmentRequiresPrivateBoundSingleUseReceipt(t *testing.T) {
 	if summaries := list(t, s); accepted != 1 || len(summaries) != 1 || summaries[0].Through != 1 {
 		t.Fatalf("Claude receipt accepted %d times at recording state %+v", accepted, summaries)
 	}
-	observe(t, s, Input{Client: Claude, Session: input.Session, ToolPhase: "after", Call: input.Call, Details: []Detail{{OutputDetail, input.Receipt}}}, Tool)
+	observe(t, s, Input{Client: Claude, Session: input.Session, ToolPhase: "after", Call: input.Call}, Tool)
 	assertFilesExclude(t, config.Root, old, input.Receipt, input.Session, input.Call)
 }
 
 func TestCodexFallbackRoleJoinsDispatchAndNativeLifecycle(t *testing.T) {
-	s, config := setup(t, false)
+	s, config := setup(t)
 	id := enroll(t, s, privateSession)
 	dispatch := Input{
 		Client: Codex, Session: privateSession, Actor: "caller", Role: "lookup", Target: "fallback-child",
 		TargetRole: "coder_pro", Call: "fallback-call", Tool: "spawn_agent", ToolPhase: "after",
-		Details: []Detail{{Kind: MessageDetail, Text: "PRIVATE_ASSIGNMENT_BODY"}},
 	}
 	observe(t, s, dispatch, Dispatch)
 	child := Input{Client: Codex, Session: privateSession, Actor: dispatch.Target, Parent: dispatch.Actor}
@@ -696,11 +669,11 @@ func TestCodexFallbackRoleJoinsDispatchAndNativeLifecycle(t *testing.T) {
 		latest.Snapshot.Agents[0].Status != replay.Stopped || !latest.Snapshot.Agents[0].StartObserved {
 		t.Errorf("fallback assignment after lifecycle events: %+v", latest.Snapshot)
 	}
-	assertFilesExclude(t, config.Root, dispatch.Details[0].Text)
+	assertFilesExclude(t, config.Root, dispatch.Target)
 }
 
 func TestRecordingSessionPagesReachEveryStoredSession(t *testing.T) {
-	store, cfg := setup(t, false)
+	store, cfg := setup(t)
 	ctx := context.Background()
 	fixtureTime := store.now()
 	seedPagedSessions(t, cfg, 1, 4000, fixtureTime)
@@ -759,7 +732,7 @@ func seedPagedSessions(t *testing.T, cfg state.Config, first, count int, at time
 }
 
 func TestRecordingSessionPageFollowsCurrentOrderAndExpiry(t *testing.T) {
-	store, cfg := setup(t, false)
+	store, cfg := setup(t)
 	ctx := context.Background()
 	at := store.now()
 	seedPagedSessions(t, cfg, 1, 200, at)
@@ -800,7 +773,7 @@ func TestRecordingSessionPageFollowsCurrentOrderAndExpiry(t *testing.T) {
 }
 
 func TestRecordingSessionPageRejectsNoncanonicalSelectors(t *testing.T) {
-	store, _ := setup(t, false)
+	store, _ := setup(t)
 	ctx := context.Background()
 	id := strings.Repeat("a", 64)
 	for _, cursor := range []string{"-0:" + id, "01:" + id, "+1:" + id, "9223372036854775808:" + id, "1:" + strings.ToUpper(id), "1:" + id + ":extra", "1:" + id[:63], "1:", "1"} {
@@ -818,7 +791,7 @@ func TestRecordingSessionPageRejectsNoncanonicalSelectors(t *testing.T) {
 }
 
 func TestCodexFallbackDoesNotReplayNativeOnlyJiraWriter(t *testing.T) {
-	store, cfg := setup(t, false)
+	store, cfg := setup(t)
 	id := enroll(t, store, privateSession)
 	observe(t, store, Input{Client: Codex, Session: privateSession, Target: "direct", TargetRole: "jira_writer", Tool: "spawn_agent", ToolPhase: "after", Call: "direct-call"}, Dispatch)
 	observe(t, store, Input{Client: Codex, Session: privateSession, Target: "older", TargetRole: "coder_pro", Tool: "spawn_agent", ToolPhase: "after", Call: "historic-call"}, Dispatch)

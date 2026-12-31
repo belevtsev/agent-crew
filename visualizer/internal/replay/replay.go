@@ -19,8 +19,8 @@ const (
 	AgentActive // Work was observed without its own start.
 )
 
-// Event describes one observation. Its ID is stable within a log. A repeated
-// delivery can occupy another sequence position with the same ID and metadata.
+// Event describes one observation. The caller supplies each sequence position
+// and each ID only once. The recording database enforces both.
 type Event struct {
 	Sequence uint64
 	ID       string
@@ -52,6 +52,8 @@ type Agent struct {
 	StartObserved bool
 }
 
+// IssueKind orders the issues at one position, so its values must not move. The
+// first three are no longer reported.
 type IssueKind uint8
 
 const (
@@ -68,7 +70,7 @@ const (
 	CyclicParent
 )
 
-// Issue identifies uncertainty at one sequence position or an inclusive gap.
+// Issue identifies uncertainty at one sequence position. From and Through are equal.
 type Issue struct {
 	Kind    IssueKind
 	From    uint64
@@ -109,89 +111,15 @@ func (log Log) At(through uint64) Snapshot {
 	end := sort.Search(len(log.events), func(i int) bool {
 		return log.events[i].Sequence > through
 	})
-	prefix := log.events[:end]
-	events, issues := sequenceEvents(prefix, through)
-	identities := eventIdentities(prefix)
-	r := reduction{agents: make(map[string]*agentState), issues: issues}
-	for _, event := range events {
+	r := reduction{agents: make(map[string]*agentState)}
+	for _, event := range log.events[:end] {
 		if event.ID == "" {
 			r.report(MissingEventID, event)
 			continue
 		}
-		identity := identities[event.ID]
-		if identity.conflicting {
-			r.report(ConflictingEventID, event)
-			continue
-		}
-		if identity.replayed {
-			continue
-		}
-		identity.replayed = true
-		identities[event.ID] = identity
 		r.apply(event)
 	}
 	return r.snapshot()
-}
-
-// A position with disagreeing observations has no orderable event. A coherent
-// repeat at a later position can still supply that observation.
-func sequenceEvents(prefix []Event, through uint64) ([]Event, []Issue) {
-	var events []Event
-	var issues []Issue
-	var previous uint64
-	for len(prefix) > 0 {
-		event := prefix[0]
-		prefix = prefix[1:]
-		if event.Sequence-previous > 1 {
-			issues = append(issues, Issue{Kind: MissingSequence, From: previous + 1, Through: event.Sequence - 1})
-		}
-
-		conflicting := false
-		for len(prefix) > 0 && prefix[0].Sequence == event.Sequence {
-			conflicting = conflicting || prefix[0] != event
-			prefix = prefix[1:]
-		}
-		if conflicting {
-			issues = append(issues, Issue{
-				Kind: ConflictingSequence, From: event.Sequence, Through: event.Sequence,
-			})
-		} else {
-			events = append(events, event)
-		}
-		previous = event.Sequence
-	}
-	if previous < through {
-		issues = append(issues, Issue{Kind: MissingSequence, From: previous + 1, Through: through})
-	}
-	return events, issues
-}
-
-type eventIdentity struct {
-	first       Event
-	conflicting bool
-	replayed    bool
-}
-
-// Check the whole raw prefix. Observations at a disputed position still carry
-// evidence about whether an event ID has been used for conflicting claims.
-func eventIdentities(events []Event) map[string]eventIdentity {
-	identities := make(map[string]eventIdentity)
-	for _, event := range events {
-		if event.ID == "" {
-			continue
-		}
-		identity, seen := identities[event.ID]
-		if !seen {
-			identities[event.ID] = eventIdentity{first: event}
-			continue
-		}
-		event.Sequence = identity.first.Sequence
-		if event != identity.first {
-			identity.conflicting = true
-			identities[event.ID] = identity
-		}
-	}
-	return identities
 }
 
 type agentState struct {

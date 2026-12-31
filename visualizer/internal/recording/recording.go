@@ -31,7 +31,7 @@ const (
 	Dispatch   Kind = "dispatch"
 	Handoff    Kind = "handoff"
 	Tool       Kind = "tool"
-	Prompt     Kind = "prompt"
+	Prompt     Kind = "prompt" // Appears only in stored rows. Observe ignores it.
 	TurnEnd    Kind = "turn_end"
 	SessionEnd Kind = "session_end"
 	ModelUsage Kind = "model_usage"
@@ -44,19 +44,6 @@ const (
 	ToolBinding Kind = "tool_binding"
 )
 
-type DetailKind string
-
-const (
-	CommandDetail DetailKind = "command"
-	OutputDetail  DetailKind = "output"
-	MessageDetail DetailKind = "message"
-)
-
-type Detail struct {
-	Kind DetailKind
-	Text string
-}
-
 // TokenUsage is a transient provider report for one model request attempt.
 type TokenUsage struct {
 	Thread, Request string
@@ -68,10 +55,10 @@ type TokenUsage struct {
 // The completion's Parent is the caller and its Actor is the recipient.
 type ForegroundAssignment struct {
 	CallerParent, CallerRole string
-	Message                  string
 }
 
-// Input is transient host data. Details carry only selected visible fields.
+// Input is transient host data. It has no field for prompts, messages, commands
+// or output.
 type Input struct {
 	Client                                                          Client
 	Kind                                                            Kind
@@ -90,12 +77,9 @@ type Input struct {
 	ModelReported bool
 	ToolPhase     string
 	Receipt       string
-	Details       []Detail
 	Usage         *TokenUsage
 	Assignment    *ForegroundAssignment
 	Plan          *Plan
-	// Text is unclassified. Observe does not record it.
-	Text string
 }
 
 type Summary struct {

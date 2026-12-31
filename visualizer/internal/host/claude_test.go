@@ -72,7 +72,7 @@ func TestDecodeClaudeEnrollment(t *testing.T) {
 			}
 			turn, _ := fields["prompt_id"].(string)
 			want := &EnrollmentCandidate{Session: session, Project: project, Turn: turn, Call: callID, Receipt: receiptToken}
-			in, candidate, err := DecodeObservation(recording.Claude, strings.NewReader(raw), true)
+			in, candidate, err := DecodeObservation(recording.Claude, strings.NewReader(raw))
 			if !reflect.DeepEqual(in, recording.Input{}) || !reflect.DeepEqual(candidate, want) || err != nil {
 				t.Fatalf("input = %+v, candidate present = %t, error = %v, want empty input and a candidate", in, candidate != nil, err)
 			}
@@ -126,37 +126,6 @@ func TestDecodeClaudeAgentResult(t *testing.T) {
 			checkInput(t, recording.Claude, fixture(t, event, map[string]any{
 				"prompt_id": "claude-prompt", "agent_id": child, "agent_type": "agent-crew:lookup",
 			}), recording.Input{Kind: kind, Actor: child, Role: "lookup", Turn: "claude-prompt"})
-		})
-	}
-}
-
-func TestDecodeClaudeDetailedToolOutput(t *testing.T) {
-	for _, tc := range []struct {
-		name, event, tool string
-		response          any
-		phase             string
-		want              []recording.Detail
-	}{
-		{"Bash stdout", "PostToolUse", "Bash", map[string]any{"stdout": "visible fixture output", "stderr": "tool warning", "isImage": false}, "after", []recording.Detail{{Kind: recording.OutputDetail, Text: "visible fixture output"}}},
-		{"Bash image", "PostToolUse", "Bash", map[string]any{"stdout": "binary image representation", "isImage": true}, "after", nil},
-		{"interrupted Bash", "PostToolUse", "Bash", map[string]any{"stdout": "unclassified output", "interrupted": true}, "failure", nil},
-		{"failed Bash", "PostToolUseFailure", "Bash", map[string]any{"stdout": "unclassified output"}, "failure", nil},
-		{"background Agent launch", "PostToolUse", "Agent", map[string]any{"status": "async_launched", "agentId": "a71d28542588ac6bf", "prompt": "unselected duplicate response"}, "after", []recording.Detail{{Kind: recording.MessageDetail, Text: "visible fixture assignment"}}},
-		{"foreground Agent completion", "PostToolUse", "Agent", map[string]any{"status": "completed", "agentId": "a71d28542588ac6bf", "content": []map[string]string{{"type": "text", "text": "visible fixture report"}, {"type": "thinking", "text": "hidden fixture reasoning"}}}, "after", []recording.Detail{{Kind: recording.MessageDetail, Text: "visible fixture report"}}},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			raw := fixture(t, tc.event, map[string]any{"tool_name": tc.tool, "tool_use_id": "toolu_fixture", "tool_response": tc.response, "tool_input": map[string]any{"prompt": "visible fixture assignment"}, "error": "sensitive fixture error"})
-			got, err := DecodeDetailed(recording.Claude, strings.NewReader(raw))
-			if err != nil || !reflect.DeepEqual(got.Details, tc.want) || got.ToolPhase != tc.phase {
-				t.Fatalf("details = %+v, phase = %q, error = %v, want %+v and %q", got.Details, got.ToolPhase, err, tc.want, tc.phase)
-			}
-			if tc.name == "foreground Agent completion" {
-				if got.Assignment == nil || got.Assignment.Message != "visible fixture assignment" {
-					t.Fatalf("foreground assignment lost its invocation prompt: %+v", got.Assignment)
-				}
-			} else if got.Assignment != nil {
-				t.Fatal("non-foreground tool result contained a paired assignment")
-			}
 		})
 	}
 }

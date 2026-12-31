@@ -9,7 +9,6 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
-	"strconv"
 	"strings"
 	"testing"
 )
@@ -23,16 +22,15 @@ var (
 )
 
 type fakeManager struct {
-	calls                                              int
-	platform, dir, foreign                             string
-	timerActive, workerActive                          bool
-	unavailable, loseStart, loseStop, failStop, dropIn bool
-	mutations                                          []string
-	beforeShow                                         func()
-	missingWorker                                      bool
-	loadedArguments                                    []string
-	alterLoaded                                        func([]string) []string
-	alterPrint                                         func(string) string
+	calls                                      int
+	dir, foreign                               string
+	timerActive                                bool
+	unavailable, loseStart, loseStop, failStop bool
+	mutations                                  []string
+	beforePrint                                func()
+	loadedArguments                            []string
+	alterLoaded                                func([]string) []string
+	alterPrint                                 func(string) string
 }
 
 func (f *fakeManager) run(_ context.Context, program string, args ...string) (string, error) {
@@ -40,114 +38,60 @@ func (f *fakeManager) run(_ context.Context, program string, args ...string) (st
 	if f.unavailable {
 		return "no user manager", errFakeUnavailable
 	}
-	switch f.platform {
-	case "darwin":
-		if program != "/bin/launchctl" {
-			return "", errors.New("unexpected launchctl executable")
+	if program != "/bin/launchctl" {
+		return "", errors.New("unexpected launchctl executable")
+	}
+	switch args[0] {
+	case "print-disabled":
+		return "disabled services = {\n}\n", nil
+	case "print":
+		if fn := f.beforePrint; fn != nil {
+			f.beforePrint = nil
+			defer fn()
 		}
-		switch args[0] {
-		case "print-disabled":
-			return "disabled services = {\n}\n", nil
-		case "print":
-			if !f.timerActive && f.foreign == "" {
-				return "Could not find service \"" + label + "\" in domain for user gui: 501\n", errors.New("not found")
-			}
-			path := filepath.Join(f.dir, label+".plist")
-			if f.foreign != "" {
-				path = f.foreign
-			}
-			printed := fakeLaunchdPrint(args[1], path, f.loadedArguments)
-			if f.alterPrint != nil {
-				printed = f.alterPrint(printed)
-			}
-			return printed, nil
-		case "bootstrap":
-			plist, err := os.ReadFile(args[2])
-			if err != nil {
-				return "", err
-			}
-			var job struct {
-				Arguments []string `xml:"dict>array>string"`
-			}
-			if err := xml.Unmarshal(plist, &job); err != nil {
-				return "", err
-			}
-			f.loadedArguments = job.Arguments
-			if f.alterLoaded != nil {
-				f.loadedArguments = f.alterLoaded(f.loadedArguments)
-			}
-			f.mutations = append(f.mutations, args[0])
-			f.timerActive = true
-			if f.loseStart {
-				return "", errFakeStartAck
-			}
-			return "", nil
-		case "bootout":
-			f.mutations = append(f.mutations, args[0])
-			if f.failStop {
-				return "", errors.New("bootout failed")
-			}
-			f.timerActive = false
-			if f.loseStop {
-				return "", errors.New("bootout acknowledgement lost")
-			}
-			return "", nil
+		if !f.timerActive && f.foreign == "" {
+			return "Could not find service \"" + label + "\" in domain for user gui: 501\n", errors.New("not found")
 		}
-	case "linux":
-		if program != "systemctl" || args[0] != "--user" {
-			return "", errors.New("expected systemctl --user")
+		path := filepath.Join(f.dir, label+".plist")
+		if f.foreign != "" {
+			path = f.foreign
 		}
-		switch args[1] {
-		case "show":
-			if f.beforeShow != nil && args[len(args)-1] == label+".service" {
-				fn := f.beforeShow
-				f.beforeShow = nil
-				defer fn()
-			}
-			unit := args[len(args)-1]
-			path := filepath.Join(f.dir, unit)
-			load := "loaded"
-			if _, err := os.Stat(path); errors.Is(err, fs.ErrNotExist) || f.missingWorker && unit == label+".service" {
-				load, path = "not-found", ""
-			}
-			if unit == label+".timer" && f.foreign != "" {
-				load, path = "loaded", f.foreign
-			}
-			active := "inactive"
-			if unit == label+".timer" && f.timerActive || unit == label+".service" && f.workerActive {
-				active = "active"
-			}
-			dropIn := ""
-			if f.dropIn {
-				dropIn = "/etc/systemd/user/something.conf"
-			}
-			return "LoadState=" + load + "\nActiveState=" + active + "\nFragmentPath=" + path + "\nDropInPaths=" + dropIn + "\n", nil
-		case "daemon-reload":
-			f.mutations = append(f.mutations, args[1])
-			return "", nil
-		case "start":
-			f.mutations = append(f.mutations, args[1]+" "+args[2])
-			f.timerActive = true
-			if f.loseStart {
-				f.workerActive = true
-				return "", errFakeStartAck
-			}
-			return "", nil
-		case "stop":
-			f.mutations = append(f.mutations, args[1]+" "+args[2])
-			if f.failStop {
-				return "", errFakeStop
-			}
-			if args[2] == label+".timer" {
-				f.timerActive = false
-			} else {
-				f.workerActive = false
-			}
-			if f.loseStop {
-				return "", errors.New("stop acknowledgement lost")
-			}
-			return "", nil
+		printed := fakeLaunchdPrint(args[1], path, f.loadedArguments)
+		if f.alterPrint != nil {
+			printed = f.alterPrint(printed)
 		}
+		return printed, nil
+	case "bootstrap":
+		plist, err := os.ReadFile(args[2])
+		if err != nil {
+			return "", err
+		}
+		var job struct {
+			Arguments []string `xml:"dict>array>string"`
+		}
+		if err := xml.Unmarshal(plist, &job); err != nil {
+			return "", err
+		}
+		f.loadedArguments = job.Arguments
+		if f.alterLoaded != nil {
+			f.loadedArguments = f.alterLoaded(f.loadedArguments)
+		}
+		f.mutations = append(f.mutations, args[0])
+		f.timerActive = true
+		if f.loseStart {
+			return "", errFakeStartAck
+		}
+		return "", nil
+	case "bootout":
+		f.mutations = append(f.mutations, args[0])
+		if f.failStop {
+			return "", errFakeStop
+		}
+		f.timerActive = false
+		if f.loseStop {
+			return "", errors.New("bootout acknowledgement lost")
+		}
+		return "", nil
 	}
 	return "", errors.New("unexpected manager command")
 }
@@ -213,7 +157,7 @@ const launchdPrintTail = "\tinherited environment = {\n" +
 	"\tproperties = runatload | inferred program\n" +
 	"}\n"
 
-func fixture(t *testing.T, platform string) (Config, *fakeManager, []string) {
+func fixture(t *testing.T) (Config, *fakeManager, []string) {
 	t.Helper()
 	home, err := filepath.EvalSymlinks(t.TempDir())
 	if err != nil {
@@ -224,29 +168,17 @@ func fixture(t *testing.T, platform string) (Config, *fakeManager, []string) {
 		Binary:     filepath.Join(home, `binary with %space $HOME`),
 		Generation: "another-generation-42",
 		Label:      label,
-		Platform:   platform,
+		Platform:   "darwin",
 		HomeDir:    home,
-		ConfigDir:  filepath.Join(home, "xdg"),
 	}
 	if err := os.WriteFile(cfg.Binary, []byte("test binary"), 0o700); err != nil {
 		t.Fatal(err)
 	}
 	uid := 501
 	cfg.UID = &uid
-	manager := &fakeManager{platform: platform}
-	var names []string
-	if platform == "darwin" {
-		manager.dir = filepath.Join(home, "Library", "LaunchAgents")
-		names = []string{label + ".plist"}
-	} else {
-		manager.dir = filepath.Join(cfg.ConfigDir, "systemd", "user")
-		names = []string{label + ".service", label + ".timer", filepath.Join("timers.target.wants", label+".timer")}
-	}
+	manager := &fakeManager{dir: filepath.Join(home, "Library", "LaunchAgents")}
 	cfg.Run = manager.run
-	for i, name := range names {
-		names[i] = filepath.Join(manager.dir, name)
-	}
-	return cfg, manager, names
+	return cfg, manager, []string{filepath.Join(manager.dir, label+".plist")}
 }
 
 func requireScheduler(t *testing.T, cfg Config) *Scheduler {
@@ -268,56 +200,47 @@ func requireAbsent(t *testing.T, paths []string) {
 }
 
 func TestInstallVerifyAndRemove(t *testing.T) {
-	for _, platform := range []string{"darwin", "linux"} {
-		t.Run(platform, func(t *testing.T) {
-			ctx := context.Background()
-			cfg, manager, files := fixture(t, platform)
-			s := requireScheduler(t, cfg)
-			if err := s.Install(ctx); err != nil {
-				t.Fatal(err)
-			}
-			if !manager.timerActive {
-				t.Fatal("install did not activate the hourly job")
-			}
-			if err := s.Verify(ctx); err != nil {
-				t.Fatal(err)
-			}
-			if platform == "darwin" {
-				checkLaunchAgent(t, files[0], cfg)
-			} else {
-				checkSystemdUnits(t, files, cfg)
-			}
-			unrelated := filepath.Join(manager.dir, "unrelated")
-			if err := os.WriteFile(unrelated, []byte("keep"), 0o600); err != nil {
-				t.Fatal(err)
-			}
-			mutations := len(manager.mutations)
-			if err := s.Install(ctx); err != nil {
-				t.Fatal(err)
-			}
-			if len(manager.mutations) != mutations {
-				t.Fatal("install retried an active schedule")
-			}
-			manager.workerActive = platform == "linux"
-			manager.loseStop = true
-			if err := s.Remove(ctx); err != nil {
-				t.Fatal(err)
-			}
-			if manager.timerActive || manager.workerActive {
-				t.Fatal("remove left a managed job running")
-			}
-			requireAbsent(t, files)
-			mutations = len(manager.mutations)
-			if err := s.Remove(ctx); err != nil {
-				t.Fatal(err)
-			}
-			if len(manager.mutations) != mutations {
-				t.Fatal("remove retried an absent schedule")
-			}
-			if data, err := os.ReadFile(unrelated); err != nil || string(data) != "keep" {
-				t.Fatalf("remove disturbed unrelated file: %s, %v", data, err)
-			}
-		})
+	ctx := context.Background()
+	cfg, manager, files := fixture(t)
+	s := requireScheduler(t, cfg)
+	if err := s.Install(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if !manager.timerActive {
+		t.Fatal("install did not activate the hourly job")
+	}
+	if err := s.Verify(ctx); err != nil {
+		t.Fatal(err)
+	}
+	checkLaunchAgent(t, files[0], cfg)
+	unrelated := filepath.Join(manager.dir, "unrelated")
+	if err := os.WriteFile(unrelated, []byte("keep"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	mutations := len(manager.mutations)
+	if err := s.Install(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if len(manager.mutations) != mutations {
+		t.Fatal("install retried an active schedule")
+	}
+	manager.loseStop = true
+	if err := s.Remove(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if manager.timerActive {
+		t.Fatal("remove left a managed job running")
+	}
+	requireAbsent(t, files)
+	mutations = len(manager.mutations)
+	if err := s.Remove(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if len(manager.mutations) != mutations {
+		t.Fatal("remove retried an absent schedule")
+	}
+	if data, err := os.ReadFile(unrelated); err != nil || string(data) != "keep" {
+		t.Fatalf("remove disturbed unrelated file: %s, %v", data, err)
 	}
 }
 
@@ -342,24 +265,6 @@ func checkLaunchAgent(t *testing.T, path string, cfg Config) {
 	}
 }
 
-func checkSystemdUnits(t *testing.T, files []string, cfg Config) {
-	t.Helper()
-	escape := func(s string) string { return strconv.Quote(strings.ReplaceAll(s, "%", "%%")) }
-	want := "ExecStart=:" + strings.Join([]string{escape(cfg.Binary), `"cleanup"`, `"--root"`, escape(cfg.Root), `"--generation"`, escape(cfg.Generation)}, " ")
-	if service := readFile(t, files[0]); !strings.Contains(service, want+"\n") {
-		t.Fatalf("incorrect systemd argv: %s", service)
-	}
-	timer := readFile(t, files[1])
-	for _, setting := range []string{"OnCalendar=hourly", "Persistent=true", "Unit=" + cfg.Label + ".service", "WantedBy=timers.target"} {
-		if !strings.Contains(timer, setting+"\n") {
-			t.Errorf("missing systemd timer setting %q", setting)
-		}
-	}
-	if target, err := os.Readlink(files[2]); err != nil || target != "../"+cfg.Label+".timer" {
-		t.Fatalf("unexpected timer enrollment: %q, %v", target, err)
-	}
-}
-
 func readFile(t *testing.T, path string) string {
 	t.Helper()
 	data, err := os.ReadFile(path)
@@ -370,32 +275,31 @@ func readFile(t *testing.T, path string) string {
 }
 
 func TestCollisionPreservesUnrelatedEntries(t *testing.T) {
-	for _, kind := range []string{"file", "symlink", "directory", "runtime", "enable link", "different generation"} {
+	for _, kind := range []string{"file", "symlink", "directory", "runtime", "different generation"} {
 		t.Run(kind, func(t *testing.T) {
 			ctx := context.Background()
-			cfg, manager, files := fixture(t, "linux")
+			cfg, manager, files := fixture(t)
 			target := filepath.Join(cfg.HomeDir, "unrelated")
 			if err := os.WriteFile(target, []byte("independent"), 0o600); err != nil {
 				t.Fatal(err)
 			}
-			if err := os.MkdirAll(manager.dir, 0o700); err != nil {
+			folder := manager.dir
+			if kind == "directory" {
+				folder = filepath.Dir(folder)
+			}
+			if err := os.MkdirAll(folder, 0o700); err != nil {
 				t.Fatal(err)
 			}
 			var err error
 			switch kind {
 			case "file":
-				err = os.WriteFile(files[0], []byte("unrelated unit"), 0o600)
+				err = os.WriteFile(files[0], []byte("unrelated job"), 0o600)
 			case "symlink":
 				err = os.Symlink(target, files[0])
 			case "directory":
-				err = os.Symlink(cfg.HomeDir, filepath.Dir(files[2]))
+				err = os.Symlink(cfg.HomeDir, manager.dir)
 			case "runtime":
-				manager.foreign = "/etc/systemd/user/" + cfg.Label + ".timer"
-			case "enable link":
-				if err := os.MkdirAll(filepath.Dir(files[2]), 0o700); err != nil {
-					t.Fatal(err)
-				}
-				err = os.Symlink(target, files[2])
+				manager.foreign = "/Library/LaunchAgents/" + cfg.Label + ".plist"
 			case "different generation":
 				if err := requireScheduler(t, cfg).Install(ctx); err != nil {
 					t.Fatal(err)
@@ -426,30 +330,26 @@ func TestCollisionPreservesUnrelatedEntries(t *testing.T) {
 }
 
 func TestInstallRollsBackLostActivationAcknowledgement(t *testing.T) {
-	for _, platform := range []string{"darwin", "linux"} {
-		t.Run(platform, func(t *testing.T) {
-			ctx := context.Background()
-			cfg, manager, files := fixture(t, platform)
-			s := requireScheduler(t, cfg)
-			manager.loseStart = true
-			if err := s.Install(ctx); !errors.Is(err, errFakeStartAck) {
-				t.Fatalf("wanted the activation error, got %v", err)
-			}
-			if manager.timerActive || manager.workerActive {
-				t.Fatal("rollback left a running job")
-			}
-			requireAbsent(t, files)
-			manager.loseStart = false
-			if err := s.Install(ctx); err != nil {
-				t.Fatalf("retry failed: %v", err)
-			}
-		})
+	ctx := context.Background()
+	cfg, manager, files := fixture(t)
+	s := requireScheduler(t, cfg)
+	manager.loseStart = true
+	if err := s.Install(ctx); !errors.Is(err, errFakeStartAck) {
+		t.Fatalf("wanted the activation error, got %v", err)
+	}
+	if manager.timerActive {
+		t.Fatal("rollback left a running job")
+	}
+	requireAbsent(t, files)
+	manager.loseStart = false
+	if err := s.Install(ctx); err != nil {
+		t.Fatalf("retry failed: %v", err)
 	}
 }
 
 func TestRecoveryPreservesOwnershipWhenRollbackCannotStopJob(t *testing.T) {
 	ctx := context.Background()
-	cfg, manager, files := fixture(t, "linux")
+	cfg, manager, files := fixture(t)
 	s := requireScheduler(t, cfg)
 	manager.loseStart = true
 	manager.failStop = true
@@ -468,46 +368,48 @@ func TestRecoveryPreservesOwnershipWhenRollbackCannotStopJob(t *testing.T) {
 	requireAbsent(t, files)
 }
 
-func TestVerifyRejectsDriftAndInstallRepairsMissingEnrollment(t *testing.T) {
+func TestVerifyRejectsDriftAndInstallRepairsMissingDefinition(t *testing.T) {
 	ctx := context.Background()
-	cfg, manager, files := fixture(t, "linux")
+	cfg, manager, files := fixture(t)
 	s := requireScheduler(t, cfg)
 	if err := s.Install(ctx); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.Remove(files[2]); err != nil {
+	if err := os.Remove(files[0]); err != nil {
 		t.Fatal(err)
 	}
 	if err := s.Verify(ctx); err == nil {
-		t.Fatal("verification accepted a schedule missing boot enrollment")
+		t.Fatal("verification accepted a schedule missing its definition")
 	}
 	if err := s.Install(ctx); err != nil {
-		t.Fatalf("retry did not restore missing enrollment: %v", err)
+		t.Fatalf("retry did not restore the missing definition: %v", err)
 	}
-	manager.dropIn = true
+	edited := readFile(t, files[0]) + "<!-- edited -->"
+	if err := os.WriteFile(files[0], []byte(edited), 0o600); err != nil {
+		t.Fatal(err)
+	}
 	if err := s.Verify(ctx); err == nil {
-		t.Fatal("verification accepted a job with a manager override")
+		t.Fatal("verification accepted an edited definition")
 	}
 	if err := s.Remove(ctx); err == nil {
-		t.Fatal("remove accepted a job with a manager override")
+		t.Fatal("remove accepted an edited definition")
 	}
 	if !manager.timerActive {
-		t.Fatal("remove stopped the overridden job")
+		t.Fatal("remove stopped the job of an edited definition")
+	}
+	if readFile(t, files[0]) != edited {
+		t.Fatal("remove changed an edited definition")
 	}
 }
 
 func TestUnavailableManagerDoesNotInstallFiles(t *testing.T) {
-	for _, platform := range []string{"darwin", "linux"} {
-		t.Run(platform, func(t *testing.T) {
-			cfg, manager, files := fixture(t, platform)
-			manager.unavailable = true
-			s := requireScheduler(t, cfg)
-			if err := s.Install(context.Background()); !errors.Is(err, errFakeUnavailable) || strings.Contains(err.Error(), "no user manager") {
-				t.Fatalf("wanted a useful user-manager error, got %v", err)
-			}
-			requireAbsent(t, files)
-		})
+	cfg, manager, files := fixture(t)
+	manager.unavailable = true
+	s := requireScheduler(t, cfg)
+	if err := s.Install(context.Background()); !errors.Is(err, errFakeUnavailable) || strings.Contains(err.Error(), "no user manager") {
+		t.Fatalf("wanted a useful user-manager error, got %v", err)
 	}
+	requireAbsent(t, files)
 }
 
 func TestRejectsUnsafeConfiguration(t *testing.T) {
@@ -518,10 +420,10 @@ func TestRejectsUnsafeConfiguration(t *testing.T) {
 		"label traversal":      func(c *Config) { c.Label = "../job" },
 		"label switch":         func(c *Config) { c.Label = "-job" },
 		"generation control":   func(c *Config) { c.Generation = "first\x00second" },
-		"unsupported platform": func(c *Config) { c.Platform = "plan9" },
+		"unsupported platform": func(c *Config) { c.Platform = "linux" },
 	} {
 		t.Run(name, func(t *testing.T) {
-			cfg, _, _ := fixture(t, "linux")
+			cfg, _, _ := fixture(t)
 			change(&cfg)
 			if _, err := New(cfg); err == nil {
 				t.Fatal("accepted unsafe scheduler configuration")
@@ -531,7 +433,7 @@ func TestRejectsUnsafeConfiguration(t *testing.T) {
 }
 
 func TestRemoveAbsentScheduleIsHarmless(t *testing.T) {
-	cfg, manager, files := fixture(t, "linux")
+	cfg, manager, files := fixture(t)
 	manager.unavailable = true
 	if err := requireScheduler(t, cfg).Remove(context.Background()); err != nil {
 		t.Fatalf("absent schedule removal failed: %v", err)
@@ -542,27 +444,32 @@ func TestRemoveAbsentScheduleIsHarmless(t *testing.T) {
 	requireAbsent(t, files)
 }
 
-func TestInstallPreservesAConcurrentFileAndRollsBackItsOwnWrite(t *testing.T) {
-	cfg, manager, files := fixture(t, "linux")
-	manager.beforeShow = func() {
-		if err := os.WriteFile(files[1], []byte("unrelated unit"), 0o600); err != nil {
+func TestInstallPreservesAConcurrentFile(t *testing.T) {
+	cfg, manager, files := fixture(t)
+	if err := os.MkdirAll(manager.dir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	manager.beforePrint = func() {
+		if err := os.WriteFile(files[0], []byte("unrelated job"), 0o600); err != nil {
 			t.Fatal(err)
 		}
 	}
 	if err := requireScheduler(t, cfg).Install(context.Background()); err == nil {
 		t.Fatal("install did not report a competing write")
 	}
-	if got := readFile(t, files[1]); got != "unrelated unit" {
+	if got := readFile(t, files[0]); got != "unrelated job" {
 		t.Errorf("install changed the competing file: %q", got)
 	}
-	requireAbsent(t, []string{files[0], files[2]})
+	if entries, err := os.ReadDir(manager.dir); err != nil || len(entries) != 1 {
+		t.Errorf("install left its own files: %v, %v", entries, err)
+	}
 	if len(manager.mutations) != 0 {
 		t.Fatal("file collision triggered a manager mutation")
 	}
 }
 
 func TestInstallRejectsMissingExecutable(t *testing.T) {
-	cfg, manager, files := fixture(t, "linux")
+	cfg, manager, files := fixture(t)
 	if err := os.Remove(cfg.Binary); err != nil {
 		t.Fatal(err)
 	}
@@ -575,17 +482,8 @@ func TestInstallRejectsMissingExecutable(t *testing.T) {
 	}
 }
 
-func TestInstallRejectsUnresolvedCleanupService(t *testing.T) {
-	cfg, manager, files := fixture(t, "linux")
-	manager.missingWorker = true
-	if err := requireScheduler(t, cfg).Install(context.Background()); err == nil {
-		t.Fatal("install accepted a timer whose cleanup service the manager could not load")
-	}
-	requireAbsent(t, files)
-}
-
 func TestConcurrentRemovalReportsBusyDuringInstall(t *testing.T) {
-	cfg, manager, files := fixture(t, "linux")
+	cfg, manager, files := fixture(t)
 	entered := make(chan struct{})
 	resume := make(chan struct{})
 	result := make(chan error, 1)
@@ -623,90 +521,25 @@ func TestConcurrentRemovalReportsBusyDuringInstall(t *testing.T) {
 	requireAbsent(t, files)
 }
 
-// macOS can prove ownership without the definition. See
-// TestLaunchdJobWithoutDefinitionIsOwned.
-func TestConfirmRemovalRejectsLoadedJobWithoutArtifacts(t *testing.T) {
-	for _, platform := range []string{"linux"} {
-		for _, removeDirectory := range []bool{false, true} {
-			t.Run(platform+"/directoryRemoved="+strconv.FormatBool(removeDirectory), func(t *testing.T) {
-				ctx := context.Background()
-				cfg, manager, files := fixture(t, platform)
-				if err := requireScheduler(t, cfg).Install(ctx); err != nil {
-					t.Fatal(err)
-				}
-				if removeDirectory {
-					if err := os.RemoveAll(manager.dir); err != nil {
-						t.Fatal(err)
-					}
-				} else {
-					for _, file := range files {
-						if err := os.Remove(file); err != nil {
-							t.Fatal(err)
-						}
-					}
-				}
-				cfg.ConfirmRemoval = true
-				mutations := len(manager.mutations)
-				s := requireScheduler(t, cfg)
-				err := s.Remove(ctx)
-				if err == nil || !strings.Contains(err.Error(), "retry disable") {
-					t.Fatalf("wanted actionable incomplete removal, got %v", err)
-				}
-				if !manager.timerActive || len(manager.mutations) != mutations {
-					t.Fatal("removal mutated a job without file ownership")
-				}
-				manager.timerActive = false
-				if err := s.Remove(ctx); err != nil {
-					t.Fatalf("retry after the user manager no longer reports the job: %v", err)
-				}
-				requireAbsent(t, files)
-			})
-		}
-	}
-}
-
 func TestConfirmRemovalChecksGenuinelyAbsentJob(t *testing.T) {
-	for _, platform := range []string{"darwin", "linux"} {
-		t.Run(platform, func(t *testing.T) {
-			cfg, manager, files := fixture(t, platform)
-			cfg.ConfirmRemoval = true
-			s := requireScheduler(t, cfg)
-			if err := s.Remove(context.Background()); err != nil {
-				t.Fatalf("removing a genuinely absent job: %v", err)
-			}
-			if manager.calls == 0 || len(manager.mutations) != 0 {
-				t.Fatal("removing a genuinely absent job must query the manager without mutations")
-			}
-			requireAbsent(t, files)
-			manager.unavailable = true
-			if err := s.Remove(context.Background()); err == nil || !strings.Contains(err.Error(), "retry disable") {
-				t.Fatalf("wanted actionable incomplete removal when the manager is unavailable, got %v", err)
-			}
-		})
+	cfg, manager, files := fixture(t)
+	cfg.ConfirmRemoval = true
+	s := requireScheduler(t, cfg)
+	if err := s.Remove(context.Background()); err != nil {
+		t.Fatalf("removing a genuinely absent job: %v", err)
 	}
-}
-
-func TestManagerReadbackDoesNotDiscloseUnrecognizedState(t *testing.T) {
-	ctx := context.Background()
-	cfg, manager, _ := fixture(t, "linux")
-	if err := requireScheduler(t, cfg).Install(ctx); err != nil {
-		t.Fatal(err)
+	if manager.calls == 0 || len(manager.mutations) != 0 {
+		t.Fatal("removing a genuinely absent job must query the manager without mutations")
 	}
-	cfg.Run = func(ctx context.Context, program string, args ...string) (string, error) {
-		out, err := manager.run(ctx, program, args...)
-		return strings.ReplaceAll(out, "ActiveState=active", "ActiveState=private-readback-input"), err
-	}
-	err := requireScheduler(t, cfg).Verify(ctx)
-	if err == nil || !strings.Contains(err.Error(), "active state") {
-		t.Fatalf("expected an active state readback error, got %v", err)
-	}
-	if strings.Contains(err.Error(), "private-readback-input") {
-		t.Fatal("readback error disclosed unrecognized output")
+	requireAbsent(t, files)
+	manager.unavailable = true
+	if err := s.Remove(context.Background()); err == nil || !strings.Contains(err.Error(), "retry disable") {
+		t.Fatalf("wanted actionable incomplete removal when the manager is unavailable, got %v", err)
 	}
 }
 
 func TestDiscoverGenerationRequiresExactLocalDefinition(t *testing.T) {
-	cfg, manager, files := fixture(t, "darwin")
+	cfg, manager, files := fixture(t)
 	cfg.Generation = "0123456789abcdef0123456789abcdef"
 	job := requireScheduler(t, cfg)
 	if _, found, err := DiscoverGeneration(cfg); err != nil || found || manager.calls != 0 {
@@ -773,13 +606,13 @@ func TestDiscoverGenerationRequiresExactLocalDefinition(t *testing.T) {
 
 func TestLaunchdRestoredDefinitionCannotOwnDifferentLoadedGeneration(t *testing.T) {
 	ctx := context.Background()
-	cfg, manager, files := fixture(t, "darwin")
+	cfg, manager, files := fixture(t)
 	if err := requireScheduler(t, cfg).Install(ctx); err != nil {
 		t.Fatal(err)
 	}
 	restored := cfg
 	restored.Generation = "restored-previous-generation"
-	stale := launchdFiles(manager.dir, restored)[0].contents
+	stale := launchdDefinition(manager.dir, restored).contents
 	if err := os.WriteFile(files[0], []byte(stale), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -823,11 +656,11 @@ func TestLaunchdLoadedCommandMustBeCompleteAndUnambiguous(t *testing.T) {
 		}},
 		{"generation missing", func(out string, cfg Config) string { return strings.Replace(out, "\t\t"+cfg.Generation+"\n", "", 1) }},
 		{"path nested only", func(out string, cfg Config) string {
-			line := "\tpath = " + launchdFiles(filepath.Join(cfg.HomeDir, "Library", "LaunchAgents"), cfg)[0].path + "\n"
+			line := "\tpath = " + launchdDefinition(filepath.Join(cfg.HomeDir, "Library", "LaunchAgents"), cfg).path + "\n"
 			return strings.Replace(out, line, "\tevent triggers = {\n\t"+line+"\t}\n", 1)
 		}},
 		{"path nested in event trigger", func(out string, cfg Config) string {
-			line := "\tpath = " + launchdFiles(filepath.Join(cfg.HomeDir, "Library", "LaunchAgents"), cfg)[0].path + "\n"
+			line := "\tpath = " + launchdDefinition(filepath.Join(cfg.HomeDir, "Library", "LaunchAgents"), cfg).path + "\n"
 			return strings.Replace(strings.Replace(out, line, "", 1), "\t\t\tkeepalive = 0\n", "\t\t\tkeepalive = 0\n\t\t"+line, 1)
 		}},
 		{"program nested only", func(out string, cfg Config) string {
@@ -858,7 +691,7 @@ func TestLaunchdLoadedCommandMustBeCompleteAndUnambiguous(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			ctx := context.Background()
-			cfg, manager, files := fixture(t, "darwin")
+			cfg, manager, files := fixture(t)
 			s := requireScheduler(t, cfg)
 			if err := s.Install(ctx); err != nil {
 				t.Fatal(err)
@@ -890,7 +723,7 @@ func TestLaunchdBootstrapRollbackPreservesUnverifiedRegistration(t *testing.T) {
 	ctx := context.Background()
 	for _, loseAck := range []bool{false, true} {
 		t.Run(fmt.Sprintf("lost-ack=%t", loseAck), func(t *testing.T) {
-			cfg, manager, files := fixture(t, "darwin")
+			cfg, manager, files := fixture(t)
 			manager.loseStart = loseAck
 			manager.alterLoaded = func(args []string) []string { args[5] = "different-generation"; return args }
 			s := requireScheduler(t, cfg)
@@ -919,7 +752,7 @@ func TestLaunchdAbsenceRequiresExpectedServiceDiagnostic(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			ctx := context.Background()
-			cfg, manager, _ := fixture(t, "darwin")
+			cfg, manager, _ := fixture(t)
 			if err := requireScheduler(t, cfg).Install(ctx); err != nil {
 				t.Fatal(err)
 			}

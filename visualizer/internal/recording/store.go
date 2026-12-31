@@ -290,7 +290,7 @@ func (s *Store) observe(ctx context.Context, tx *sql.Tx, key [32]byte, session s
 		return nil
 	}
 
-	source, activity := normalize(key, session, input, s.config.Detailed)
+	source, activity := normalize(key, session, input)
 	if source == "" {
 		return nil
 	}
@@ -347,7 +347,7 @@ func (s *Store) observe(ctx context.Context, tx *sql.Tx, key [32]byte, session s
 		// A foreground result first supplies the caller-to-child assignment and
 		// also proves completion. Give both that observation's timestamp and
 		// commit them together. A repeated invocation cannot retarget the pair.
-		dispatchSource, dispatch := normalize(key, session, input.foregroundDispatch(), s.config.Detailed)
+		dispatchSource, dispatch := normalize(key, session, input.foregroundDispatch())
 		dispatch.Sequence, dispatch.At = activity.Sequence, activity.At
 		inserted, err := appendActivity(ctx, tx, session, dispatchSource, dispatch, nil)
 		if err != nil || !inserted {

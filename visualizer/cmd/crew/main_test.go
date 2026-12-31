@@ -6,13 +6,11 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strconv"
 	"strings"
-	"syscall"
 	"testing"
 	"time"
 
@@ -75,45 +73,6 @@ func TestCrewMCPRegistersPlanInBothIntegratedRuntimes(t *testing.T) {
 				t.Errorf("integrated runtime must register begin and plan in order, got %#v", tools)
 			}
 		})
-	}
-}
-
-func TestCrewNativeSupervisorRunsOnlyTheFixture(t *testing.T) {
-	root := t.TempDir()
-	crew := filepath.Join(root, "crew")
-	if out, err := exec.Command("go", "build", "-o", crew, ".").CombinedOutput(); err != nil {
-		t.Fatalf("build crew: %v\n%s", err, out)
-	}
-	completion, writeCompletion, err := os.Pipe()
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer completion.Close()
-	defer writeCompletion.Close()
-	owner, writeOwner, err := os.Pipe()
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer owner.Close()
-	defer writeOwner.Close()
-
-	var output bytes.Buffer
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-	defer cancel()
-	command := exec.CommandContext(ctx, crew, "--agent-crew-internal-native-supervisor", "/bin/echo", "fake manager response")
-	command.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
-	command.ExtraFiles = []*os.File{writeCompletion, owner}
-	command.Stdout = &output
-	if err := command.Start(); err != nil {
-		t.Fatal(err)
-	}
-	writeCompletion.Close()
-	owner.Close()
-	result, readErr := io.ReadAll(completion)
-	writeOwner.Close()
-	_ = command.Wait()
-	if readErr != nil || string(result) != "0\n" || output.String() != "fake manager response\n" {
-		t.Fatalf("supervised fixture output = %q, completion = %q, err = %v", output.String(), result, readErr)
 	}
 }
 
@@ -255,7 +214,10 @@ func TestCrewNativeOfficeCanFinishCleanupAfterMissingJournal(t *testing.T) {
 func seedOfficeRecording(t *testing.T, root string, client recording.Client) {
 	t.Helper()
 	ctx := context.Background()
-	cfg, err := state.Enable(ctx, root, false)
+	cfg, err := state.PrepareWithGeneration(ctx, root, false, strings.Repeat("a1", 16))
+	if err == nil {
+		err = state.Commit(ctx, cfg)
+	}
 	if err != nil {
 		t.Fatal(err)
 	}

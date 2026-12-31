@@ -35,7 +35,7 @@ func storedClock(t *testing.T, s *Store) time.Time {
 }
 
 func TestReadsDoNotWriteUnchangedClock(t *testing.T) {
-	s, config := setup(t, false)
+	s, config := setup(t)
 	id := enroll(t, s, privateSession)
 	reads := func(at time.Time) {
 		t.Helper()
@@ -79,7 +79,7 @@ func TestReadsDoNotWriteUnchangedClock(t *testing.T) {
 
 func TestSessionCountAndClockAheadOnlyInspect(t *testing.T) {
 	ctx := context.Background()
-	s, config := setup(t, false)
+	s, config := setup(t)
 	if count, err := SessionCount(ctx, config.Root, config.Generation); err != nil || count != 0 {
 		t.Errorf("sessions without a database = %d, %v", count, err)
 	}
@@ -120,7 +120,7 @@ func TestSessionCountAndClockAheadOnlyInspect(t *testing.T) {
 }
 
 func TestRecordingIDFindsTheClaudeSessionWithoutWriting(t *testing.T) {
-	s, config := setup(t, false)
+	s, config := setup(t)
 	input := Input{Client: Claude, Session: "claude", Project: privateProject, Call: "call"}
 	observe(t, s, input, Startup)
 	var err error
@@ -139,9 +139,7 @@ func TestRecordingIDFindsTheClaudeSessionWithoutWriting(t *testing.T) {
 	if !bytes.Equal(before, databaseBytes(t, config)) {
 		t.Error("computing an ID wrote to the database")
 	}
-	if err := state.Disable(context.Background(), config.Root); err != nil {
-		t.Fatal(err)
-	}
+	deactivate(t, config)
 	if got := s.RecordingID("claude"); got != "" {
 		t.Errorf("ID after recording was turned off = %q", got)
 	}

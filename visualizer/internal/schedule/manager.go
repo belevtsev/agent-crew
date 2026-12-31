@@ -13,17 +13,7 @@ import (
 	"strings"
 )
 
-const (
-	active     = "active"
-	inactive   = "inactive"
-	unresolved = "not-found"
-)
-
-type managerState struct {
-	timer, worker string
-}
-
-func launchdFiles(dir string, cfg Config) []artifact {
+func launchdDefinition(dir string, cfg Config) artifact {
 	var plist bytes.Buffer
 	plist.WriteString(`<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -44,66 +34,27 @@ func launchdFiles(dir string, cfg Config) []artifact {
 <key>RunAtLoad</key><true/>
 </dict></plist>
 `)
-	return []artifact{{path: filepath.Join(dir, cfg.Label+".plist"), contents: plist.String()}}
-}
-
-func systemdFiles(dir string, cfg Config) []artifact {
-	serviceName, timerName := cfg.Label+".service", cfg.Label+".timer"
-	owner := fmt.Sprintf("# Agent Crew cleanup generation=%s root=%s executable=%s\n",
-		cfg.Generation, strconv.Quote(cfg.Root), strconv.Quote(cfg.Binary))
-	var service strings.Builder
-	service.WriteString(owner)
-	service.WriteString("[Unit]\nDescription=Agent Crew visualizer recording cleanup\n")
-	// The systemd ':' executable prefix disables variable expansion. Specifier
-	// expansion still applies, so literal percent characters are doubled.
-	service.WriteString("[Service]\nType=oneshot\nExecStart=:")
-	for i, arg := range cleanupArguments(cfg) {
-		if i > 0 {
-			service.WriteByte(' ')
-		}
-		service.WriteString(strconv.Quote(strings.ReplaceAll(arg, "%", "%%")))
-	}
-	service.WriteByte('\n')
-	timer := owner + "[Unit]\nDescription=Hourly Agent Crew visualizer recording cleanup\n" +
-		"[Timer]\nOnCalendar=hourly\nPersistent=true\nUnit=" + serviceName +
-		"\n[Install]\nWantedBy=timers.target\n"
-	return []artifact{
-		{path: filepath.Join(dir, serviceName), contents: service.String()},
-		{path: filepath.Join(dir, timerName), contents: timer},
-		{path: filepath.Join(dir, "timers.target.wants", timerName), target: filepath.Join("..", timerName)},
-	}
+	return artifact{path: filepath.Join(dir, cfg.Label+".plist"), contents: plist.String()}
 }
 
 func cleanupArguments(cfg Config) []string {
 	return []string{cfg.Binary, "cleanup", "--root", cfg.Root, "--generation", cfg.Generation}
 }
 
-func (s *Scheduler) inspect(ctx context.Context, present map[string]bool) (managerState, error) {
-	if s.platform == "darwin" {
-		state, err := s.inspectLaunchd(ctx, present)
-		return managerState{timer: state, worker: inactive}, err
-	}
-	timer, err := s.inspectUnit(ctx, s.files[1].path, present)
-	if err != nil {
-		return managerState{}, err
-	}
-	worker, err := s.inspectUnit(ctx, s.files[0].path, present)
-	return managerState{timer: timer, worker: worker}, err
-}
-
-func (s *Scheduler) inspectLaunchd(ctx context.Context, present map[string]bool) (string, error) {
+// inspect reports whether launchd has the job loaded.
+func (s *Scheduler) inspect(ctx context.Context, present bool) (bool, error) {
 	service := s.domain + "/" + s.label
 	out, err := s.invoke(ctx, "/bin/launchctl", "print", service)
 	if err != nil {
 		absent := fmt.Sprintf("Could not find service %q in domain for user gui: %s", s.label, strings.TrimPrefix(s.domain, "gui/"))
 		diagnostic := strings.TrimPrefix(out, "Bad request.\n")
 		if strings.TrimSuffix(diagnostic, "\n") == absent {
-			return inactive, nil
+			return false, nil
 		}
-		return "", err
+		return false, err
 	}
-	path, args := s.files[0].path, s.cleanupArgs
-	if !present[path] {
+	path, args := s.definition.path, s.cleanupArgs
+	if !present {
 		// Without its definition a job is ours when everything but the
 		// generation matches.
 		args = slices.Clone(args)
@@ -112,9 +63,9 @@ func (s *Scheduler) inspectLaunchd(ctx context.Context, present map[string]bool)
 		}
 	}
 	if matchesLaunchdJob(out, service, path, s.binary, args) {
-		return active, nil
+		return true, nil
 	}
-	return "", fmt.Errorf("%w: cannot verify ownership of launchd job %s", ErrUnverified, service)
+	return false, fmt.Errorf("%w: cannot verify ownership of launchd job %s", ErrUnverified, service)
 }
 
 const noGeneration = "00000000000000000000000000000000"
@@ -203,38 +154,7 @@ func skipLaunchdSection(lines []string) ([]string, bool) {
 	return nil, false
 }
 
-func (s *Scheduler) inspectUnit(ctx context.Context, path string, present map[string]bool) (string, error) {
-	name := filepath.Base(path)
-	out, err := s.invoke(ctx, "systemctl", "--user", "show", "--all",
-		"--property=LoadState,ActiveState,FragmentPath,DropInPaths", name)
-	properties := map[string]string{}
-	for _, line := range strings.Split(out, "\n") {
-		if key, value, ok := strings.Cut(line, "="); ok {
-			properties[key] = value
-		}
-	}
-	load, state, fragment := properties["LoadState"], properties["ActiveState"], properties["FragmentPath"]
-	if load == unresolved && state == inactive && fragment == "" && properties["DropInPaths"] == "" {
-		return unresolved, nil
-	}
-	if err != nil {
-		return "", err
-	}
-	if load != "loaded" || !present[path] || fragment != path || properties["DropInPaths"] != "" {
-		return "", fmt.Errorf("%w: cannot verify ownership of systemd user unit %s", ErrUnverified, name)
-	}
-	switch state {
-	case active, inactive, "activating", "deactivating", "reloading", "failed", "maintenance", "refreshing":
-		return state, nil
-	default:
-		return "", fmt.Errorf("systemd user unit %s reported an unrecognized active state", name)
-	}
-}
-
 func (s *Scheduler) checkEnabled(ctx context.Context) error {
-	if s.platform == "linux" {
-		return nil
-	}
 	out, err := s.invoke(ctx, "/bin/launchctl", "print-disabled", s.domain)
 	if err != nil {
 		return err
@@ -248,56 +168,23 @@ func (s *Scheduler) checkEnabled(ctx context.Context) error {
 	return nil
 }
 
-func (s *Scheduler) reload(ctx context.Context) error {
-	if s.platform == "darwin" {
-		return nil
-	}
-	_, err := s.invoke(ctx, "systemctl", "--user", "daemon-reload")
-	return err
-}
-
 func (s *Scheduler) start(ctx context.Context) error {
-	if s.platform == "darwin" {
-		_, err := s.invoke(ctx, "/bin/launchctl", "bootstrap", s.domain, s.files[0].path)
-		return err
-	}
-	_, err := s.invoke(ctx, "systemctl", "--user", "start", s.label+".timer")
+	_, err := s.invoke(ctx, "/bin/launchctl", "bootstrap", s.domain, s.definition.path)
 	return err
 }
 
-func stopped(state string) bool {
-	return state == inactive || state == "failed" || state == unresolved
-}
-
-func (s *Scheduler) stop(ctx context.Context, present map[string]bool, stopWorker bool) error {
-	state, err := s.inspect(ctx, present)
-	if err != nil {
+func (s *Scheduler) stop(ctx context.Context, present bool) error {
+	loaded, err := s.inspect(ctx, present)
+	if err != nil || !loaded {
 		return err
 	}
-	if !stopped(state.timer) {
-		var stopErr error
-		if s.platform == "darwin" {
-			_, stopErr = s.invoke(ctx, "/bin/launchctl", "bootout", s.domain+"/"+s.label)
-		} else {
-			_, stopErr = s.invoke(ctx, "systemctl", "--user", "stop", s.label+".timer")
-		}
-		state, err = s.inspect(ctx, present)
-		if err != nil {
-			return errors.Join(stopErr, err)
-		}
-		if !stopped(state.timer) {
-			return errors.Join(stopErr, errors.New("cleanup timer is still running"))
-		}
+	_, stopErr := s.invoke(ctx, "/bin/launchctl", "bootout", s.domain+"/"+s.label)
+	loaded, err = s.inspect(ctx, present)
+	if err != nil {
+		return errors.Join(stopErr, err)
 	}
-	if stopWorker && !stopped(state.worker) {
-		_, stopErr := s.invoke(ctx, "systemctl", "--user", "stop", s.label+".service")
-		state, err = s.inspect(ctx, present)
-		if err != nil {
-			return errors.Join(stopErr, err)
-		}
-		if !stopped(state.timer) || !stopped(state.worker) {
-			return errors.Join(stopErr, errors.New("cleanup job is still running"))
-		}
+	if loaded {
+		return errors.Join(stopErr, errors.New("cleanup timer is still running"))
 	}
 	return nil
 }

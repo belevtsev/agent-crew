@@ -55,146 +55,21 @@ func (a activation) config(root string) Config {
 	return Config{Root: root, Generation: a.Generation, Detailed: a.Detailed, RetentionDays: DefaultRetentionDays}
 }
 
-// Enable activates a state root or updates the current generation's capture mode.
-func Enable(ctx context.Context, root string, detailed bool) (Config, error) {
-	return enable(ctx, root, detailed, "", "")
-}
-
-// EnableBound resumes a mode update for an installation whose registration
-// and cleanup witness were verified by setup.
-func EnableBound(ctx context.Context, config Config, detailed bool, binding string) (Config, error) {
-	return enable(ctx, config.Root, detailed, config.Generation, binding)
-}
-
-func enable(ctx context.Context, root string, detailed bool, generation, binding string) (Config, error) {
-	root, err := absoluteRoot(root)
-	if err != nil {
-		return Config{}, err
-	}
-	var config Config
-	err = withLockedDirectory(ctx, root, true, func(dir int) error {
-		if err := requireNoDeferredRevocationAt(dir); err != nil {
-			return err
-		}
-		current, err := readActivationAt(dir, activationName)
-		if err == nil && current.SetupManaged && !recordingAllowedAt(dir, current) {
-			return ErrInactive
-		}
-		if errors.Is(err, ErrInactive) {
-			if generation != "" {
-				return ErrInactive
-			}
-			if err := errors.Join(requireNoPreparation(root), requireNoScratchAt(dir)); err != nil {
-				return err
-			}
-			// A previous disable may have committed revocation before interruption.
-			if err := resetInactiveData(root); err != nil {
-				return err
-			}
-			current, err = newActivation(detailed)
-			if err != nil {
-				return err
-			}
-		} else if err != nil {
-			return err
-		} else {
-			if generation != "" && (current.Generation != generation || !boundAuthorityAt(dir, generation, binding, "registered")) {
-				return ErrPreparationMismatch
-			}
-			resumed, published, err := updateCaptureAt(dir, current, detailed, binding)
-			if err != nil {
-				return err
-			}
-			if published {
-				config = resumed.config(root)
-				return nil
-			}
-		}
-		if err := reserveSetupRevocationAt(dir, current.Generation); err != nil {
-			return err
-		}
-		if current.Detailed != detailed || current.ActivatedAtMS == 0 {
-			current.Detailed = detailed
-			if current.ActivatedAtMS == 0 {
-				current.ActivatedAtMS = time.Now().UnixMilli()
-			}
-			if err := writeActivation(root, activationName, current); err != nil {
-				return err
-			}
-		}
-		config = current.config(root)
-		return nil
-	})
-	return config, err
-}
-
 // Load returns the currently active configuration.
 func Load(ctx context.Context, root string) (Config, error) {
-	return loadActivation(ctx, root, readRecordingActivationAt)
-}
-
-// LoadForEnable identifies the existing installation for setup verification
-// during an interrupted capture-mode update. Recording clients still use Load
-// and must not obtain an active recording lease via this function.
-func LoadForEnable(ctx context.Context, root string) (Config, error) {
-	return loadActivation(ctx, root, readSetupActivationAt)
-}
-
-func loadActivation(ctx context.Context, root string, read func(int) (activation, error)) (Config, error) {
 	root, err := absoluteRoot(root)
 	if err != nil {
 		return Config{}, err
 	}
 	var config Config
 	err = withLockedDirectory(ctx, root, false, func(dir int) error {
-		current, err := read(dir)
+		current, err := readRecordingActivationAt(dir)
 		if err == nil {
 			config = current.config(root)
 		}
 		return err
 	})
 	return config, err
-}
-
-// CheckInactive verifies that no activation, revocation, or preparation
-// evidence exists. It leaves a pristine state root untouched. Callers
-// finalizing cleanup must also establish that the recording purge succeeded.
-func CheckInactive(ctx context.Context, root string) error {
-	return withCleanupDirectory(ctx, root, requireInactiveAt)
-}
-
-// Disable revokes the current generation and removes its recording data.
-func Disable(ctx context.Context, root string) error {
-	_, err := DisableWithOutcome(ctx, root)
-	return err
-}
-
-// DisableWithOutcome reports whether the activation is absent or was revoked.
-// If purge fails after revocation, callers may clean up registrations while
-// retaining the state needed to retry the purge.
-func DisableWithOutcome(ctx context.Context, root string) (revoked bool, err error) {
-	root, err = absoluteRoot(root)
-	if err != nil {
-		return false, err
-	}
-	err = withLockedDirectory(ctx, root, false, func(dir int) error {
-		if err := requireNoScratchAt(dir); err != nil {
-			return err
-		}
-		if err := removeIfPresent(filepath.Join(root, activationName)); err != nil {
-			return errors.New("cannot revoke visualizer activation")
-		}
-		revoked = true
-		// Persist revocation before removing any data. A later retry or enable
-		// can finish deleting files after interruption.
-		revokeErr := syncRoot(root)
-		removeErr := removeRecordingFiles(root)
-		return errors.Join(revokeErr, removeErr, syncRoot(root))
-	})
-	if errors.Is(err, ErrInactive) {
-		return true, nil
-	}
-	return revoked, err
 }
 
 // WithActive holds the lifecycle lock from activation validation through the
@@ -244,10 +119,6 @@ func absoluteRoot(root string) (string, error) {
 		return "", errors.New("visualizer state root must be an absolute path")
 	}
 	return filepath.Clean(root), nil
-}
-
-func withLock(ctx context.Context, root string, create bool, operation func() error) error {
-	return withLockedDirectory(ctx, root, create, func(int) error { return operation() })
 }
 
 func withLockedDirectory(ctx context.Context, root string, create bool, operation func(int) error) error {
@@ -361,16 +232,12 @@ func privateFileAt(dir int, path string, flags int, writable bool) (*os.File, er
 	return file, nil
 }
 
-func newActivation(detailed bool) (activation, error) {
-	var entropy [48]byte
-	if _, err := rand.Read(entropy[:]); err != nil {
+func newActivation(generation string, detailed bool) (activation, error) {
+	var key [32]byte
+	if _, err := rand.Read(key[:]); err != nil {
 		return activation{}, errors.New("cannot generate visualizer activation")
 	}
-	return activation{
-		Generation: hex.EncodeToString(entropy[:16]),
-		Key:        hex.EncodeToString(entropy[16:]),
-		Detailed:   detailed,
-	}, nil
+	return activation{Generation: generation, Key: hex.EncodeToString(key[:]), Detailed: detailed}, nil
 }
 
 func readActivation(root, name string) (activation, error) {
@@ -466,13 +333,6 @@ func readRecordingAuthorityAt(dir int) (recordingSetupAuthority, error) {
 		return recordingSetupAuthority{}, ErrPreparationMismatch
 	}
 	return authority, nil
-}
-
-func boundAuthorityAt(dir int, generation, binding, phase string) bool {
-	a, err := readRecordingAuthorityAt(dir)
-	return err == nil && isHex(binding, 32) && a.Generation == generation &&
-		a.Binding == binding && a.Phase == phase && a.RegistrationRoot != "" &&
-		(phase != "registered" || a.admits(generation))
 }
 
 func (a recordingSetupAuthority) admits(generation string) bool {
@@ -606,22 +466,14 @@ func syncRoot(root string) error {
 	return nil
 }
 
-// Prepare reserves an inactive generation for the installer. Commit publishes
-// it after the client integrations and cleanup schedule are ready.
-func Prepare(ctx context.Context, root string, detailed bool) (Config, error) {
-	return prepare(ctx, root, detailed, "")
-}
-
 // PrepareWithGeneration reserves a caller-generated identity after the caller
 // durably journals it. An exact retry keeps the original preparation and key.
+// Commit publishes it after the client integrations and cleanup schedule are
+// ready.
 func PrepareWithGeneration(ctx context.Context, root string, detailed bool, generation string) (Config, error) {
 	if !validStagedGeneration(generation) {
 		return Config{}, errors.New("invalid visualizer activation generation")
 	}
-	return prepare(ctx, root, detailed, generation)
-}
-
-func prepare(ctx context.Context, root string, detailed bool, generation string) (Config, error) {
 	root, err := absoluteRoot(root)
 	if err != nil {
 		return Config{}, err
@@ -651,24 +503,14 @@ func prepare(ctx context.Context, root string, detailed bool, generation string)
 		if err := resetInactiveData(root); err != nil {
 			return err
 		}
-		current, err := newActivation(detailed)
+		current, err := newActivation(generation, detailed)
 		if err != nil {
 			return err
-		}
-		if generation != "" {
-			current.Generation = generation
 		}
 		config = current.config(root)
 		return writeActivation(root, preparedName, current)
 	})
 	return config, err
-}
-
-func requireNoPreparation(root string) error {
-	return errors.Join(
-		requireNoPreparationAt(unix.AT_FDCWD, filepath.Join(root, preparedName)),
-		requireNoPreparationAt(unix.AT_FDCWD, filepath.Join(root, pendingName)),
-	)
 }
 
 func requireNoPreparationAt(dir int, name string) error {
@@ -736,31 +578,6 @@ func Commit(ctx context.Context, config Config) error {
 		}
 		if err := os.Rename(filepath.Join(root, preparedName), filepath.Join(root, activationName)); err != nil {
 			return errors.New("cannot commit visualizer activation")
-		}
-		return syncRoot(root)
-	})
-}
-
-// Abort removes only the exact inactive preparation. Administrators can use
-// Disable to clear an abandoned preparation when its handle has been lost.
-func Abort(ctx context.Context, config Config) error {
-	root, err := absoluteRoot(config.Root)
-	if err != nil {
-		return err
-	}
-	return withLock(ctx, root, false, func() error {
-		prepared, err := readActivation(root, preparedName)
-		if errors.Is(err, ErrInactive) {
-			return nil
-		}
-		if err != nil {
-			return err
-		}
-		if prepared.config(root) != config {
-			return ErrInactive
-		}
-		if err := removeIfPresent(filepath.Join(root, preparedName)); err != nil {
-			return errors.New("cannot abandon visualizer activation")
 		}
 		return syncRoot(root)
 	})

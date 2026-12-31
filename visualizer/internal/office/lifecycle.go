@@ -48,7 +48,7 @@ func (s *Service) jobConfig(generation string) schedule.Config {
 	return schedule.Config{
 		Root: s.root, Binary: filepath.Join(s.root, workerName), Generation: generation,
 		Label: "com.belevtsev.agent-crew.office." + string(s.client), ConfirmRemoval: true,
-		HomeDir: s.home, ConfigDir: filepath.Join(s.home, ".config"),
+		HomeDir: s.home,
 	}
 }
 

@@ -45,7 +45,7 @@ func TestAgentSettingsRequiresAnExactObservedModelForPreset(t *testing.T) {
 }
 
 func TestAgentSettingsStoresSequenceAndDiscardsStaleEffort(t *testing.T) {
-	s, cfg := setup(t, false)
+	s, cfg := setup(t)
 	id := enroll(t, s, privateSession)
 	actor := Input{Client: Codex, Session: privateSession, Actor: "raw-actor-settings-canary", Role: "coder", Turn: "first", Model: "gpt-6.2-sol", Effort: "medium"}
 	observe(t, s, actor, Start)
@@ -94,7 +94,7 @@ func TestAgentSettingsStoresSequenceAndDiscardsStaleEffort(t *testing.T) {
 }
 
 func TestForegroundSettingsBelongToCallerAndExpireWithRecording(t *testing.T) {
-	s, cfg := setup(t, false)
+	s, cfg := setup(t)
 	in := Input{Client: Claude, Session: "claude-fixture", Project: privateProject}
 	observe(t, s, in, Startup)
 	in.Call = "claude-enroll"
@@ -145,13 +145,11 @@ func TestForegroundSettingsBelongToCallerAndExpireWithRecording(t *testing.T) {
 		t.Errorf("expired recordings: %+v", got)
 	}
 	count(0)
-	if err := state.Disable(context.Background(), cfg.Root); err != nil {
-		t.Fatal(err)
-	}
+	deactivate(t, cfg)
 }
 
 func TestUnsupportedReportedModelClearsOldModelAndPreset(t *testing.T) {
-	s, cfg := setup(t, false)
+	s, cfg := setup(t)
 	id := enroll(t, s, privateSession)
 	in := Input{Client: Codex, Session: privateSession, Actor: "agent-one", Role: "coder", Turn: "one", Model: "gpt-6.2-sol"}
 	observe(t, s, in, Start)
@@ -189,7 +187,7 @@ func TestUnsupportedReportedModelClearsOldModelAndPreset(t *testing.T) {
 }
 
 func TestAgentSettingsRollbackKeepsActivityAndMetadataInSync(t *testing.T) {
-	s, cfg := setup(t, false)
+	s, cfg := setup(t)
 	id := enroll(t, s, privateSession)
 	ctx := context.Background()
 	in := Input{Client: Codex, Session: privateSession, Actor: "actor", Role: "coder", Turn: "turn", Model: "gpt-6.2-sol", Effort: "medium"}
@@ -222,9 +220,7 @@ BEGIN SELECT RAISE(ABORT, 'private fixture settings failure'); END`)
 	if got := current.AgentSettings(current.Snapshot.Agents[0]); current.Through != 3 || got != (AgentSettings{Model: "gpt-6.3-astra", Effort: "high"}) {
 		t.Errorf("retry did not append one coherent observation: %d %+v", current.Through, got)
 	}
-	if err := state.Disable(ctx, cfg.Root); err != nil {
-		t.Fatal(err)
-	}
+	deactivate(t, cfg)
 	if _, err := os.Stat(filepath.Join(cfg.Root, state.DatabaseName)); !errors.Is(err, os.ErrNotExist) {
 		t.Errorf("revoke left a recording database with model settings: %v", err)
 	}

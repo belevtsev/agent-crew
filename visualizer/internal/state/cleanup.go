@@ -10,7 +10,6 @@ import (
 	"os"
 	"strconv"
 	"strings"
-	"time"
 
 	"golang.org/x/sys/unix"
 )
@@ -41,42 +40,6 @@ func PurgeResidualIfInactive(ctx context.Context, root string) error {
 		}
 		return purgeRecordingFilesAt(dir, databaseFiles[:])
 	})
-}
-
-// RevokePublishedIfMatches revokes an exact published generation and removes
-// its SQLite files. Independent preparation evidence remains available to its
-// owning setup. A purge error can accompany a successful revocation.
-func RevokePublishedIfMatches(ctx context.Context, root, generation string) (bool, error) {
-	if !validStagedGeneration(generation) {
-		return false, errors.New("invalid visualizer activation generation")
-	}
-	root, err := absoluteRoot(root)
-	if err != nil {
-		return false, err
-	}
-	revoked := false
-	err = withLockedDirectory(ctx, root, false, func(dir int) error {
-		active, err := readActivationAt(dir, activationName)
-		if err != nil {
-			return err
-		}
-		if active.Generation != generation {
-			return ErrInactive
-		}
-		if err := unix.Unlinkat(dir, activationName, 0); err != nil {
-			return errors.New("cannot revoke visualizer activation")
-		}
-		revoked = true
-		revokeErr := syncCleanupDirectory(dir)
-		reserved, reserveErr := readActivationDocumentAt(dir, revocationPendingName)
-		if reserveErr == nil && reserved.Revoked && reserved.Generation == generation {
-			if err := unix.Unlinkat(dir, revocationPendingName, 0); err != nil {
-				revokeErr = errors.Join(revokeErr, errors.New("cannot remove the unused visualizer revocation reservation"))
-			}
-		}
-		return errors.Join(revokeErr, purgeRecordingFilesAt(dir, databaseFiles[:]))
-	})
-	return revoked, err
 }
 
 // CheckRecordingsPurged verifies that neither a generation nor any of its
@@ -251,7 +214,7 @@ func activationBytes(document activation) []byte {
 
 func persistStage(file *os.File, data []byte) error {
 	// Truncate first so an interrupted rewrite is always a prefix of one
-	// valid record, even when the newly requested mode differs.
+	// valid record.
 	if err := file.Truncate(0); err != nil {
 		return err
 	}
@@ -477,81 +440,6 @@ func lifecycleEvidence(document activation, err error) LifecycleEvidence {
 	}
 }
 
-// ArmSetupRegistration makes a prepared setup identifiable before the caller
-// first interacts with native clients. The caller must record registration
-// authority before arming and before any operation on native clients.
-func ArmSetupRegistration(ctx context.Context, config Config) error {
-	root, err := absoluteRoot(config.Root)
-	if err != nil {
-		return err
-	}
-	return withLockedDirectory(ctx, root, false, func(dir int) error {
-		observed := inspectLifecycleAt(dir)
-		if observed.UnpublishedGeneration != config.Generation || observed.Provisional.Present() {
-			return ErrPreparationMismatch
-		}
-		prepared, err := readActivationAt(dir, preparedName)
-		if err != nil {
-			return err
-		}
-		if prepared.config(root) != config {
-			return ErrPreparationMismatch
-		}
-		return reserveRevocationAt(dir, config.Generation, true)
-	})
-}
-
-// ReserveLegacySetup publishes a keyless reservation bound to the verified
-// legacy setup witness before the authority becomes necessary for capture.
-func ReserveLegacySetup(ctx context.Context, config Config, binding string) error {
-	if !isHex(binding, 32) {
-		return ErrPreparationMismatch
-	}
-	return withLockedDirectory(ctx, config.Root, false, func(dir int) error {
-		if err := requireNoDeferredRevocationAt(dir); err != nil {
-			return err
-		}
-		current, err := readActivationAt(dir, activationName)
-		if err != nil {
-			return err
-		}
-		observed := inspectLifecycleAt(dir)
-		reserve := observed.RevocationReserve
-		if current.config(config.Root) != config || current.SetupManaged ||
-			observed.Prepared.Present() || observed.Provisional.Present() ||
-			reserve.Present() && (reserve.SetupManaged || reserve.Generation != config.Generation || reserve.LegacyBinding != binding) {
-			return ErrPreparationMismatch
-		}
-		proof := activation{Generation: config.Generation, Revoked: true, LegacyBinding: binding}
-		return publishKeylessReserveAt(dir, proof, false)
-	})
-}
-
-// RecoverUnpublishedReserve repairs an interrupted reservation for a setup
-// whose registered authority and receipt were verified. The legacy final
-// slot may be replaced only when it is private, singly linked and empty.
-func RecoverUnpublishedReserve(ctx context.Context, root, generation, binding string) error {
-	return withLockedDirectory(ctx, root, false, func(dir int) error {
-		if !boundAuthorityAt(dir, generation, binding, "registered") {
-			return ErrPreparationMismatch
-		}
-		observed := inspectLifecycleAt(dir)
-		prepared, err := readActivationAt(dir, preparedName)
-		if err != nil || prepared.Generation != generation || prepared.ActivatedAtMS != 0 ||
-			observed.Active.Present() || observed.RevokedGeneration != "" || observed.DeferredRevocation.Present() ||
-			observed.Provisional.Present() || observed.CaptureStage.Present() ||
-			observed.RevocationReserve.Present() && !observed.RevocationReserve.Empty &&
-				(observed.RevocationReserve.Generation != generation || !observed.RevocationReserve.SetupManaged) ||
-			observed.ReservationStage.Present() && observed.ReservationStage.Generation != generation {
-			return errors.Join(ErrPreparationMismatch, err)
-		}
-		if err := requireNoRecordingFilesAt(dir, databaseFiles[:]); err != nil {
-			return err
-		}
-		return publishKeylessReserveAt(dir, activation{Generation: generation, Revoked: true, SetupManaged: true}, observed.RevocationReserve.Empty)
-	})
-}
-
 // ReconcileOfficePreparation repairs interrupted publication for an exact
 // generation recorded by the Office. It never publishes an activation.
 // A stopping journal also permits recovery after preparation was discarded.
@@ -654,7 +542,7 @@ func officePreparation(ctx context.Context, root, generation string, stopping, r
 			}
 			return nil
 		}
-		if err := publishKeylessReserveAt(dir, wanted, false); err != nil {
+		if err := publishKeylessReserveAt(dir, wanted); err != nil {
 			return err
 		}
 		if pending != nil {
@@ -818,17 +706,7 @@ func RevokeForSetup(ctx context.Context, root string) (Lifecycle, error) {
 	return revokeForSetup(ctx, root, syncCleanupDirectory)
 }
 
-// RevokeBoundSetup permits retiring ambiguous legacy mode scratch only after
-// setup has committed the exact bound cleanup authority.
-func RevokeBoundSetup(ctx context.Context, root, generation, binding string) (Lifecycle, error) {
-	return revokeWithSetup(ctx, root, generation, binding, syncCleanupDirectory)
-}
-
 func revokeForSetup(ctx context.Context, root string, syncIsolation func(int) error) (Lifecycle, error) {
-	return revokeWithSetup(ctx, root, "", "", syncIsolation)
-}
-
-func revokeWithSetup(ctx context.Context, root, generation, binding string, syncIsolation func(int) error) (Lifecycle, error) {
 	var observed Lifecycle
 	err := withCleanupDirectory(ctx, root, func(dir int) error {
 		observed = inspectLifecycleAt(dir)
@@ -836,39 +714,28 @@ func revokeWithSetup(ctx context.Context, root, generation, binding string, sync
 			return observed.Active.Err
 		}
 		fresh := observed.Active.Present()
-		bound := generation != "" && (boundAuthorityAt(dir, generation, binding, "pending") ||
-			boundAuthorityAt(dir, generation, binding, "complete"))
-		scratch := captureScratchForRevocationAt(dir, observed, generation, bound)
-		cleanupBinding := ""
-		if bound {
-			cleanupBinding = binding
-		}
+		scratch := captureScratchForRevocationAt(dir, observed)
 		if observed.DeferredRevocation.Present() {
 			if fresh {
 				return errors.Join(ErrRevocationPending, observed.DeferredRevocation.Err)
 			}
-			return finishDeferredRevocationAt(dir, &observed, false, scratch, cleanupBinding, syncIsolation)
+			return finishDeferredRevocationAt(dir, &observed, false, scratch, syncIsolation)
 		}
 		if fresh {
 			// Retire an authenticated, key-bearing mode update with the
 			// original key still available. Only the private deferred slot
 			// can retain it after durable capture isolation.
-			needsKey := false
-			for _, item := range scratch {
-				if item.name != pendingName || len(item.data) != 0 {
-					needsKey = true
-				}
-			}
+			needsKey := len(scratch) != 0
 			var err error
 			if !needsKey {
-				err = publishSetupRevocationAt(dir, observed.Active.Generation, cleanupBinding)
+				err = publishSetupRevocationAt(dir, observed.Active.Generation)
 			}
 			if needsKey || err != nil {
 				if moveErr := unix.Renameat(dir, activationName, dir, deferredRevocationName); moveErr != nil {
 					return errors.Join(err, errors.New("cannot isolate visualizer activation for deferred revocation"))
 				}
 				observed.DeferredRevocation, observed.Active = observed.Active, LifecycleEvidence{}
-				return finishDeferredRevocationAt(dir, &observed, true, scratch, cleanupBinding, syncIsolation)
+				return finishDeferredRevocationAt(dir, &observed, true, scratch, syncIsolation)
 			}
 			observed.RevokedGeneration = observed.Active.Generation
 			observed.Active = LifecycleEvidence{}
@@ -891,7 +758,7 @@ func revokeWithSetup(ctx context.Context, root, generation, binding string, sync
 	return observed, err
 }
 
-func finishDeferredRevocationAt(dir int, observed *Lifecycle, fresh bool, scratch []verifiedScratch, binding string, syncIsolation func(int) error) error {
+func finishDeferredRevocationAt(dir int, observed *Lifecycle, fresh bool, scratch []verifiedScratch, syncIsolation func(int) error) error {
 	deferred := observed.DeferredRevocation
 	if deferred.Err != nil || (observed.RevokedGeneration != "" && observed.RevokedGeneration != deferred.Generation) {
 		return errors.Join(ErrRevocationPending, deferred.Err)
@@ -906,7 +773,7 @@ func finishDeferredRevocationAt(dir int, observed *Lifecycle, fresh bool, scratc
 		return errors.Join(modeErr, purgeErr)
 	}
 	if observed.RevokedGeneration == "" {
-		if err := publishSetupRevocationAt(dir, deferred.Generation, binding); err != nil {
+		if err := publishSetupRevocationAt(dir, deferred.Generation); err != nil {
 			return errors.Join(ErrRevocationPending, purgeErr, err)
 		}
 		observed.ReservationStage = LifecycleEvidence{}
@@ -932,7 +799,7 @@ type verifiedScratch struct {
 	data []byte
 }
 
-func captureScratchForRevocationAt(dir int, observed Lifecycle, generation string, bound bool) []verifiedScratch {
+func captureScratchForRevocationAt(dir int, observed Lifecycle) []verifiedScratch {
 	if observed.Prepared.Present() {
 		return nil
 	}
@@ -941,19 +808,13 @@ func captureScratchForRevocationAt(dir int, observed Lifecycle, generation strin
 		source = deferredRevocationName
 	}
 	active, activeErr := readActivationAt(dir, source)
-	exactBound := bound && (activeErr == nil && active.Generation == generation || observed.RevokedGeneration == generation)
-	if exactBound && (observed.RevocationReserve.Present() && observed.RevocationReserve.Generation != generation ||
-		observed.ReservationStage.Present() && observed.ReservationStage.Generation != generation) {
-		exactBound = false
-	}
 	var scratch []verifiedScratch
 	if observed.Provisional.Present() {
 		file, info, data, err := readScratchAt(dir, pendingName, false)
 		if err == nil {
 			defer file.Close()
 			document, readErr := readActivationAt(dir, pendingName)
-			if info.Nlink == 1 && (len(data) == 0 && exactBound ||
-				readErr == nil && activeErr == nil && matchingCaptureUpdate(active, document)) {
+			if info.Nlink == 1 && readErr == nil && activeErr == nil && matchingCaptureUpdate(active, document) {
 				scratch = append(scratch, verifiedScratch{pendingName, info, data})
 			}
 		}
@@ -1142,88 +1003,6 @@ func matchesCaptureStage(data []byte, expected activation) bool {
 	return false
 }
 
-// updateCaptureAt runs under the lifecycle lock. The durable stage name
-// denies detailed capture until the exact activation update is published.
-func updateCaptureAt(dir int, current activation, detailed bool, binding string) (activation, bool, error) {
-	mode, reserveStage, err := lifecycleScratchAt(dir)
-	if err != nil || reserveStage != "" {
-		return activation{}, false, errors.Join(ErrPreparationPending, err)
-	}
-	var old unix.Stat_t
-	oldErr := unix.Fstatat(dir, pendingName, &old, unix.AT_SYMLINK_NOFOLLOW)
-	hasOld := oldErr == nil
-	if !hasOld && !errors.Is(oldErr, os.ErrNotExist) {
-		return activation{}, false, oldErr
-	}
-	if mode == "" && !hasOld && current.Detailed == detailed && current.ActivatedAtMS != 0 {
-		return activation{}, false, nil
-	}
-	if err := requireNoPreparationAt(dir, preparedName); err != nil {
-		return activation{}, false, err
-	}
-	reserve, err := readActivationDocumentAt(dir, revocationPendingName)
-	if err != nil || !reserve.Revoked || reserve.Generation != current.Generation ||
-		reserve.SetupManaged != current.SetupManaged || !recordingAllowedAt(dir, current) {
-		return activation{}, false, errors.Join(ErrPreparationPending, err)
-	}
-	next := current
-	next.Detailed = detailed
-	if hasOld {
-		if !privateScratch(old) || old.Nlink != 1 {
-			return activation{}, false, ErrPreparationPending
-		}
-		pending, err := readActivationAt(dir, pendingName)
-		switch {
-		case err == nil && matchingCaptureUpdate(current, pending):
-			next.ActivatedAtMS = pending.ActivatedAtMS
-		case old.Size == 0 && boundAuthorityAt(dir, current.Generation, binding, "registered"):
-			// A matching verified setup can replace an ambiguous old intent.
-		default:
-			return activation{}, false, errors.Join(ErrPreparationPending, err)
-		}
-	}
-	create := mode == ""
-	if create {
-		if next.ActivatedAtMS == 0 {
-			next.ActivatedAtMS = time.Now().UnixMilli()
-		}
-		mode = captureStagePrefix + current.Generation + "-" + strconv.FormatInt(next.ActivatedAtMS, 10)
-	} else {
-		generation, boundary, valid := modeStageIdentity(mode)
-		if !valid || generation != current.Generation || next.ActivatedAtMS != 0 && boundary != next.ActivatedAtMS {
-			return activation{}, false, ErrPreparationMismatch
-		}
-		next.ActivatedAtMS = boundary
-	}
-	stage, info, data, err := readScratchAt(dir, mode, create)
-	if err != nil {
-		return activation{}, false, err
-	}
-	defer stage.Close()
-	if info.Nlink != 1 || !matchesCaptureStage(data, next) {
-		return activation{}, false, ErrPreparationMismatch
-	}
-	// Persist the veto before writing any payload or removing the old veto.
-	if err := syncCleanupDirectory(dir); err != nil {
-		return activation{}, false, err
-	}
-	if hasOld {
-		if err := removeVerifiedScratchAt(dir, pendingName, old); err != nil {
-			return activation{}, false, err
-		}
-	}
-	if err := persistStage(stage, activationBytes(next)); err != nil {
-		return activation{}, false, errors.New("cannot persist the pending capture update")
-	}
-	if !sameScratchAt(dir, mode, info) {
-		return activation{}, false, ErrPreparationMismatch
-	}
-	if err := unix.Renameat(dir, mode, dir, activationName); err != nil {
-		return activation{}, false, errors.New("cannot publish the pending capture update")
-	}
-	return next, true, syncCleanupDirectory(dir)
-}
-
 func purgeRevokedRecordingsAt(dir int, observed Lifecycle, fresh bool) error {
 	if !fresh && (observed.Prepared.Present() || observed.Provisional.Present() || observed.CaptureStage.Present()) {
 		// With no live generation to establish payload ownership, leave
@@ -1233,8 +1012,8 @@ func purgeRevokedRecordingsAt(dir int, observed Lifecycle, fresh bool) error {
 	return purgeRecordingFilesAt(dir, databaseFiles[:])
 }
 
-func publishSetupRevocationAt(dir int, generation, binding string) error {
-	if err := reserveForRevocationAt(dir, generation, binding); err != nil {
+func publishSetupRevocationAt(dir int, generation string) error {
+	if err := reserveSetupRevocationAt(dir, generation); err != nil {
 		return err
 	}
 	if err := unix.Renameat(dir, revocationPendingName, dir, activationName); err != nil {
@@ -1243,49 +1022,23 @@ func publishSetupRevocationAt(dir int, generation, binding string) error {
 	return nil
 }
 
-func reserveForRevocationAt(dir int, generation, binding string) error {
-	// Reuse the published reserve when it exists. A verified legacy
-	// adoption may instead have interrupted its bound reservation while
-	// the legacy activation was still live.
-	if _, err := readActivationDocumentAt(dir, revocationPendingName); binding != "" && errors.Is(err, ErrInactive) {
-		a, authorityErr := readRecordingAuthorityAt(dir)
-		_, stage, stageErr := lifecycleScratchAt(dir)
-		if authorityErr == nil && a.Legacy && stageErr == nil && stage != "" {
-			file, info, prefix, err := readScratchAt(dir, stage, false)
-			if err != nil {
-				return err
-			}
-			file.Close()
-			proof := activation{Generation: generation, Revoked: true, LegacyBinding: binding}
-			if info.Nlink == 1 && bytes.HasPrefix(activationBytes(proof), prefix) {
-				return publishKeylessReserveAt(dir, proof, false)
-			}
-		}
-	}
-	return reserveSetupRevocationAt(dir, generation)
-}
-
 func reserveSetupRevocationAt(dir int, generation string) error {
-	return reserveRevocationAt(dir, generation, false)
-}
-
-func reserveRevocationAt(dir int, generation string, setupManaged bool) error {
-	wanted := activation{Generation: generation, Revoked: true, SetupManaged: setupManaged}
+	wanted := activation{Generation: generation, Revoked: true}
 	reserved, err := readActivationDocumentAt(dir, revocationPendingName)
 	if err == nil {
-		if !reserved.Revoked || reserved.Generation != generation || setupManaged && !reserved.SetupManaged {
+		if !reserved.Revoked || reserved.Generation != generation {
 			return ErrRevocationPending
 		}
-		wanted = reserved
+		wanted = reserved // An earlier version may have marked or bound it.
 	} else if !errors.Is(err, ErrInactive) {
 		return errors.Join(ErrRevocationPending, err)
 	}
-	return publishKeylessReserveAt(dir, wanted, false)
+	return publishKeylessReserveAt(dir, wanted)
 }
 
 // Publish a complete keyless record without overwriting the final slot. An
 // interrupted link leaves two names for the same verified record.
-func publishKeylessReserveAt(dir int, wanted activation, replaceEmpty bool) error {
+func publishKeylessReserveAt(dir int, wanted activation) error {
 	_, stageName, err := lifecycleScratchAt(dir)
 	if err != nil {
 		return err
@@ -1295,7 +1048,6 @@ func publishKeylessReserveAt(dir int, wanted activation, replaceEmpty bool) erro
 		return ErrRevocationPending
 	}
 	reserved, reserveErr := readActivationDocumentAt(dir, revocationPendingName)
-	var empty unix.Stat_t
 	if reserveErr == nil {
 		if reserved != wanted {
 			return ErrRevocationPending
@@ -1315,10 +1067,7 @@ func publishKeylessReserveAt(dir int, wanted activation, replaceEmpty bool) erro
 			return syncCleanupDirectory(dir)
 		}
 	} else if !errors.Is(reserveErr, ErrInactive) {
-		if !replaceEmpty || unix.Fstatat(dir, revocationPendingName, &empty, unix.AT_SYMLINK_NOFOLLOW) != nil ||
-			!privateScratch(empty) || empty.Nlink != 1 || empty.Size != 0 {
-			return errors.Join(ErrRevocationPending, reserveErr)
-		}
+		return errors.Join(ErrRevocationPending, reserveErr)
 	}
 	create := stageName == ""
 	if create {
@@ -1342,11 +1091,6 @@ func publishKeylessReserveAt(dir int, wanted activation, replaceEmpty bool) erro
 		}
 		if err := syncCleanupDirectory(dir); err != nil {
 			return err
-		}
-		if empty.Nlink != 0 {
-			if err := removeVerifiedScratchAt(dir, revocationPendingName, empty); err != nil {
-				return err
-			}
 		}
 		if !sameScratchAt(dir, stageName, info) {
 			return ErrRevocationPending

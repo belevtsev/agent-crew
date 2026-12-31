@@ -23,20 +23,14 @@ func TestViewerRecordsForegroundClaudeAssignmentAndCompletion(t *testing.T) {
 	)
 	for _, tc := range []struct {
 		name, caller, tool string
-		detailed           bool
 	}{
-		{"session metadata", "", "Agent", false},
-		{"named metadata", caller, "Task", false},
-		{"session detailed", "", "Agent", true},
-		{"named detailed", caller, "Task", true},
+		{"session", "", "Agent"},
+		{"named", caller, "Task"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			ctx := context.Background()
 			root := t.TempDir()
-			config, err := state.Enable(ctx, filepath.Join(root, "visualizer"), tc.detailed)
-			if err != nil {
-				t.Fatal(err)
-			}
+			config := activate(t, filepath.Join(root, "visualizer"))
 			store, err := recording.Open(ctx, config)
 			if err != nil {
 				t.Fatal(err)
@@ -48,7 +42,7 @@ func TestViewerRecordsForegroundClaudeAssignmentAndCompletion(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
-			decode := func(event string, actor string, fields map[string]any, detailed bool) recording.Input {
+			decode := func(event string, actor string, fields map[string]any) recording.Input {
 				t.Helper()
 				fields["session_id"] = session
 				fields["hook_event_name"] = event
@@ -60,17 +54,17 @@ func TestViewerRecordsForegroundClaudeAssignmentAndCompletion(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
-				input, receipt, err := host.DecodeObservation(recording.Claude, strings.NewReader(string(raw)), detailed)
+				input, receipt, err := host.DecodeObservation(recording.Claude, strings.NewReader(string(raw)))
 				if err != nil || receipt != nil {
 					t.Fatalf("could not decode %s: %v", event, err)
 				}
 				return input
 			}
-			hook := func(event string, actor string, fields map[string]any, detailed bool) {
+			hook := func(event string, actor string, fields map[string]any) {
 				t.Helper()
-				observe(decode(event, actor, fields, detailed))
+				observe(decode(event, actor, fields))
 			}
-			hook("SessionStart", "", map[string]any{"source": "startup"}, tc.detailed)
+			hook("SessionStart", "", map[string]any{"source": "startup"})
 			receipt, err := store.IssueClaudeEnrollment(ctx, session, "enroll-call")
 			if err != nil {
 				t.Fatal(err)
@@ -80,9 +74,9 @@ func TestViewerRecordsForegroundClaudeAssignmentAndCompletion(t *testing.T) {
 				Call: "enroll-call", Receipt: receipt, Project: root,
 			})
 			if tc.caller != "" {
-				hook("SubagentStart", tc.caller, map[string]any{}, tc.detailed)
+				hook("SubagentStart", tc.caller, map[string]any{})
 			}
-			hook("SubagentStart", child, map[string]any{}, tc.detailed)
+			hook("SubagentStart", child, map[string]any{})
 
 			fields := func() map[string]any {
 				return map[string]any{
@@ -90,11 +84,11 @@ func TestViewerRecordsForegroundClaudeAssignmentAndCompletion(t *testing.T) {
 					"tool_input": map[string]any{"prompt": "Inspect viewport. /tmp/PRIVATE_ASSIGNMENT_PATH", "subagent_type": "lookup"},
 				}
 			}
-			hook("PreToolUse", tc.caller, fields(), tc.detailed)
+			hook("PreToolUse", tc.caller, fields())
 			missing := fields()
 			missing["tool_use_id"] = "toolu_missing_child"
 			missing["tool_response"] = map[string]any{"status": "completed"}
-			hook("PostToolUse", tc.caller, missing, tc.detailed)
+			hook("PostToolUse", tc.caller, missing)
 
 			sessions, err := store.List(ctx)
 			if err != nil || len(sessions) != 1 {
@@ -128,7 +122,7 @@ func TestViewerRecordsForegroundClaudeAssignmentAndCompletion(t *testing.T) {
 				"status": "completed", "agentId": child,
 				"content": []map[string]string{{"type": "text", "text": "Viewport passed. api_key=PRIVATE_RESULT_VALUE"}},
 			}
-			if tc.caller != "" && tc.detailed {
+			if tc.caller != "" {
 				db, err := sql.Open("sqlite", filepath.Join(config.Root, state.DatabaseName))
 				if err != nil {
 					t.Fatal(err)
@@ -138,7 +132,7 @@ func TestViewerRecordsForegroundClaudeAssignmentAndCompletion(t *testing.T) {
 WHEN NEW.kind = 'complete' BEGIN SELECT RAISE(ABORT, 'fixture failure'); END`); err != nil {
 					t.Fatal(err)
 				}
-				in := decode("PostToolUse", tc.caller, completed, tc.detailed)
+				in := decode("PostToolUse", tc.caller, completed)
 				if err := store.Observe(ctx, in); err == nil {
 					t.Fatal("result with a failing completion committed")
 				}
@@ -150,9 +144,9 @@ WHEN NEW.kind = 'complete' BEGIN SELECT RAISE(ABORT, 'fixture failure'); END`); 
 					t.Fatal(err)
 				}
 			}
-			hook("PostToolUse", tc.caller, completed, tc.detailed)
-			// Retries must not add observations or override the recording policy.
-			hook("PostToolUse", tc.caller, completed, true)
+			hook("PostToolUse", tc.caller, completed)
+			// Retries must not add observations.
+			hook("PostToolUse", tc.caller, completed)
 
 			view, raw := read("")
 			if got, want := len(view.Activity)-len(initial.Activity), 2; got != want {
@@ -173,14 +167,10 @@ WHEN NEW.kind = 'complete' BEGIN SELECT RAISE(ABORT, 'fixture failure'); END`); 
 				completion.Sequence != view.Through || !assignment.At.Equal(completion.At) {
 				t.Fatalf("observations did not retain a single delivery's order and timestamp: %+v, %+v", assignment, completion)
 			}
-			wantAssignment, wantResult := "", ""
-			if tc.detailed {
-				wantAssignment, wantResult = "Inspect viewport. [redacted]", "Viewport passed. [redacted]"
-			}
-			if assignment.Text != wantAssignment || completion.Text != wantResult {
+			if assignment.Text != "" || completion.Text != "" {
 				t.Fatalf("assignment text = %q, completion text = %q", assignment.Text, completion.Text)
 			}
-			for _, hidden := range []string{"PRIVATE_ASSIGNMENT_PATH", "PRIVATE_RESULT_VALUE", child, caller, "toolu_foreground"} {
+			for _, hidden := range []string{"Inspect viewport", "Viewport passed", "PRIVATE_ASSIGNMENT_PATH", "PRIVATE_RESULT_VALUE", child, caller, "toolu_foreground"} {
 				if strings.Contains(raw, hidden) {
 					t.Fatalf("private hook data reached the viewer: %q", hidden)
 				}
@@ -206,7 +196,7 @@ WHEN NEW.kind = 'complete' BEGIN SELECT RAISE(ABORT, 'fixture failure'); END`); 
 			}
 			conflicting := fields()
 			conflicting["tool_response"] = map[string]any{"status": "completed", "agentId": "f01d28542588ac6bf"}
-			hook("PostToolUse", tc.caller, conflicting, tc.detailed)
+			hook("PostToolUse", tc.caller, conflicting)
 			if after, _ := read(""); after.Through != view.Through {
 				t.Fatal("same invocation with a conflicting target created additional activity")
 			}

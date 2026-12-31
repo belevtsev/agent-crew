@@ -17,7 +17,6 @@ import (
 
 const (
 	MaxEnvelopeBytes        = 1 << 20
-	MaxDetailBytes          = 4096
 	BeginTool               = "mcp__agent_crew__begin"
 	ClaudeBeginTool         = "mcp__plugin_agent-crew-visualizer_agent_crew__begin"
 	PluginClaudeBeginTool   = "mcp__plugin_agent-crew_agent_crew__begin"
@@ -45,17 +44,7 @@ type EnrollmentCandidate struct {
 
 // Decode reads one hook envelope and projects workflow metadata only.
 func Decode(client recording.Client, stream io.Reader) (recording.Input, error) {
-	return decode(client, stream, false)
-}
-
-// DecodeDetailed also projects supported visible text fields. Only use it with
-// explicit detailed capture. The store applies consent and redaction to Details.
-func DecodeDetailed(client recording.Client, stream io.Reader) (recording.Input, error) {
-	return decode(client, stream, true)
-}
-
-func decode(client recording.Client, stream io.Reader, detailed bool) (recording.Input, error) {
-	in, candidate, err := DecodeObservation(client, stream, detailed)
+	in, candidate, err := DecodeObservation(client, stream)
 	if candidate != nil {
 		return recording.Input{}, ErrUnverifiedEnrollment
 	}
@@ -64,17 +53,17 @@ func decode(client recording.Client, stream io.Reader, detailed bool) (recording
 
 // DecodeObservation exposes an unverified enrollment candidate separately from
 // recording input. When a candidate is present, the returned input is empty.
-func DecodeObservation(client recording.Client, stream io.Reader, detailed bool) (recording.Input, *EnrollmentCandidate, error) {
-	return decodeObservation(client, stream, detailed, ClaudeBeginTool, claudeBeginServer, readTranscriptHead)
+func DecodeObservation(client recording.Client, stream io.Reader) (recording.Input, *EnrollmentCandidate, error) {
+	return decodeObservation(client, stream, ClaudeBeginTool, claudeBeginServer, readTranscriptHead)
 }
 
 // DecodePluginObservation accepts the native Agent Crew plugin registration
 // and projects only workflow metadata.
 func DecodePluginObservation(client recording.Client, stream io.Reader) (recording.Input, *EnrollmentCandidate, error) {
-	return decodeObservation(client, stream, false, PluginClaudeBeginTool, pluginClaudeBeginServer, readTranscriptHead)
+	return decodeObservation(client, stream, PluginClaudeBeginTool, pluginClaudeBeginServer, readTranscriptHead)
 }
 
-func decodeObservation(client recording.Client, stream io.Reader, detailed bool, claudeToolName, claudeServer string, transcript headReader) (recording.Input, *EnrollmentCandidate, error) {
+func decodeObservation(client recording.Client, stream io.Reader, claudeToolName, claudeServer string, transcript headReader) (recording.Input, *EnrollmentCandidate, error) {
 	if client != recording.Codex && client != recording.Claude {
 		return recording.Input{}, nil, ErrIgnored
 	}
@@ -173,11 +162,6 @@ func decodeObservation(client recording.Client, stream io.Reader, detailed bool,
 			return recording.Input{}, nil, ErrIgnored
 		}
 		in.Kind = recording.SessionEnd
-	case "UserPromptSubmit":
-		if !detailed || envelope.string("prompt") == "" {
-			return recording.Input{}, nil, ErrIgnored
-		}
-		in.Kind = recording.Prompt
 	case "PreToolUse", "PostToolUse", "PostToolUseFailure":
 		in.Call = envelope.token("tool_use_id")
 		in.Tool = envelope.token("tool_name")
@@ -198,9 +182,6 @@ func decodeObservation(client recording.Client, stream io.Reader, detailed bool,
 		toolObservation(envelope, event, &in)
 	default:
 		return recording.Input{}, nil, ErrIgnored
-	}
-	if detailed {
-		addDetails(&in, envelope)
 	}
 	return in, nil, nil
 }

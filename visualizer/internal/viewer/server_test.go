@@ -274,10 +274,7 @@ func TestViewerReplayAndInertData(t *testing.T) {
 func TestViewerLastActivityAtCursor(t *testing.T) {
 	ctx := context.Background()
 	root := t.TempDir()
-	config, err := state.Enable(ctx, filepath.Join(root, "visualizer"), false)
-	if err != nil {
-		t.Fatal(err)
-	}
+	config := activate(t, filepath.Join(root, "visualizer"))
 	store, err := recording.Open(ctx, config)
 	if err != nil {
 		t.Fatal(err)
@@ -335,4 +332,17 @@ func TestViewerLastActivityAtCursor(t *testing.T) {
 			}
 		})
 	}
+}
+
+// activate uses the calls of the Office switch.
+func activate(t *testing.T, root string) state.Config {
+	t.Helper()
+	config, err := state.PrepareWithGeneration(t.Context(), root, false, strings.Repeat("a1", 16))
+	if err == nil {
+		err = state.Commit(t.Context(), config)
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	return config
 }

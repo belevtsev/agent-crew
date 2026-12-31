@@ -15,7 +15,7 @@ import (
 
 func TestModelUsageReplayAndRetention(t *testing.T) {
 	ctx := context.Background()
-	s, config := setup(t, true)
+	s, config := setup(t)
 	const thread = "THREAD_CANARY_87161"
 	const request = "REQUEST_CANARY_52863"
 	usage := Input{Client: Codex, Session: privateSession, Usage: &TokenUsage{Thread: thread, Request: request, Attempt: 1, Total: 17}}
@@ -85,9 +85,7 @@ func TestModelUsageReplayAndRetention(t *testing.T) {
 	if err != nil || rows != 0 {
 		t.Fatalf("expired usage rows = %d, error = %v", rows, err)
 	}
-	if err := state.Disable(ctx, config.Root); err != nil {
-		t.Fatal(err)
-	}
+	deactivate(t, config)
 	if _, err := os.Stat(filepath.Join(config.Root, state.DatabaseName)); !errors.Is(err, os.ErrNotExist) {
 		t.Fatalf("disabled store retains the usage database: %v", err)
 	}

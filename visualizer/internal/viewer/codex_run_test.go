@@ -16,7 +16,6 @@ import (
 	"github.com/belevtsev/agent-crew/visualizer/internal/host"
 	"github.com/belevtsev/agent-crew/visualizer/internal/recording"
 	"github.com/belevtsev/agent-crew/visualizer/internal/replay"
-	"github.com/belevtsev/agent-crew/visualizer/internal/state"
 )
 
 // decodedCodexRun records the hook events that a real Codex run sent, with
@@ -53,10 +52,7 @@ func decodedCodexRun(t *testing.T) (*recording.Store, string) {
 	lines := strings.Split(strings.TrimSpace(strings.NewReplacer(edits...).Replace(string(raw))), "\n")
 
 	ctx := context.Background()
-	config, err := state.Enable(ctx, filepath.Join(t.TempDir(), "state"), false)
-	if err != nil {
-		t.Fatal(err)
-	}
+	config := activate(t, filepath.Join(t.TempDir(), "state"))
 	store, err := recording.OpenWithClock(ctx, config, func() time.Time { return started.Add(time.Second) })
 	if err != nil {
 		t.Fatal(err)
