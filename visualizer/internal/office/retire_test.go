@@ -85,6 +85,66 @@ func TestCleanupNeverDeletesOnLostEvidence(t *testing.T) {
 	}
 }
 
+func TestCleanupKeepsRecordingsWithoutTheirActivation(t *testing.T) {
+	f := newFixture(t)
+	svc, root := enabled(t, f, recording.Claude)
+	recordOfficeFixture(t, svc, f.ctx, "record")
+	generation, calls := f.job.job.Generation, len(f.job.calls)
+	if err := os.Remove(filepath.Join(root, "activation.json")); err != nil {
+		t.Fatal(err)
+	}
+	removeBinding(t, root)
+	for range 3 {
+		if err := svc.cleanup(f.ctx, generation); err != nil {
+			t.Fatal(err)
+		}
+		f.now = f.now.Add(31 * 24 * time.Hour)
+	}
+	requireRowsOnDisk(t, root, 1)
+	if journal, err := svc.journal(); err != nil || journal.Stopping || journal.Generation != generation || len(f.job.calls) != calls {
+		t.Errorf("journal = %+v, %v, job calls %v", journal, err, f.job.calls[calls:])
+	}
+}
+
+func TestCleanupRemovesInterruptedCopies(t *testing.T) {
+	f := newFixture(t)
+	svc, root := enabled(t, f, recording.Claude)
+	recordOfficeFixture(t, svc, f.ctx, "record")
+	generation, calls := f.job.job.Generation, len(f.job.calls)
+	leftover := filepath.Join(root, ".office-123")
+	if err := os.WriteFile(leftover, []byte("copy"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	unlock, err := svc.lockSwitch(f.ctx, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := svc.cleanup(f.ctx, generation); err != nil {
+		t.Error(err)
+	}
+	if _, err := os.Stat(leftover); err != nil {
+		t.Errorf("the job removed a copy that another change can be writing: %v", err)
+	}
+	unlock()
+	if err := svc.cleanup(f.ctx, secondGeneration); err != nil {
+		t.Error(err)
+	}
+	if _, err := os.Stat(leftover); err != nil {
+		t.Errorf("a job of another generation removed the copy: %v", err)
+	}
+	if err := svc.cleanup(f.ctx, generation); err != nil {
+		t.Error(err)
+	}
+	if _, err := os.Lstat(leftover); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("the interrupted copy remains: %v", err)
+	}
+	requireState(t, svc, On, "")
+	requireRowsOnDisk(t, root, 1)
+	if len(f.job.calls) != calls {
+		t.Errorf("job calls = %v", f.job.calls[calls:])
+	}
+}
+
 func TestCleanupFinishesInterruptedDisable(t *testing.T) {
 	for _, revoked := range []bool{false, true} {
 		t.Run(fmt.Sprintf("revoked=%t", revoked), func(t *testing.T) {

@@ -320,6 +320,21 @@ func TestAnotherSpellingOfTheHomeCanTurnOff(t *testing.T) {
 	}
 }
 
+// launchd can take the home folder from the account database as it is written.
+func TestHourlyJobAcceptsATrailingSlashInTheHome(t *testing.T) {
+	f := newFixture(t)
+	svc, root := enabled(t, f, recording.Claude)
+	recordOfficeFixture(t, svc, f.ctx, "record")
+	t.Setenv("HOME", f.home+"/")
+	if err := Cleanup(f.ctx, root, f.job.job.Generation); err != nil {
+		t.Errorf("cleanup = %v", err)
+	}
+	requireRowsOnDisk(t, root, 1)
+	if journal, err := svc.journal(); err != nil || journal.Stopping || journal.Generation != f.job.job.Generation {
+		t.Errorf("journal = %+v, %v", journal, err)
+	}
+}
+
 func TestAccountHomeIgnoresTheEnvironment(t *testing.T) {
 	want, err := lookupHome()
 	if err != nil {

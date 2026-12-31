@@ -44,7 +44,7 @@ func New(client recording.Client, version string) (*Service, error) {
 	if err != nil {
 		return nil, errors.New("could not find the current user's home directory")
 	}
-	s, err := newService(client, home, os.Executable, newNativeJob, time.Now)
+	s, err := newService(client, filepath.Clean(home), os.Executable, newNativeJob, time.Now)
 	if err == nil {
 		s.version = version
 	}
@@ -231,9 +231,9 @@ func (s *Service) cleanup(ctx context.Context, generation string) error {
 	return errors.Join(recording.MaintainGenerationWithClock(ctx, s.root, generation, s.now), s.finish(ctx, generation))
 }
 
-// finish ends this job after an interrupted deletion, or when the plugin's
-// installation is gone and there is nothing recorded. Lost evidence alone
-// never deletes a recording.
+// finish removes interrupted copies. It ends this job after an interrupted
+// deletion, or when the plugin's installation is gone and there is nothing
+// recorded. Lost evidence alone never deletes a recording.
 func (s *Service) finish(ctx context.Context, generation string) error {
 	unlock, err := s.lockSwitch(ctx, false)
 	if errors.Is(err, errBusy) {
@@ -247,21 +247,24 @@ func (s *Service) finish(ctx context.Context, generation string) error {
 	if err != nil || journal.Generation != generation {
 		return nil
 	}
-	if !journal.Stopping {
-		if !s.consentLost(generation) {
-			return nil
-		}
-		count, err := recording.SessionCount(ctx, s.root, generation)
-		if errors.Is(err, state.ErrInactive) {
-			// Enabling was interrupted before recording started. This check
-			// fails if an activation or any database file exists.
-			err = state.CheckOfficePreparation(ctx, s.root, generation)
-		}
-		if err != nil || count != 0 {
-			return nil
-		}
+	if journal.Stopping {
+		return s.retire(ctx, journal)
 	}
-	return s.retire(ctx, journal)
+	// Every writer holds the switch lock, so a copy seen here is stale.
+	copies := s.removeInterruptedCopies()
+	if !s.consentLost(generation) {
+		return copies
+	}
+	count, err := recording.SessionCount(ctx, s.root, generation)
+	if errors.Is(err, state.ErrInactive) {
+		// Enabling was interrupted before recording started. This check
+		// fails if an activation or any database file exists.
+		err = state.CheckOfficePreparation(ctx, s.root, generation)
+	}
+	if err != nil || count != 0 {
+		return copies
+	}
+	return errors.Join(copies, s.retire(ctx, journal))
 }
 
 func (s *Service) IssueCodexPlanReceipt(ctx context.Context, session, turn, call string, plan recording.Plan) (string, error) {

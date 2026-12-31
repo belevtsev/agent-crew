@@ -10,7 +10,10 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
+	"testing/synctest"
+	"time"
 )
 
 const label = "io.agent-crew.visualizer.test"
@@ -482,11 +485,15 @@ func TestInstallRejectsMissingExecutable(t *testing.T) {
 	}
 }
 
-func TestConcurrentRemovalReportsBusyDuringInstall(t *testing.T) {
+// holdInstall starts an install and returns while it holds the folder lock in
+// the manager. Close resume to let it finish, then read its result.
+func holdInstall(t *testing.T) (s *Scheduler, files []string, resume chan struct{}, result chan error) {
+	t.Helper()
 	cfg, manager, files := fixture(t)
+	var calls sync.Mutex // The race detector does not see the folder lock.
 	entered := make(chan struct{})
-	resume := make(chan struct{})
-	result := make(chan error, 1)
+	resume = make(chan struct{})
+	result = make(chan error, 1)
 	cfg.Run = func(ctx context.Context, program string, args ...string) (string, error) {
 		select {
 		case <-entered:
@@ -498,18 +505,47 @@ func TestConcurrentRemovalReportsBusyDuringInstall(t *testing.T) {
 		case <-ctx.Done():
 			return "", ctx.Err()
 		}
+		calls.Lock()
+		defer calls.Unlock()
 		return manager.run(ctx, program, args...)
 	}
-	s := requireScheduler(t, cfg)
+	s = requireScheduler(t, cfg)
 	go func() { result <- s.Install(context.Background()) }()
 	select {
 	case <-entered:
 	case err := <-result:
 		t.Fatalf("install exited before entering the manager: %v", err)
 	}
-	err := s.Remove(context.Background())
+	return s, files, resume, result
+}
+
+func TestConcurrentRemovalWaitsForInstall(t *testing.T) {
+	s, files, resume, result := holdInstall(t)
+	removed := make(chan error, 1)
+	go func() { removed <- s.Remove(context.Background()) }()
+	select {
+	case err := <-removed:
+		t.Errorf("removal did not wait for the install: %v", err)
+		removed <- err
+	case <-time.After(100 * time.Millisecond):
+	}
 	close(resume)
-	if err == nil || !strings.Contains(err.Error(), "lock scheduler directory") {
+	if err := <-result; err != nil {
+		t.Fatalf("install failed: %v", err)
+	}
+	if err := <-removed; err != nil {
+		t.Fatalf("removal failed after waiting: %v", err)
+	}
+	requireAbsent(t, files)
+}
+
+func TestConcurrentRemovalReportsBusyDuringInstall(t *testing.T) {
+	s, files, resume, result := holdInstall(t)
+	ctx, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
+	defer cancel()
+	err := s.Remove(ctx)
+	close(resume)
+	if !errors.Is(err, context.DeadlineExceeded) || !strings.Contains(err.Error(), "lock scheduler directory") {
 		t.Errorf("concurrent removal did not report a busy scheduler: %v", err)
 	}
 	if err := <-result; err != nil {
@@ -519,6 +555,21 @@ func TestConcurrentRemovalReportsBusyDuringInstall(t *testing.T) {
 		t.Fatalf("removal retry failed: %v", err)
 	}
 	requireAbsent(t, files)
+}
+
+func TestConcurrentRemovalStopsWaitingAfterFiveSeconds(t *testing.T) {
+	s, _, resume, result := holdInstall(t)
+	synctest.Test(t, func(t *testing.T) {
+		start := time.Now()
+		err := s.Remove(context.Background())
+		if waited := time.Since(start); waited != 5*time.Second || !errors.Is(err, context.DeadlineExceeded) {
+			t.Errorf("removal waited %v for a held folder: %v", waited, err)
+		}
+	})
+	close(resume)
+	if err := <-result; err != nil {
+		t.Fatalf("install failed: %v", err)
+	}
 }
 
 func TestConfirmRemovalChecksGenuinelyAbsentJob(t *testing.T) {

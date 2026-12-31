@@ -338,15 +338,16 @@ func TestPaneFitsAShortTerminal(t *testing.T) {
 func TestPaneShowsPlanSteps(t *testing.T) {
 	fixture := newPaneFixture(t)
 	home, _ := seedPane(t, "on")
-	frame := map[string]any{"text": "Session desk", "png": "", "plan": map[string]any{
-		"revision": 1, "progress": "Coordinator plan · 1/2 completed", "current": "Current: Second", "steps": []string{"1. Completed · First", "2. In progress · Second"},
-	}}
-	reply := map[string]any{"status": paneAnswer(0, map[string]any{
-		"recording": "on", "reason": "", "view_token": "plan", "frame": frame,
-	})}
+	reply := func(token string, steps ...string) map[string]any {
+		frame := map[string]any{"text": "Session desk", "png": "", "plan": map[string]any{
+			"revision": 1, "progress": "Coordinator plan · 1/2 completed", "current": "Current: Second", "steps": steps,
+		}}
+		return map[string]any{"status": paneAnswer(0, map[string]any{"recording": "on", "reason": "", "view_token": token, "frame": frame})}
+	}
+	first, second, third := "1. Completed · First", "2. In progress · Second", "3. Pending · Third"
 	for _, rows := range []int{16, 40} {
 		pane, _ := fixture.open(t, home, rows, 58)
-		pane.answer(reply)
+		pane.answer(reply("plan", first, second))
 		drawn := pane.do("tick", nil)
 		if !strings.Contains(drawn.text(), "Coordinator plan · 1/2 completed") || len(drawn.Buttons) != 2 || drawn.Buttons[1].Key != "show-plan" {
 			t.Fatalf("%d rows: plan = %q %q", rows, drawn.Lines, drawn.labels())
@@ -357,6 +358,41 @@ func TestPaneShowsPlanSteps(t *testing.T) {
 		}
 		if drawn = pane.press("Hide plan steps"); !slices.Contains(drawn.labels(), disableLabel) || strings.Contains(drawn.text(), "2. In progress") {
 			t.Errorf("%d rows: hidden steps = %q %q", rows, drawn.Lines, drawn.labels())
+		}
+
+		requireFocus := func(name string, drawn drawnPane, key string) {
+			t.Helper()
+			if drawn.IsFocusLost || drawn.Focus != key {
+				t.Errorf("%d rows, %s: focus = %q, lost %t, want %q", rows, name, drawn.Focus, drawn.IsFocusLost, key)
+			}
+		}
+		// The label of this button depends on the number of rows.
+		show := func() drawnPane {
+			t.Helper()
+			drawn := pane.do("tick", nil)
+			return pane.press(drawn.Buttons[len(drawn.Buttons)-1].Label)
+		}
+		pane.answer(reply("three", first, second, third))
+		requireFocus("show", show(), "next-plan-step")
+		requireFocus("next", pane.press("Next plan step"), "next-plan-step")
+		if rows == 16 {
+			requireFocus("last", pane.press("Next plan step"), "next-plan-step")
+			requireFocus("first again", pane.press("First plan step"), "next-plan-step")
+		} else {
+			requireFocus("last", pane.press("Next plan step"), "previous-plan-step")
+			requireFocus("previous", pane.press("Previous plan step"), "previous-plan-step")
+			requireFocus("first again", pane.press("Previous plan step"), "next-plan-step")
+		}
+		requireFocus("hide", pane.press("Hide plan steps"), "show-plan")
+
+		show()
+		pane.answer(reply("changed", first))
+		requireFocus("changed plan", pane.do("tick", nil), "show-plan")
+		requireFocus("show the only step", show(), "hide-plan")
+		if rows == 40 {
+			pane.press(disableLabel)
+			pane.answer(reply("changed again", first, second))
+			requireFocus("changed plan behind the question", pane.do("tick", nil), "cancel")
 		}
 	}
 }

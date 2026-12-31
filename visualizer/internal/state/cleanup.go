@@ -439,7 +439,7 @@ func officePreparation(ctx context.Context, root, generation string, stopping, r
 		if err != nil || stage != "" && stage != reserveStagePrefix+generation {
 			return errors.Join(ErrPreparationMismatch, err)
 		}
-		prepared, prepErr := readOfficeActivationSlot(dir, preparedName, 1)
+		prepared, prepErr := readOfficeActivationSlot(dir, preparedName, 1, !stopping)
 		havePreparation := prepErr == nil
 		if havePreparation && (prepared.Generation != generation || prepared.Revoked || prepared.ActivatedAtMS < 0) {
 			return ErrPreparationMismatch
@@ -452,7 +452,7 @@ func officePreparation(ctx context.Context, root, generation string, stopping, r
 		if stage != "" {
 			links = 2
 		}
-		reserved, reserveErr := readOfficeActivationSlot(dir, revocationPendingName, links)
+		reserved, reserveErr := readOfficeActivationSlot(dir, revocationPendingName, links, !stopping)
 		haveReserve := reserveErr == nil
 		if haveReserve && reserved != wanted || reserveErr != nil && !errors.Is(reserveErr, os.ErrNotExist) {
 			return errors.Join(ErrRevocationPending, reserveErr)
@@ -493,8 +493,12 @@ func officePreparation(ctx context.Context, root, generation string, stopping, r
 		if !havePreparation && !stopping {
 			return ErrPreparationMismatch
 		}
-		if err := requireNoRecordingFilesAt(dir, databaseFiles[:]); err != nil {
-			return err
+		// Without a preparation, the reserve is what a lost activation leaves
+		// beside its recordings. Only an actual stop may then remove them.
+		if havePreparation || !repair {
+			if err := requireNoRecordingFilesAt(dir, databaseFiles[:]); err != nil {
+				return err
+			}
 		}
 		if !repair {
 			if stage == "" {
@@ -564,7 +568,9 @@ func officeCommitPrefix(prepared activation, data []byte) bool {
 	return bytes.HasPrefix(activationBytes(prepared), data)
 }
 
-func readOfficeActivationSlot(dir int, name string, links uint64) (activation, error) {
+// readOfficeActivationSlot reads a private slot. An exact read also refuses any
+// bytes this build would not write. A stop needs only the parsed identity.
+func readOfficeActivationSlot(dir int, name string, links uint64, exact bool) (activation, error) {
 	file, err := privateFileAt(dir, name, 0, false)
 	if err != nil {
 		return activation{}, err
@@ -575,8 +581,8 @@ func readOfficeActivationSlot(dir int, name string, links uint64) (activation, e
 		return activation{}, ErrPreparationMismatch
 	}
 	document, err := readActivationDocument(file)
-	if err != nil {
-		return activation{}, err
+	if err != nil || !exact {
+		return document, err
 	}
 	expected := activationBytes(document)
 	actual := make([]byte, len(expected))
@@ -600,11 +606,11 @@ func CheckRecoverableOfficeActivation(ctx context.Context, config Config) error 
 		return err
 	}
 	return withLockedDirectory(ctx, root, false, func(dir int) error {
-		active, err := readOfficeActivationSlot(dir, activationName, 1)
+		active, err := readOfficeActivationSlot(dir, activationName, 1, true)
 		if err != nil || active.Generation != config.Generation || active.Revoked || active.ActivatedAtMS <= 0 {
 			return errors.Join(ErrPreparationMismatch, err)
 		}
-		reserved, err := readOfficeActivationSlot(dir, revocationPendingName, 1)
+		reserved, err := readOfficeActivationSlot(dir, revocationPendingName, 1, true)
 		if err != nil || reserved != (activation{Generation: active.Generation, Revoked: true}) {
 			return errors.Join(ErrPreparationMismatch, err)
 		}

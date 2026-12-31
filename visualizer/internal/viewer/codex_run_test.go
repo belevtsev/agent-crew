@@ -272,14 +272,14 @@ func TestReplayStepsPassHiddenRows(t *testing.T) {
 	}`, views, `
 		await refresh();
 		const positions = [];
-		for (const delta of [-1n, -1n, -1n, -1n, 1n, 1n, 1n, 1n]) {
+		for (const delta of [-1n, -1n, -1n, 1n, 1n, 1n, 1n]) {
 			step(delta);
 			await settle();
 			positions.push(state.cursor + (state.view?.through === state.cursor ? "" : " not shown"));
 		}
 		return positions;
 	`, &positions)
-	if got, want := strings.Join(positions, " "), "6 4 1 0 1 4 6 7"; got != want {
+	if got, want := strings.Join(positions, " "), "4 1 0 1 4 6 7"; got != want {
 		t.Errorf("replay steps = %s, want %s", got, want)
 	}
 }

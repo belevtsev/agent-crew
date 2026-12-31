@@ -89,8 +89,13 @@ async function refresh($, pane) {
   pane.refreshing = false
   if (version !== pane.version || panes.get(pane.id) !== pane) return
   const before = shown(pane)
+  const step = pane.planStep
   accept(pane, status)
-  if (before !== shown(pane)) redraw($)
+  if (before === shown(pane)) return
+  redraw($)
+  // The new plan starts closed, so the control that had the focus can be gone.
+  const isPlanClosed = step !== null && pane.planStep === null
+  if (isPlanClosed && status.recording === "on" && pane.frame?.plan?.steps?.length && !pane.confirming) await focus($, "show-plan")
 }
 
 // The user manager can take half a minute to answer.
@@ -141,10 +146,11 @@ function planKey(pane) {
   return JSON.stringify(pane.frame?.plan)
 }
 
-function showPlanStep($, pane, key, step) {
+async function showPlanStep($, pane, key, step, target) {
   if (panes.get(pane.id) !== pane || pane.changing || !key || key !== planKey(pane)) return
   pane.planStep = step
   redraw($)
+  await focus($, target)
 }
 
 function fitPlanLine(line, columns) {
@@ -255,12 +261,12 @@ export function register(on) {
     const plan = isOn ? frame?.plan : null
     const hasPlan = plan?.steps?.length > 0
     const planIdentity = planKey(pane)
-    const planButton = (key, label, step) => addButton(key, label, () => showPlanStep($, pane, planIdentity, step))
+    const planButton = (key, label, step, target) => addButton(key, label, () => showPlanStep($, pane, planIdentity, step, target))
     if (shortest && hasPlan && pane.planStep !== null) {
       const step = pane.planStep
-      planButton("hide-plan", "Hide plan steps", null)
+      planButton("hide-plan", "Hide plan steps", null, "show-plan")
       const nextStep = (step + 1) % plan.steps.length
-      if (plan.steps.length > 1) planButton("next-plan-step", nextStep === 0 ? "First plan step" : "Next plan step", nextStep)
+      if (plan.steps.length > 1) planButton("next-plan-step", nextStep === 0 ? "First plan step" : "Next plan step", nextStep, "next-plan-step")
       addLine(plan.steps[step])
       return drawn()
     }
@@ -297,15 +303,15 @@ export function register(on) {
       if (hasPlan) {
         const step = pane.planStep
         if (step === null) {
-          planButton("show-plan", shortest ? shortPlanButton(plan, columns) : "Show plan steps", 0)
+          planButton("show-plan", shortest ? shortPlanButton(plan, columns) : "Show plan steps", 0, plan.steps.length > 1 ? "next-plan-step" : "hide-plan")
           if (shortest) return drawn()
           addLine(fitPlanLine(plan.progress, columns))
           if (plan.current) addLine(fitPlanLine(plan.current, columns))
           if (plan.next) addLine(fitPlanLine(plan.next, columns))
         } else {
-          planButton("hide-plan", "Hide plan steps", null)
-          if (step > 0) planButton("previous-plan-step", "Previous plan step", step - 1)
-          if (step + 1 < plan.steps.length) planButton("next-plan-step", "Next plan step", step + 1)
+          planButton("hide-plan", "Hide plan steps", null, "show-plan")
+          if (step > 0) planButton("previous-plan-step", "Previous plan step", step - 1, step > 1 ? "previous-plan-step" : "next-plan-step")
+          if (step + 1 < plan.steps.length) planButton("next-plan-step", "Next plan step", step + 1, step + 2 < plan.steps.length ? "next-plan-step" : "previous-plan-step")
           addLine(fitPlanLine(plan.progress, columns))
           addLine(`Step ${step + 1} of ${plan.steps.length}`)
           addLine(plan.steps[step])

@@ -137,12 +137,13 @@ func TestDamagedSwitchOffersOnlyDeletion(t *testing.T) {
 		name   string
 		reason Reason
 		damage func(t *testing.T, root string)
+		empty  bool
 	}{
 		{"truncated journal", ReasonRecordDamaged, func(t *testing.T, root string) {
 			if err := os.WriteFile(filepath.Join(root, journalName), []byte("act"), 0o600); err != nil {
 				t.Fatal(err)
 			}
-		}},
+		}, false},
 		{"journal without consent to save plan titles", ReasonRecordDamaged, func(t *testing.T, root string) {
 			path := filepath.Join(root, journalName)
 			journal, err := os.ReadFile(path)
@@ -152,24 +153,36 @@ func TestDamagedSwitchOffersOnlyDeletion(t *testing.T) {
 			if err := os.WriteFile(path, []byte(strings.TrimSuffix(string(journal), planTitleSuffix)), 0o600); err != nil {
 				t.Fatal(err)
 			}
-		}},
+		}, false},
 		{"lost revocation reserve", ReasonRecordDamaged, func(t *testing.T, root string) {
 			if err := os.Remove(filepath.Join(root, ".activation.revoking")); err != nil {
 				t.Fatal(err)
 			}
-		}},
-		{"lost activation", ReasonRecordDamaged, func(t *testing.T, root string) {
+		}, false},
+		{"lost revocation reserve before the first recording", ReasonRecordDamaged, func(t *testing.T, root string) {
+			if err := os.Remove(filepath.Join(root, ".activation.revoking")); err != nil {
+				t.Fatal(err)
+			}
+		}, true},
+		{"lost activation only", ReasonRecordDamaged, func(t *testing.T, root string) {
+			if err := os.Remove(filepath.Join(root, "activation.json")); err != nil {
+				t.Fatal(err)
+			}
+		}, false},
+		{"lost activation and reserve", ReasonRecordDamaged, func(t *testing.T, root string) {
 			for _, name := range []string{"activation.json", ".activation.revoking"} {
 				if err := os.Remove(filepath.Join(root, name)); err != nil {
 					t.Fatal(err)
 				}
 			}
-		}},
+		}, false},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			f := newFixture(t)
 			svc, root := enabled(t, f, recording.Claude)
-			recordOfficeFixture(t, svc, f.ctx, "record")
+			if !test.empty {
+				recordOfficeFixture(t, svc, f.ctx, "record")
+			}
 			test.damage(t, root)
 			requireState(t, svc, Unknown, test.reason)
 			_ = svc.Hook(f.ctx, strings.NewReader(`{"session_id":"other","hook_event_name":"SessionStart","source":"startup"}`))
@@ -183,7 +196,9 @@ func TestDamagedSwitchOffersOnlyDeletion(t *testing.T) {
 				if status, err := change(); err == nil || status.Recording != Unknown || status.Reason != test.reason {
 					t.Errorf("%s = %+v, %v", name, status, err)
 				}
-				requireRowsOnDisk(t, root, 1)
+				if !test.empty {
+					requireRowsOnDisk(t, root, 1)
+				}
 			}
 			if status, err := svc.SetEnabled(f.ctx, false); err != nil || status.Recording != Off {
 				t.Errorf("delete = %+v, %v", status, err)
@@ -193,6 +208,55 @@ func TestDamagedSwitchOffersOnlyDeletion(t *testing.T) {
 			}
 		})
 	}
+}
+
+// The user's Delete saved the stopping journal before it was interrupted.
+func TestRetryFinishesAnInterruptedDeletionOfADamagedSwitch(t *testing.T) {
+	for name, lost := range map[string][]string{
+		"reserve":                {".activation.revoking"},
+		"activation":             {"activation.json"},
+		"activation and reserve": {"activation.json", ".activation.revoking"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			f := newFixture(t)
+			svc, root := enabled(t, f, recording.Claude)
+			recordOfficeFixture(t, svc, f.ctx, "record")
+			for _, file := range lost {
+				if err := os.Remove(filepath.Join(root, file)); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if status, err := svc.RetryCleanup(f.ctx); err == nil || status.Recording != Unknown {
+				t.Errorf("retry before the deletion = %+v, %v", status, err)
+			}
+			requireRowsOnDisk(t, root, 1)
+			if err := svc.saveJournal(lifecycleJournal{Generation: f.job.job.Generation, Stopping: true}); err != nil {
+				t.Fatal(err)
+			}
+			requireState(t, svc, Stopping, "")
+			if status, err := svc.RetryCleanup(f.ctx); err != nil || status.Recording != Off {
+				t.Errorf("retry = %+v, %v", status, err)
+			}
+			requireNoOfficeFiles(t, root)
+		})
+	}
+}
+
+func TestRetryRefusesAForeignReserve(t *testing.T) {
+	f := newFixture(t)
+	svc, root := enabled(t, f, recording.Claude)
+	recordOfficeFixture(t, svc, f.ctx, "record")
+	reserve := filepath.Join(root, ".activation.revoking")
+	if err := os.WriteFile(reserve, []byte(`{"generation":"`+secondGeneration+`","revoked":true}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := svc.saveJournal(lifecycleJournal{Generation: f.job.job.Generation, Stopping: true}); err != nil {
+		t.Fatal(err)
+	}
+	if status, err := svc.RetryCleanup(f.ctx); err == nil || status.Recording != Stopping {
+		t.Errorf("retry = %+v, %v", status, err)
+	}
+	requireRowsOnDisk(t, root, 1)
 }
 
 // Deletion must never depend on reading the recordings.

@@ -178,6 +178,9 @@ func (s *Service) inactiveStatus(ctx context.Context, journal lifecycleJournal) 
 			return unknownStatus(err)
 		}
 		if !revoked(observed, journal.Generation) {
+			if active := observed.Active; active.Present() && observed.RevocationReserve.Generation != active.Generation {
+				return unknownStatus(errors.New("the Agent Crew activation lost its revocation reserve"))
+			}
 			if _, err := os.Lstat(filepath.Join(s.root, state.DatabaseName)); !errors.Is(err, os.ErrNotExist) {
 				return unknownStatus(errors.Join(errors.New("Agent Crew recordings remain without their activation"), err))
 			}

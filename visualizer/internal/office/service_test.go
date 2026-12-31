@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -758,7 +759,7 @@ func TestOfficeCleanupSamplesClockAfterConcurrentReceipt(t *testing.T) {
 }
 
 func TestOfficeRejectsContradictoryPublicationEvidence(t *testing.T) {
-	for _, phase := range []string{"foreign-stage", "invalid-prefix", "extra-link", "wrong-key", "pending-without-reserve", "competing-stages", "unexpected-reserve-content"} {
+	for _, phase := range []string{"foreign-stage", "invalid-prefix", "extra-link", "wrong-key", "pending-without-reserve", "competing-stages"} {
 		t.Run(phase, func(t *testing.T) {
 			f := newFixture(t)
 			svc, root := f.service(t, recording.Claude, "cache")
@@ -806,8 +807,6 @@ func TestOfficeRejectsContradictoryPublicationEvidence(t *testing.T) {
 			case "competing-stages":
 				write(stage, nil)
 				write(unknown, nil)
-			case "unexpected-reserve-content":
-				write(slot, []byte(fmt.Sprintf("{\"generation\":%q,\"revoked\":true,\"other\":true}\n", generation)))
 			}
 			extra := filepath.Join(root, "extra evidence")
 			evidence := map[string][]byte{}
@@ -836,6 +835,62 @@ func TestOfficeRejectsContradictoryPublicationEvidence(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// A member that this build does not know blocks recording but not its removal.
+func TestInterruptedEnableWithAnUnfamiliarMemberCanBeRemoved(t *testing.T) {
+	for name, extended := range map[string][]string{
+		"preparation": {"prepared.json"},
+		"reserve":     {".activation.revoking"},
+		"both":        {"prepared.json", ".activation.revoking"},
+	} {
+		for action, stop := range map[string]func(*Service) (Status, error){
+			"retry":  func(s *Service) (Status, error) { return s.RetryCleanup(t.Context()) },
+			"delete": func(s *Service) (Status, error) { return s.SetEnabled(t.Context(), false) },
+		} {
+			t.Run(name+"/"+action, func(t *testing.T) {
+				f := newFixture(t)
+				svc, root := f.service(t, recording.Claude, "cache")
+				f.job.install = errors.New("lost setup response")
+				if _, err := svc.SetEnabled(f.ctx, true); err == nil {
+					t.Fatal("expected interrupted startup")
+				}
+				f.job.install = nil
+				reserve := fmt.Sprintf("{\"generation\":%q,\"revoked\":true}\n", f.job.job.Generation)
+				if err := os.WriteFile(filepath.Join(root, ".activation.revoking"), []byte(reserve), 0o600); err != nil {
+					t.Fatal(err)
+				}
+				evidence := map[string]string{"prepared.json": "", ".activation.revoking": "", journalName: ""}
+				for file := range evidence {
+					path := filepath.Join(root, file)
+					data, err := os.ReadFile(path)
+					if err != nil {
+						t.Fatal(err)
+					}
+					if slices.Contains(extended, file) {
+						data = []byte(strings.TrimSuffix(string(data), "}\n") + ",\"other\":true}\n")
+						if err := os.WriteFile(path, data, 0o600); err != nil {
+							t.Fatal(err)
+						}
+					}
+					evidence[file] = string(data)
+				}
+				calls := len(f.job.calls)
+				if status, err := svc.SetEnabled(f.ctx, true); err == nil || status.Recording != Stopping || len(f.job.calls) != calls {
+					t.Errorf("enable = %+v, %v, job calls %v", status, err, f.job.calls[calls:])
+				}
+				for file, want := range evidence {
+					if got, err := os.ReadFile(filepath.Join(root, file)); err != nil || string(got) != want {
+						t.Errorf("enable changed %s: %q, %v", file, got, err)
+					}
+				}
+				if status, err := stop(svc); err != nil || status.Recording != Off {
+					t.Errorf("%s = %+v, %v", action, status, err)
+				}
+				requireNoOfficeFiles(t, root)
+			})
+		}
 	}
 }
 

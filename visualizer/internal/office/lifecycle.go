@@ -104,13 +104,9 @@ func (s *Service) RetryCleanup(ctx context.Context) (Status, error) {
 		if err != nil || journal.Generation == "" {
 			return errors.Join(err, errors.New("could not verify the pending Agent Crew cleanup"))
 		}
-		observed, err := s.cleanupEvidence(ctx, journal.Generation, false)
-		if err != nil {
-			return err
-		}
-		if observed.Active.Present() {
-			cfg := state.Config{Root: s.root, Generation: journal.Generation}
-			if err := state.CheckRecoverableOfficeActivation(ctx, cfg); err != nil {
+		// A stopping journal already carries the decision to delete.
+		if !journal.Stopping {
+			if _, err := s.cleanupEvidence(ctx, journal.Generation, false); err != nil {
 				return err
 			}
 		}
@@ -588,12 +584,21 @@ func (s *Service) removePrivateFile(name string, mode uint32) error {
 // removeInstallFiles removes the installation record and interrupted copies
 // whatever their mode. The directory is private and links are not followed.
 func (s *Service) removeInstallFiles() error {
+	if err := os.Remove(filepath.Join(s.root, bindingName)); err != nil && !errors.Is(err, os.ErrNotExist) {
+		return err
+	}
+	return s.removeInterruptedCopies()
+}
+
+// removeInterruptedCopies removes what publishFile leaves when it is killed.
+// The caller holds the switch lock.
+func (s *Service) removeInterruptedCopies() error {
 	entries, err := os.ReadDir(s.root)
 	if err != nil {
 		return errors.New("could not list the Agent Crew recording directory")
 	}
 	for _, entry := range entries {
-		if entry.Name() != bindingName && !strings.HasPrefix(entry.Name(), ".office-") {
+		if !strings.HasPrefix(entry.Name(), ".office-") {
 			continue
 		}
 		if err := os.Remove(filepath.Join(s.root, entry.Name())); err != nil {

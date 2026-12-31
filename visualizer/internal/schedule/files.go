@@ -31,7 +31,7 @@ func (s *Scheduler) withDirectory(ctx context.Context, create bool, missing, fn 
 	}
 	// Lock the existing directory itself. There is no per-job lock file to
 	// replace or delete while another invocation has it open.
-	unlock, err := lockDirectory(s.dir)
+	unlock, err := lockDirectory(ctx, s.dir)
 	if err != nil {
 		return err
 	}

@@ -541,7 +541,9 @@ function replayAt(cursor, stepping = 0n) {
 function step(delta) {
   if (!state.session) return;
   const latest = BigInt(state.session.through);
-  const point = BigInt(state.cursor ?? latest) + delta;
+  // The last rows can be hidden, so a step back starts from the event on show.
+  const shown = delta < 0n ? state.view?.activity.at(-1)?.sequence : undefined;
+  const point = BigInt(shown ?? state.cursor ?? latest) + delta;
   if (point >= 0n && point <= latest) replayAt(point, delta);
 }
 

@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"maps"
 	"os"
 	"path/filepath"
 	"strings"
@@ -1161,4 +1162,133 @@ func TestReserveStageProtectsMissingLifecycleLock(t *testing.T) {
 		t.Fatalf("scratch allowed replacing a missing lifecycle lock: %v", err)
 	}
 	assertFiles(t, root, stage)
+}
+
+// A reserve without its activation can still name the recordings to delete, but
+// only for a stopping request.
+func TestReserveWithoutActivationAllowsOnlyAStoppingRequest(t *testing.T) {
+	ctx := context.Background()
+	foreign := activation{Generation: strings.Repeat("c", 32), Revoked: true}
+	write := func(t *testing.T, root, name string, data []byte) {
+		t.Helper()
+		if err := os.WriteFile(filepath.Join(root, name), data, 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	remove := func(t *testing.T, root, name string) {
+		t.Helper()
+		if err := os.Remove(filepath.Join(root, name)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, test := range []struct {
+		name    string
+		change  func(t *testing.T, root, generation string)
+		allowed bool
+	}{
+		{"reserve", func(*testing.T, string, string) {}, true},
+		{"linked stage", func(t *testing.T, root, generation string) {
+			if err := os.Link(filepath.Join(root, revocationPendingName), filepath.Join(root, reserveStagePrefix+generation)); err != nil {
+				t.Fatal(err)
+			}
+		}, true},
+		{"partial stage", func(t *testing.T, root, generation string) {
+			remove(t, root, revocationPendingName)
+			write(t, root, reserveStagePrefix+generation, activationBytes(activation{Generation: generation, Revoked: true})[:35])
+		}, true},
+		{"foreign reserve", func(t *testing.T, root, _ string) {
+			write(t, root, revocationPendingName, activationBytes(foreign))
+		}, false},
+		{"damaged reserve", func(t *testing.T, root, _ string) { write(t, root, revocationPendingName, []byte("{")) }, false},
+		{"foreign stage", func(t *testing.T, root, _ string) {
+			write(t, root, reserveStagePrefix+foreign.Generation, nil)
+		}, false},
+		{"extra link", func(t *testing.T, root, _ string) {
+			if err := os.Link(filepath.Join(root, revocationPendingName), filepath.Join(root, "extra")); err != nil {
+				t.Fatal(err)
+			}
+		}, false},
+		{"preparation", func(t *testing.T, root, generation string) {
+			write(t, root, preparedName, activationBytes(activation{Generation: generation, Key: strings.Repeat("b", 64)}))
+		}, false},
+		{"preparation with an unfamiliar member", func(t *testing.T, root, generation string) {
+			write(t, root, preparedName, []byte(`{"generation":"`+generation+`","key":"`+strings.Repeat("b", 64)+`","other":true}`))
+		}, false},
+		{"pending", func(t *testing.T, root, _ string) { write(t, root, pendingName, nil) }, false},
+		{"deferred revocation", func(t *testing.T, root, generation string) {
+			write(t, root, deferredRevocationName, activationBytes(activation{Generation: generation, Key: strings.Repeat("b", 64)}))
+		}, false},
+		{"missing lifecycle lock", func(t *testing.T, root, _ string) { remove(t, root, lockName) }, false},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			root := disabledRoot(t)
+			config, err := activate(ctx, root)
+			if err != nil {
+				t.Fatal(err)
+			}
+			remove(t, root, activationName)
+			writeFixture(t, root, DatabaseName)
+			test.change(t, root, config.Generation)
+			before := readFiles(t, root)
+			if err := ReconcileOfficePreparation(ctx, root, config.Generation, false); err == nil {
+				t.Error("enabling accepted recordings without their activation")
+			}
+			if err := CheckOfficePreparation(ctx, root, config.Generation); err == nil {
+				t.Error("the check accepted recordings without their activation")
+			}
+			if err := ReconcileOfficePreparation(ctx, root, strings.Repeat("d", 32), true); err == nil {
+				t.Error("another generation was accepted")
+			}
+			if after := readFiles(t, root); !maps.Equal(after, before) {
+				t.Errorf("a refusal changed the files: %q, want %q", after, before)
+			}
+			err = ReconcileOfficePreparation(ctx, root, config.Generation, true)
+			if !test.allowed {
+				if err == nil {
+					t.Error("stopping accepted contradictory evidence")
+				}
+				if after := readFiles(t, root); !maps.Equal(after, before) {
+					t.Errorf("a refusal changed the files: %q, want %q", after, before)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatalf("stopping could not use the reserve: %v", err)
+			}
+			assertFiles(t, root, lockName, revocationPendingName, DatabaseName)
+			database := filepath.Join(root, DatabaseName)
+			target := writeFixture(t, t.TempDir(), "unrelated")
+			remove(t, root, DatabaseName)
+			if err := os.Symlink(target, database); err != nil {
+				t.Fatal(err)
+			}
+			if err := PurgeResidualIfInactive(ctx, root); err == nil {
+				t.Error("a linked database was accepted")
+			}
+			assertFiles(t, root, lockName, revocationPendingName, DatabaseName)
+			remove(t, root, DatabaseName)
+			writeFixture(t, root, DatabaseName)
+			if err := errors.Join(PurgeResidualIfInactive(ctx, root), RetireSetupRevocation(ctx, root, config.Generation)); err != nil {
+				t.Fatal(err)
+			}
+			assertFiles(t, root, lockName)
+		})
+	}
+}
+
+func readFiles(t *testing.T, root string) map[string]string {
+	t.Helper()
+	entries, err := os.ReadDir(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	files := map[string]string{}
+	for _, entry := range entries {
+		data, err := os.ReadFile(filepath.Join(root, entry.Name()))
+		if err != nil {
+			t.Fatal(err)
+		}
+		files[entry.Name()] = string(data)
+	}
+	return files
 }

@@ -25,6 +25,41 @@ func TestOfficeSavesAConfirmedPlan(t *testing.T) {
 	}
 }
 
+func TestPlanReceiptEndsWithItsRecording(t *testing.T) {
+	f := newFixture(t)
+	svc, _ := enabled(t, f, recording.Claude)
+	recordOfficeFixture(t, svc, f.ctx, "record")
+	plan := recording.Plan{Revision: 1, Steps: []recording.PlanStep{{Title: "Inspect Office state", Status: "pending"}}}
+	issue := func() string {
+		t.Helper()
+		token, err := svc.IssueClaudePlanReceipt(f.ctx, "record", "plan-call", plan)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return token
+	}
+	unused := issue()
+	for _, on := range []bool{false, true} {
+		if _, err := svc.SetEnabled(f.ctx, on); err != nil {
+			t.Fatal(err)
+		}
+	}
+	recordOfficeFixture(t, svc, f.ctx, "record")
+	id := requireCount(t, svc, f.ctx, 1)[0].ID
+	before, err := svc.Read(f.ctx, id, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	callHook(t, svc, f.ctx, claudePlanHook("record", unused, plan))
+	if view, err := svc.Read(f.ctx, id, nil); err != nil || view.Plan != nil || view.Through != before.Through {
+		t.Errorf("a receipt from the deleted recording was accepted: %+v %v", view, err)
+	}
+	callHook(t, svc, f.ctx, claudePlanHook("record", issue(), plan))
+	if view, err := svc.Read(f.ctx, id, nil); err != nil || view.Plan == nil || view.Through != before.Through+1 {
+		t.Errorf("a new receipt was refused: %+v %v", view, err)
+	}
+}
+
 // The suffix is the evidence of consent to save plan titles.
 func TestEveryJournalNamesThePlanTitleConsent(t *testing.T) {
 	f := newFixture(t)

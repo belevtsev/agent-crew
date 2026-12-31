@@ -159,7 +159,7 @@ Include `--balanced` in all three commands to set and verify the coordinator mod
 
 `architect` writes every plan in `coding-team` and `coding-teams`. Without the installed roles or access to its model, plan requests and changes at Standard or above in those skills stop before any edit. To continue, install the matching roles, restore access to the model or explicitly approve a substitute, then ask again.
 
-In a build from this checkout, Agent Crew needs `architect` for every plan, including a focused test-first fix, because a behavior change is at least Standard. Without it, the request is held before any edit.
+In a build from this checkout, Agent Crew needs `architect` for every plan, including a focused test-first fix, because a behavior change is at least Standard. If the native role is missing, the local Codex plugin with visualization first tries the built-in agent with `architect`'s model and effort. If the client refuses or cannot set them, it holds the request until you approve the settings that would apply. Every other build holds the request before any edit.
 
 ### Published v2.3.0 workflows
 
