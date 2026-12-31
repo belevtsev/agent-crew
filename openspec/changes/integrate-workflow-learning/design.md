@@ -14,7 +14,9 @@ Help participating Codex and Claude Code sessions recognize a previous mistake, 
 
 Use the existing intake and verification checkpoints. Look up only after the goal and scope are known. Capture minimal observed facts, correlate later corrections and keep expected red tests separate.
 
-Use the same approval rules on both clients. Evaluation drafts flow to a segregated queue outside the scored workspace. Give specialists relevant checks while preserving independent judgment.
+Use the same explicit project opt-in and approval rules on both clients. Give specialists relevant checks while preserving independent judgment. Write permitted feedback only in enabled, writable sessions. A regression proposal needs a verified repair and unaffected control. It grants no permission to change the checkout.
+
+After grading, the evaluator can send sanitized observations to an isolated queue only if the original project is identified, explicitly enabled and permitted to retain that data. Apply [the project draft deadline](../../evaluations-and-failure-prevention/stories/AC-06-05.md) without altering reports or receipts. Verify storage isolation here. [AC-14-03](../../evaluations-and-failure-prevention/stories/AC-14-03.md) owns the later cross-condition replay.
 
 ## Risks / Trade-offs
 

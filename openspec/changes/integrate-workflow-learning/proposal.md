@@ -15,6 +15,7 @@ Useful failures can vanish after a successful repair. Agents need timely checks 
 - [Link recovery and verify the save](../../evaluations-and-failure-prevention/stories/AC-13-05.md).
 - [Quarantine evaluation observations](../../evaluations-and-failure-prevention/stories/AC-13-06.md).
 - [Preserve independent handoffs](../../evaluations-and-failure-prevention/stories/AC-13-07.md).
+- [Propose a regression test for a verified correction](../../evaluations-and-failure-prevention/stories/AC-13-08.md).
 
 ## Capabilities
 

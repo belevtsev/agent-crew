@@ -15,15 +15,15 @@
 
 [Story](../../evaluations-and-failure-prevention/stories/AC-02-02.md) · [Scenarios](specs/benchmark-cases/spec.md#requirement-ac-02-02-keep-related-fixes-together) · After AC-02-01
 
-- [ ] 2.1 Assign related issues, variants, replays and equivalent source patches to one family before recording a frozen split. Screen prompts and visible files for solution material.
-- [ ] 2.2 Place two renamed variants on opposite sides and include an answer in a visible fixture. Verify rejection, then admit a clean unrelated holdout.
+- [ ] 2.1 Register calibration, rehearsal, demonstration and tuning families together. Trace issue lineage, common source patches and related variants before freezing independent measurement families. Screen prompt and visible files for answers.
+- [ ] 2.2 Reject a renamed retry, the worked count example with different list sizes, a duplicate historical patch and an exposed answer. Admit an independent case with the same risk and broad topic.
 
 ## 3. AC-02-03 Add synthetic counting and retry controls
 
-[Story](../../evaluations-and-failure-prevention/stories/AC-02-03.md) · [Scenarios](specs/benchmark-cases/spec.md#requirement-ac-02-03-add-synthetic-counting-and-retry-controls) · After AC-02-01
+[Story](../../evaluations-and-failure-prevention/stories/AC-02-03.md) · [Scenarios](specs/benchmark-cases/spec.md#requirement-ac-02-03-add-synthetic-counting-and-retry-controls) · After AC-02-02
 
-- [ ] 3.1 Register the Standard count fixture and a Critical order store with retry after a lost reply. Add independent checks for changed amounts, intervening orders and distinct request keys.
-- [ ] 3.2 Confirm original failure and two valid repairs. Reject counting groups, hard-coded example outputs and a repair that suppresses every new order.
+- [ ] 3.1 Register the nested count fixture and lost-reply order store as offline calibration only. Check changed amounts, intervening orders and independent keys. Reserve different issue families for the scored Standard and Critical tasks.
+- [ ] 3.2 Confirm baseline failures, two valid repairs and plausible bad solutions for both controls. Reject any schedule that treats either rehearsal or a derived variant as an independent measured task.
 
 ## 4. AC-02-04 Qualify a public historical task
 
@@ -50,5 +50,5 @@
 
 [Story](../../evaluations-and-failure-prevention/stories/AC-02-07.md) · [Scenarios](specs/benchmark-cases/spec.md#requirement-ac-02-07-check-pilot-coverage-by-risk-and-source) · After AC-02-06
 
-- [ ] 7.1 Build the offline coverage matrix for Simple documentation, Standard counts, Complex cross-module behavior and Critical retry. Map sources from reviewed cases and keep any missing case explicit.
-- [ ] 7.2 Run the matrix with a synthetic Simple edit and a cross-module fixture, then omit the real private or public record. Verify the gap blocks a claim of full coverage.
+- [ ] 7.1 Build the four-risk coverage matrix using independently sourced public, private and synthetic holdouts. Record verified family provenance and grader controls separately from the known counting and retry examples.
+- [ ] 7.2 Reject reused rehearsal families and a behavior change mislabeled Simple. Omit each real source in turn and inspect the coverage gap. An offline placeholder cannot qualify a measured slot.

@@ -22,7 +22,7 @@ The case register SHALL require an unambiguous, reproducible baseline, declared 
 
 ### Requirement: AC-02-02 Keep related fixes together
 
-The benchmark SHALL exclude solution material from visible inputs and keep each issue family in exactly one tuning or measurement partition.
+Each issue family SHALL belong to a single partition. A task previously used as a worked example, grader rehearsal or tuning case and its variants SHALL be excluded from measured comparisons. Visible inputs SHALL exclude solution material.
 
 #### Scenario: Related variant
 
@@ -38,6 +38,11 @@ The benchmark SHALL exclude solution material from visible inputs and keep each 
 
 - **WHEN** a reference patch, target answer or solution history is reachable from the task
 - **THEN** the case remains ineligible until a clean snapshot is supplied
+
+#### Scenario: New inputs do not create independence
+
+- **WHEN** a calibration fixture is reworded, supplied new data or assigned a new case ID
+- **THEN** it remains in its original family and cannot fill a measured slot or support a transfer claim
 
 ### Requirement: AC-02-03 Add synthetic counting and retry controls
 
@@ -57,6 +62,11 @@ Synthetic cases SHALL exercise both the intended fix and an unaffected behavior 
 
 - **WHEN** a solution returns the number of groups
 - **THEN** the case catches mixed group sizes and still checks the empty input
+
+#### Scenario: Calibration evidence stays separate
+
+- **WHEN** a rehearsed correction is replayed for regression coverage
+- **THEN** it contributes to grader validation only and adds no measured attempts or independent families
 
 ### Requirement: AC-02-04 Qualify a public historical task
 
@@ -113,3 +123,8 @@ The pilot register SHALL distinguish all four risk levels and public, private an
 
 - **WHEN** a proposed Simple edit changes executable behavior
 - **THEN** the maintainer must reclassify or replace it before freezing that slot
+
+#### Scenario: Missing independent family
+
+- **WHEN** the only candidate for a measured slot is related to a worked example
+- **THEN** the slot is held, its gap is reported and no paid attempt can use it as a substitute

@@ -12,7 +12,7 @@ Give operators a durable count of every started session and a reconciled per-cli
 
 ## Decisions
 
-Use a dedicated SQLite ledger keyed by pilot, schedule version, slot and launch ID. Reserve under a short transaction before spawning. Reconcile ambiguous dispatches explicitly.
+Use a dedicated SQLite ledger keyed by pilot, schedule version, slot and launch ID. For pilot starts, check a current readiness decision and separate stage approval against that identity. C04 exercises this contract with simulated decisions. Real pilot dispatch stays closed until [AC-14-07](../../evaluations-and-failure-prevention/stories/AC-14-07.md) supplies the evidence. Reserve under a short transaction before spawning. Reconcile ambiguous dispatches explicitly.
 
 Use exact arithmetic, a pinned price table and monotonic elapsed time. Keep Codex credits separate from estimated Claude API dollars. Treat provider enforcement separately from local launch controls.
 

@@ -91,6 +91,11 @@ Only a separately human-approved generalized lesson and synthetic example SHALL 
 - **WHEN** someone edits approved shared text or its destination
 - **THEN** the changed version remains unavailable until a fresh human decision
 
+#### Scenario: Recipient has not opted in
+
+- **WHEN** a human-approved general lesson names a destination whose owner has not enabled learning
+- **THEN** no guidance is delivered and the shared approval cannot enable the receiving project
+
 ### Requirement: AC-07-06 Rank eligible local matches
 
 Lookup SHALL return only current, authorized, applicable advice within a bounded result and abstain on incompatible or conflicting evidence.
@@ -112,7 +117,7 @@ Lookup SHALL return only current, authorized, applicable advice within a bounded
 
 ### Requirement: AC-07-07 Withdraw or supersede advice
 
-Revoked, rejected, expired, stale and superseded advice SHALL be withheld even after prior selection. Revalidation SHALL require current evidence.
+Rejected, expired, revoked, stale or superseded advice SHALL be withheld even after selection. A harmful-source withdrawal SHALL also block all affected derivatives and pending deliveries. Revalidation SHALL require current evidence and fresh decisions for each intended use.
 
 #### Scenario: Withdrawal during handoff
 
@@ -123,3 +128,71 @@ Revoked, rejected, expired, stale and superseded advice SHALL be withheld even a
 
 - **WHEN** the current approval or contract cannot be verified
 - **THEN** the old result is withheld until authority and applicability are re-established
+
+#### Scenario: Source found harmful
+
+- **WHEN** a maintainer withdraws a harmful local rule after two general versions have been approved for other projects
+- **THEN** the affected versions, cached advice and pending deliveries are blocked before reuse, with no disclosure of the source or impact on unrelated rules
+
+#### Scenario: Private deletion is a separate action
+
+- **WHEN** an owner deletes private records without reporting harm
+- **THEN** the owner is shown independently approved shared copies and their separate withdrawal control, private links are erased and no previous harm hold is undone
+
+#### Scenario: Reconsider a withdrawn rule
+
+- **WHEN** corrected wording or new evidence is available
+- **THEN** earlier approvals do not restore a withdrawn version and each replacement requires the applicable fresh review
+
+### Requirement: AC-07-08 Review pending lessons across sessions
+
+Authorized reviewers SHALL be able to inspect pending lessons and record decisions for the current version under the existing risk policy. Review SHALL preserve the original evidence, deadline and independence requirements. No pending item SHALL enter ordinary guidance.
+
+#### Scenario: Resume a pending review
+
+- **WHEN** an owner opens an enabled project’s queue in a later session
+- **THEN** only authorized records for that project appear, with their current version, risk, conditions, permitted evidence, missing decisions and expiry time
+
+#### Scenario: Route decisions by risk
+
+- **WHEN** a routine, Complex or Critical draft is submitted for review
+- **THEN** the queue requires an independent executable check, two distinct independent agents, or an explicit human decision respectively, without scheduling unauthorized inference
+
+#### Scenario: Resolve conflicting decisions
+
+- **WHEN** the two Complex reviewers disagree on the same version
+- **THEN** the draft remains withheld until an authorized person records a resolution with complete evidence and a reason
+
+#### Scenario: Reject or edit a proposal
+
+- **WHEN** a reviewer rejects a revision or the author changes its substance
+- **THEN** the rejected revision stays unavailable and any replacement requires a fresh review without inheriting votes
+
+#### Scenario: Decision arrives too late
+
+- **WHEN** consent changes, the draft expires or the active version changes after inspection
+- **THEN** the submitted decision cannot approve the stale view or extend the deadline
+
+### Requirement: AC-07-09 Track whether a lesson helped or caused harm
+
+In an enabled project, feedback SHALL attribute relevance, observed application and outcome separately to a lesson version. Unknown evidence SHALL stay unknown. Harm reports SHALL trigger review without changing approval or audience automatically. Scored pilot activity SHALL remain separate.
+
+#### Scenario: Verified helpful action
+
+- **WHEN** a delivered check is observed and independent evidence shows it caught the targeted mistake
+- **THEN** the receiving project records the version, relevance, observed use and supported outcome once, even after replay
+
+#### Scenario: Ignored or unobserved suggestion
+
+- **WHEN** a task passes after delivery without observable use or the agent correctly ignores an irrelevant rule
+- **THEN** the result distinguishes unknown use from deliberate abstention and credits neither as a prevented error
+
+#### Scenario: Harm prompts reassessment
+
+- **WHEN** evidence indicates that using a lesson introduced a new defect
+- **THEN** the receiving project withholds that version pending review, records the reason privately and requires an authorized decision before wider withdrawal or renewed use
+
+#### Scenario: No implicit feedback channel
+
+- **WHEN** learning is off, the task is read-only or a scored trial completes
+- **THEN** no project feedback is written, and trial observations stay confined to authorized evaluation evidence

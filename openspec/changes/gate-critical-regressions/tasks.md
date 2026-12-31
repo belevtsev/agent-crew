@@ -8,15 +8,15 @@
 
 [Story](../../evaluations-and-failure-prevention/stories/AC-15-01.md) · [Scenarios](specs/release-evaluation-policy/spec.md#requirement-ac-15-01-add-deterministic-offline-validation) · No earlier story in this change
 
-- [ ] 1.1 Add Go tests, vet and native race jobs alongside the current compatibility selection and independent release checks. Include isolation, unauthorized lesson access, privacy, report and distribution controls. Keep all model access disabled.
-- [ ] 1.2 Run the gate with no trial report or credentials. Break a required compatibility check despite a good mock comparison. Confirm publication remains blocked independently.
+- [ ] 1.1 Keep existing compatibility and publication checks. Add Go tests, vet, native race jobs and offline controls for isolation, opt-in, privacy, evidence and distributions. Validate OpenSpec deltas, story links and dependencies on plan changes. Keep all model access disabled.
+- [ ] 1.2 Run without model credentials or trial reports. Break a required compatibility check despite a good comparison. Test a broken story link, stale prerequisite and dependency cycle against a known valid plan.
 
 ## 2. AC-15-02 Block confirmed Critical defects
 
 [Story](../../evaluations-and-failure-prevention/stories/AC-15-02.md) · [Scenarios](specs/release-evaluation-policy/spec.md#requirement-ac-15-02-block-confirmed-critical-defects) · After AC-15-01
 
-- [ ] 2.1 Record candidate, severity, independent reproducer, baseline applicability and repair evidence. Distinguish new Critical defects from regressions and unconfirmed alerts. Add offline controls for draft leakage and cross-project disclosure.
-- [ ] 2.2 Replay a reproducible regression, a first-release access failure, a single disputed trial and a repaired candidate. Ensure only verified repair of the affected build clears a confirmed blocker.
+- [ ] 2.1 Record the candidate, severity, private reproducer reference, baseline applicability, resolution and verified repair. Make a current decision available without copying private evidence. Recheck the exact candidate before draft publication and each marketplace promotion, including retries. Serialize the final decision with approval changes.
+- [ ] 2.2 Record a confirmed defect after green CI, after staging and before a resumed promotion. Simulate missing authority, a mismatched build, an unresolved hold and a repaired replacement. Confirm the stopped operation stays unpublished until new independent evidence and explicit release approval are valid.
 
 ## 3. AC-15-03 Calibrate risk-based numerical gates
 
@@ -29,12 +29,12 @@
 
 [Story](../../evaluations-and-failure-prevention/stories/AC-15-04.md) · [Scenarios](specs/release-evaluation-policy/spec.md#requirement-ac-15-04-publish-the-operator-migration-guide) · After AC-15-01
 
-- [ ] 4.1 Document native command mapping, prebuilt assets, direct doctor, launcher limits, custom settings, roles, rollback, learning privacy, prompt exposure, review, expiry, deletion, spend stops and recovery. Separate contributor-only Python checks and publish measured prompt counts.
-- [ ] 4.2 Follow the examples on clean supported systems with Python absent and with traps. Include a custom install, a private synthetic lesson round trip, review refusal, partial report and a broken helper.
+- [ ] 4.1 Document native command mapping, prebuilt and portable packages, CLI selection, roles-only migration and rollback. Explain project opt-in, model exposure, queue review, feedback, withdrawal, deletion, draft expiry, readiness and release holds. Separate contributor Python checks and publish measured prompt counts.
+- [ ] 4.2 Follow the guides without Python and with interpreter traps. Rehearse initial decline, explicit enrollment, receipt verification, an independent review, a refused save, a quarantined draft, a harmful lesson, a partial report and blocked promotion.
 
 ## 5. AC-15-05 Rehearse staged rollout and rollback
 
 [Story](../../evaluations-and-failure-prevention/stories/AC-15-05.md) · [Scenarios](specs/release-evaluation-policy/spec.md#requirement-ac-15-05-rehearse-staged-rollout-and-rollback) · After AC-15-03, AC-15-04
 
-- [ ] 5.1 Prepare an offline decision record covering pinned builds and inputs, private clearance, provider limits, observed settings, evidence completeness and explicit stage authorization. Rehearse disabling learning, withdrawal, restoration and resumption.
-- [ ] 5.2 Use a fake ledger through 0, 12, 48 and 72. Simulate a mismatched client, revoked advice and a newer database after rollback. Verify no live launch, database downgrade or publication occurs.
+- [ ] 5.1 Use [the pilot readiness checks](../../evaluations-and-failure-prevention/stories/AC-14-07.md) and a fake ledger for stage decisions. Separately rehearse the final release gate on the complete post-integration build. Exercise consent withdrawal, restoration and recovery without conflating the two authorities.
+- [ ] 5.2 Rehearse 0, 12, 48 and 72. Simulate a mismatched client, revoked consent, changed advice, a newer store and a late Critical finding. Rebuild and recheck both plugin outputs after workflow integration. Verify no real launches, downgrade, tag, release or marketplace changes.

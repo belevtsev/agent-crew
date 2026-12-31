@@ -36,7 +36,7 @@ The grader SHALL restrict the entire candidate to the declared change surface an
 
 ### Requirement: AC-01-03 Separate completion from behavior
 
-The report SHALL keep completion, behavioral correctness, workflow compliance and usage coverage separate. Only confirmed completion with a passing shared grade counts as a task success.
+The report SHALL separate completion, correctness, workflow and usage. A success requires verified completion and a passing shared grade. A confirmed client timeout under matched conditions SHALL count as a failed attempt. Missing essential execution evidence, unmatched settings or a failed harness SHALL yield an incomplete observation.
 
 #### Scenario: Completed with missing usage
 
@@ -46,12 +46,17 @@ The report SHALL keep completion, behavioral correctness, workflow compliance an
 #### Scenario: Interrupted despite working files
 
 - **WHEN** a timeout leaves a candidate that passes the independent checks
-- **THEN** the patch result is retained and the attempt cannot count as a completed success
+- **THEN** the patch result is retained and a confirmed client deadline under the matched policy counts as a failed attempt even if those files pass
 
 #### Scenario: Missing grade
 
 - **WHEN** an agent claims success without a protected result for the final digest
 - **THEN** the grade remains unverified and cannot establish a win
+
+#### Scenario: Unverified timeout source
+
+- **WHEN** the recorder stops before the client outcome or effective deadline can be established
+- **THEN** the result is incomplete, the attempt record is preserved and the ledger still reconciles any launch and charge
 
 ### Requirement: AC-01-04 Score workflow obligations separately
 

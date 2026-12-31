@@ -8,17 +8,27 @@ Install, preview, check and restore a matching executable and client files witho
 
 ### Requirement: AC-08-01 Resolve the installation plan
 
-The native command SHALL preserve supported installation choices and resolve every destination before changing a selected profile.
+The native command SHALL preserve supported installation choices and validate all destinations before changes. Codex roles-only setup SHALL retire previously managed loose skills on migration, preserve personal files and leave Claude untouched whether the target is explicit or inferred.
 
 #### Scenario: Roles only
 
-- **WHEN** a user requests roles-only setup without an explicit client
-- **THEN** Codex roles are selected and no skills or Claude files are changed
+- **WHEN** a user requests roles-only setup on a clean profile without an explicit client
+- **THEN** the plan selects Codex, installs the matching roles and native CLI and leaves skills and Claude files untouched
 
 #### Scenario: Invalid combination
 
 - **WHEN** a request combines incompatible operations or resolves to an unsafe destination
 - **THEN** the command identifies the conflict without creating a transaction
+
+#### Scenario: Standalone to plugin preview
+
+- **WHEN** a standalone profile with managed skills and personal additions requests a roles-only preview with or without an explicit Codex target
+- **THEN** both previews list exactly the managed skill retirements, preserve personal files and leave both profiles and receipts unchanged
+
+#### Scenario: Locally edited managed skill
+
+- **WHEN** a managed skill has changed since the recorded installation
+- **THEN** migration reports the conflict and makes no changes unless replacement is explicitly authorized, in which case the local content is backed up before retirement
 
 ### Requirement: AC-08-02 Preserve customized Codex TOML
 
@@ -99,3 +109,27 @@ Rollback SHALL restore only the selected verified installation and preserve othe
 
 - **WHEN** a supported pre-native receipt has verified backup data
 - **THEN** the recorded prior files are restored without requiring that release to supply a Go executable
+
+#### Scenario: Restore a standalone installation
+
+- **WHEN** an implicit or explicit Codex roles-only migration removes previously managed standalone skills and the owner later requests a Codex rollback
+- **THEN** the plugin setup had no duplicate managed skills, and rollback restores original bytes, modes, CLI references and receipts while preserving personal additions and the other client
+
+### Requirement: AC-08-07 Define the shared installation payload and catalog
+
+Installation and offline diagnosis SHALL derive expected files, role assignments and profile defaults from the same validated versioned data. Missing or inconsistent data SHALL prevent installation and a clean diagnostic result. The contract SHALL be testable before release assembly.
+
+#### Scenario: One catalog for both consumers
+
+- **WHEN** a balanced or premium payload is opened for either client
+- **THEN** the installation plan and diagnostic reader agree on release, managed paths and all 14 native roles without downloading anything
+
+#### Scenario: Incomplete or conflicting metadata
+
+- **WHEN** a catalog is missing an assignment, repeats a destination, has a broken digest or uses an unsupported schema
+- **THEN** the plan stops before writes and diagnostics report unavailable or invalid data without substituting another release
+
+#### Scenario: Data only
+
+- **WHEN** an input contains an embedded executable copy, protected answer or local user state
+- **THEN** the payload is refused and no client profile is changed

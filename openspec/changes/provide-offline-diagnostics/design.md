@@ -12,7 +12,7 @@ Provide offline diagnosis from a single file and keep optional native MCP probes
 
 ## Decisions
 
-Use an embedded catalog and a read-only profile reader. Do not call installation, migration, recovery, network or client startup from the default scan.
+Use the [C08 catalog contract and representative fixture](../../evaluations-and-failure-prevention/stories/AC-08-07.md) with a read-only profile reader. C12 later verifies the same behavior on every production artifact. Do not call installation, migration, recovery, network or client startup from the default scan.
 
 Keep explicit probes in a separate path. Report known finding codes, redact sensitive data and distinguish an unverified result from a healthy configuration.
 

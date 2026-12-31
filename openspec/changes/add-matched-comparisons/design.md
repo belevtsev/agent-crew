@@ -22,7 +22,7 @@ Version or setting drift can invalidate a pair. Save partial evidence outside th
 
 ## Migration Plan
 
-Expose plan, preflight, replay, check and report paths first. Bind live execution to a separate explicit approval. Quarantine reports from a changed experiment and create a new manifest for future data.
+Expose plan, preflight, replay, check and report paths first. Test a readiness interface using fixtures. Require a valid [C14 readiness decision](../../evaluations-and-failure-prevention/stories/AC-14-07.md) plus separate live approval before dispatch. This operation depends on the later evidence while C05 itself closes entirely offline. Quarantine reports from a changed experiment and create a new manifest for future data.
 
 ## Exit evidence
 

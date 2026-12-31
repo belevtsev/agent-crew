@@ -8,8 +8,8 @@
 
 [Story](../../evaluations-and-failure-prevention/stories/AC-06-01.md) · [Scenarios](specs/project-lesson-storage/spec.md#requirement-ac-06-01-enable-learning-for-a-verified-project) · No earlier story in this change
 
-- [ ] 1.1 Add owner-controlled enable and read-only status operations. Bind an opaque local project ID to verified repository identity and approved physical roots outside the checkout.
-- [ ] 1.2 Start with learning off in both clients. Enable one root, verify a related worktree explicitly, then try a namesake clone, changed root, redirected path and checked-in opt-in file.
+- [ ] 1.1 Define owner-controlled project registration and read-only status. Bind consent to an opaque project ID and verified physical roots outside Git. Keep public enrollment off until the disclosure and confirmation flow in AC-06-07 is present.
+- [ ] 1.2 Check both clients before and after a simulated owner decision. Try setup, upgrade, a role prompt, pilot authorization, a namesake clone, redirected roots and checked-in consent. None can opt in. Confirm a second verified worktree separately.
 
 ## 2. AC-06-02 Isolate and migrate local state
 
@@ -36,12 +36,19 @@
 
 [Story](../../evaluations-and-failure-prevention/stories/AC-06-05.md) · [Scenarios](specs/project-lesson-storage/spec.md#requirement-ac-06-05-expire-unapproved-drafts-after-30-days) · After AC-06-04
 
-- [ ] 5.1 Track the last substantive edit in UTC. Enforce expiry on review, approval and lookup at 30 elapsed days. Prune only on a permitted write or explicit cleanup, including a dormant project.
-- [ ] 5.2 Freeze time just before, exactly at and just after expiry. Repeat a save, read and review attempt, then change substantive content in a separate live draft. Verify approved lessons persist.
+- [ ] 5.1 Use elapsed UTC time and the last accepted substantive edit. Check expiry atomically before any revision, repair link, review or delivery. Apply the same check to all draft stores. Prune on a permitted write or explicit maintenance.
+- [ ] 5.2 Race edits with expiry. Exercise late, duplicated and out-of-order corrections just before, exactly at and after day 30, including an expired record awaiting cleanup. Verify approved versions and separate accounting records survive.
 
 ## 6. AC-06-06 Disable and delete independently
 
 [Story](../../evaluations-and-failure-prevention/stories/AC-06-06.md) · [Scenarios](specs/project-lesson-storage/spec.md#requirement-ac-06-06-disable-and-delete-independently) · After AC-06-03, AC-06-05
 
-- [ ] 6.1 Separate disable, explicit cleanup and owner-confirmed project deletion. Recheck consent before each read and commit. Remove the selected project’s drafts, records, local copies and managed backups on deletion.
-- [ ] 6.2 Disable between lookup and save and verify the save fails. Restore consent and confirm retained history. Delete one test project and inspect the second project, shared catalog, installer, office and ledger.
+- [ ] 6.1 Keep owner controls available while disabled. Invalidate pending operations when consent changes. Recheck project identity and current consent before reading advice, delivering text or committing learning data. Delete the selected private library, queued records, caches and managed backups on separate confirmation.
+- [ ] 6.2 Disable between selection and delivery and during a write. Re-enable explicitly and replay an older request. Delete one project and verify isolation of another project, separately approved shared versions, pilot receipts, installation state and office records.
+
+## 7. AC-06-07 Confirm project learning before first use
+
+[Story](../../evaluations-and-failure-prevention/stories/AC-06-07.md) · [Scenarios](specs/project-lesson-storage/spec.md#requirement-ac-06-07-confirm-project-learning-before-first-use) · After AC-06-06
+
+- [ ] 7.1 Expose a separate owner action that previews the verified identity, roots, participating clients, stored fields and location, retention, automatic capture and lookup, possible prompt exposure, sharing safeguards and removal controls. Commit only an explicit confirmation of that exact scope.
+- [ ] 7.2 Rehearse acceptance, decline, cancellation, noninteractive use without consent, changed roots during confirmation and re-enrollment. Check both clients, a second project and all state paths for unintended effects.

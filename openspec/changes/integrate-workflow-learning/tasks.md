@@ -8,8 +8,8 @@
 
 [Story](../../evaluations-and-failure-prevention/stories/AC-13-01.md) · [Scenarios](specs/workflow-learning/spec.md#requirement-ac-13-01-check-project-and-helper-availability) · No earlier story in this change
 
-- [ ] 1.1 Resolve the owner-approved executable by identity, platform and version. Check project consent and task permissions before reading or writing. Handle a configured external CLI for lightweight Claude without installing one.
-- [ ] 1.2 Replay disabled, mismatched, unavailable and trusted cases on each client. Check no downloads, scope changes, visualizer dependency or writes on a read-only request.
+- [ ] 1.1 Resolve a verified CLI, including any separately configured lightweight Claude installation. Check consent outside Git and current scope at each operation. Prevent the coordinator from enabling the project, expanding approved roots or authorizing its own reviews.
+- [ ] 1.2 Replay disabled, unavailable, untrusted, read-only and enabled sessions on each client. Verify no lookup, draft, feedback, lesson text in prompts or download on an unregistered project. Revoke consent during work and repeat.
 
 ## 2. AC-13-02 Retrieve at intake by risk
 
@@ -43,12 +43,19 @@
 
 [Story](../../evaluations-and-failure-prevention/stories/AC-13-06.md) · [Scenarios](specs/workflow-learning/spec.md#requirement-ac-13-06-quarantine-evaluation-observations) · After AC-13-05
 
-- [ ] 6.1 Route permitted evaluator observations to a separate private draft queue after grading. Filter protected answers and ensure the queue is outside the workspace, report, live project catalog and frozen experiment.
-- [ ] 6.2 Save a synthetic evaluation failure, approve it during a replay and inspect subsequent main and retrieval attempts. Verify neither can see the newly approved advice.
+- [ ] 6.1 Route authorized, sanitized incidents to a separate owner-controlled queue after grading. Resolve consent from the registered source project outside the scored session. Require explicit permission to retain the case’s data. Apply the same consent, review, deletion and expiry rules without exposing hidden answers.
+- [ ] 6.2 Inspect the queue and its isolation with simulated records only. Test no consent, mid-save disable, replay, day-30 expiry and cleanup without losing spending receipts. Keep the cross-condition replay in [AC-14-03](../../evaluations-and-failure-prevention/stories/AC-14-03.md).
 
 ## 7. AC-13-07 Preserve independent handoffs
 
 [Story](../../evaluations-and-failure-prevention/stories/AC-13-07.md) · [Scenarios](specs/workflow-learning/spec.md#requirement-ac-13-07-preserve-independent-handoffs) · After AC-13-03, AC-13-05, AC-13-06
 
-- [ ] 7.1 Keep the entry text short and put eligibility details in one reference. Pass only applicable checks, exclude prior verdicts and enforce existing role restrictions. Record why each shipped instruction is needed and what it replaces.
-- [ ] 7.2 Render both clients and the lightweight variant. Check prompt budgets and the repository instruction suite. Replay a suggestion that conflicts with local guidance or asks for broader access.
+- [ ] 7.1 Pass relevant checks without reviewer verdicts. Wire permitted post-task observations to AC-07-09 and keep feedback outside read-only and scored sessions. Record why each shipped instruction is needed and what wording it replaces.
+- [ ] 7.2 Render both clients and the lightweight variant. Check prompt budgets and repository instruction tests. Replay conflicting guidance, a harmful result, missing use evidence and disabled feedback on a read-only task.
+
+## 8. AC-13-08 Propose a regression test for a verified correction
+
+[Story](../../evaluations-and-failure-prevention/stories/AC-13-08.md) · [Scenarios](specs/workflow-learning/spec.md#requirement-ac-13-08-propose-a-regression-test-for-a-verified-correction) · After AC-13-05, AC-13-07
+
+- [ ] 8.1 Offer a scoped proposal only for an eligible, verified repair. Describe the failing candidate, passing successor, minimal permitted reproducer, expected result, unaffected control and proposed test location. Deduplicate by failure and check identity. Keep protected material private.
+- [ ] 8.2 Use a recorded failure and repair, then try an existing test, missing evidence, a protected-only input, a read-only task and disabled learning. Confirm the proposal creates no file, ticket, commit, publication or new model call.

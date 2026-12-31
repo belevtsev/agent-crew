@@ -8,8 +8,8 @@
 
 [Story](../../evaluations-and-failure-prevention/stories/AC-09-01.md) · [Scenarios](specs/offline-diagnostics/spec.md#requirement-ac-09-01-run-the-downloaded-doctor-offline) · No earlier story in this change
 
-- [ ] 1.1 Route the standalone doctor flag to embedded role and skill metadata. Support explicit targets, auto-detection, redirected homes and balanced checks independently of installer state.
-- [ ] 1.2 Use an empty disposable home with a read-only state path, no archive, no Python, denied network and client traps. Compare all relevant paths before and after diagnosis.
+- [ ] 1.1 Use the [shared catalog reader](../../evaluations-and-failure-prevention/stories/AC-08-07.md) and its embedded fixture for standalone doctor. Support explicit targets, auto-detection, redirected homes and balanced checks independently of installer state or the final platform packages.
+- [ ] 1.2 Use an empty disposable home, read-only state path, no archive, no Python, denied network and client traps. Verify the C08 reference catalog and an invalid alternative. Compare profiles and state paths before and after diagnosis.
 
 ## 2. AC-09-02 Preserve profile findings and exit codes
 

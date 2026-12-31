@@ -12,9 +12,15 @@ Keep release checks deterministic, block confirmed Critical defects and introduc
 
 ## Decisions
 
-Run reproducible offline checks independently of paid trials. Link each confirmed Critical failure to a reproducer and verified repair. Keep unconfirmed reports explicitly incomplete.
+Run reproducible offline checks independently of paid trials. Link each confirmed Critical failure to a reproducer and verified repair. Keep suspected Critical findings under investigation. Retain measured outcomes, including verified timeouts, when the matched observations are complete.
 
 Define tolerable loss, minimum useful gain, power and sample size by risk before fresh held-out measurements. Prefer quality and repeatability for high risk, then cost and speed for routine work at adequate quality.
+
+### Final promotion decision
+
+Keep the detailed reproducer private. Publish only the minimum approved decision metadata to the release check, bound to the candidate commit, version, complete inventory and predecessor. A confirmed Critical issue places that candidate on hold immediately. A new verified repair requires its own checks and approval. An inconclusive pilot alone cannot clear or create a confirmed finding.
+
+After C13 and C14 change shipped inputs, rebuild and check the exact final artifacts. In the [publication workflow](../../../.github/workflows/release.yml), read the current decision immediately before draft promotion and before each marketplace update, including resumed attempts. Coordinate changes to the decision and promotion so stale authorizations cannot win a race. If confirmation fails or a hold appears, stop unpublished work, preserve the evidence and report any already public state. No pilot result can replace existing release requirements.
 
 ## Risks / Trade-offs
 

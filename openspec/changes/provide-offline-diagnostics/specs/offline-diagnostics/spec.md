@@ -20,6 +20,11 @@ The default doctor SHALL operate from the native executable alone without networ
 - **WHEN** doctor is combined with installation, bundle, check or rollback flags
 - **THEN** the command exits with a usage finding and takes no action
 
+#### Scenario: Catalog unavailable before installation
+
+- **WHEN** the embedded catalog is incomplete or incompatible
+- **THEN** the scan reports a nonzero incomplete result without fetching a replacement, starting a client or writing installer state
+
 ### Requirement: AC-09-02 Preserve profile findings and exit codes
 
 Diagnostics SHALL preserve meaningful findings and distinguish configured values from actual session behavior. Clean scans SHALL exit zero and findings, incomplete checks or invalid flags SHALL exit one.

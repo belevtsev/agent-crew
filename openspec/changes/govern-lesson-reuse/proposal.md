@@ -15,6 +15,8 @@ An attractive but wrong lesson can turn one mistake into many. A code review alo
 - [Share a reviewed general example](../../evaluations-and-failure-prevention/stories/AC-07-05.md).
 - [Rank eligible local matches](../../evaluations-and-failure-prevention/stories/AC-07-06.md).
 - [Withdraw or supersede advice](../../evaluations-and-failure-prevention/stories/AC-07-07.md).
+- [Review pending lessons across sessions](../../evaluations-and-failure-prevention/stories/AC-07-08.md).
+- [Track whether a lesson helped or caused harm](../../evaluations-and-failure-prevention/stories/AC-07-09.md).
 
 ## Capabilities
 

@@ -2,7 +2,7 @@
 
 [Roadmap](../README.md) · [Verification](../delivery.md#verification) · [Pilot](../pilot.md)
 
-Select a story ID for its purpose, proposed files, owner, dependencies and exact acceptance scenarios. Select the checklist to see the implementation step and its focused test. A dash means the story can start once the prerequisite changes above its table are complete.
+Select a story ID for its purpose, proposed files, owner, dependencies and exact acceptance scenarios. Select the checklist to see the implementation step and its focused test. A dash means the story can start once the prerequisite changes above its table are complete. Story IDs are stable. Follow dependencies in table order, including AC-08-07 before AC-08-04 and AC-12-06 before AC-12-03. The [readiness and publication requirements](../README.md#what-must-happen-first) apply to real operations.
 
 [C01](#c01) · [C02](#c02) · [C03](#c03) · [C04](#c04) · [C05](#c05) · [C06](#c06) · [C07](#c07) · [C08](#c08) · [C09](#c09) · [C10](#c10) · [C11](#c11) · [C12](#c12) · [C13](#c13) · [C14](#c14) · [C15](#c15)
 
@@ -31,7 +31,7 @@ Requires [C01](#c01).
 | --- | --- | --- | --- |
 | [AC-02-01](AC-02-01.md) | Describe one reproducible case | — | [1.1–1.2](../../changes/add-benchmark-cases/tasks.md#1-ac-02-01-describe-one-reproducible-case) |
 | [AC-02-02](AC-02-02.md) | Keep related fixes together | [AC-02-01](AC-02-01.md) | [2.1–2.2](../../changes/add-benchmark-cases/tasks.md#2-ac-02-02-keep-related-fixes-together) |
-| [AC-02-03](AC-02-03.md) | Add synthetic counting and retry controls | [AC-02-01](AC-02-01.md) | [3.1–3.2](../../changes/add-benchmark-cases/tasks.md#3-ac-02-03-add-synthetic-counting-and-retry-controls) |
+| [AC-02-03](AC-02-03.md) | Add synthetic counting and retry controls | [AC-02-02](AC-02-02.md) | [3.1–3.2](../../changes/add-benchmark-cases/tasks.md#3-ac-02-03-add-synthetic-counting-and-retry-controls) |
 | [AC-02-04](AC-02-04.md) | Qualify a public historical task | [AC-02-02](AC-02-02.md) | [4.1–4.2](../../changes/add-benchmark-cases/tasks.md#4-ac-02-04-qualify-a-public-historical-task) |
 | [AC-02-05](AC-02-05.md) | Register a cleared private replay | [AC-02-02](AC-02-02.md) | [5.1–5.2](../../changes/add-benchmark-cases/tasks.md#5-ac-02-05-register-a-cleared-private-replay) |
 | [AC-02-06](AC-02-06.md) | Calibrate grader errors | [AC-02-03](AC-02-03.md), [AC-02-04](AC-02-04.md), [AC-02-05](AC-02-05.md) | [6.1–6.2](../../changes/add-benchmark-cases/tasks.md#6-ac-02-06-calibrate-grader-errors) |
@@ -97,6 +97,7 @@ Requires [C01](#c01).
 | [AC-06-04](AC-06-04.md) | Commit each incident once | [AC-06-02](AC-06-02.md) | [4.1–4.2](../../changes/store-project-lessons/tasks.md#4-ac-06-04-commit-each-incident-once) |
 | [AC-06-05](AC-06-05.md) | Expire unapproved drafts after 30 days | [AC-06-04](AC-06-04.md) | [5.1–5.2](../../changes/store-project-lessons/tasks.md#5-ac-06-05-expire-unapproved-drafts-after-30-days) |
 | [AC-06-06](AC-06-06.md) | Disable and delete independently | [AC-06-03](AC-06-03.md), [AC-06-05](AC-06-05.md) | [6.1–6.2](../../changes/store-project-lessons/tasks.md#6-ac-06-06-disable-and-delete-independently) |
+| [AC-06-07](AC-06-07.md) | Confirm project learning before first use | [AC-06-06](AC-06-06.md) | [7.1–7.2](../../changes/store-project-lessons/tasks.md#7-ac-06-07-confirm-project-learning-before-first-use) |
 
 ## C07
 
@@ -113,6 +114,8 @@ Requires [C06](#c06).
 | [AC-07-05](AC-07-05.md) | Share a reviewed general example | [AC-07-04](AC-07-04.md) | [5.1–5.2](../../changes/govern-lesson-reuse/tasks.md#5-ac-07-05-share-a-reviewed-general-example) |
 | [AC-07-06](AC-07-06.md) | Rank eligible local matches | [AC-07-02](AC-07-02.md), [AC-07-03](AC-07-03.md), [AC-07-04](AC-07-04.md), [AC-07-05](AC-07-05.md) | [6.1–6.2](../../changes/govern-lesson-reuse/tasks.md#6-ac-07-06-rank-eligible-local-matches) |
 | [AC-07-07](AC-07-07.md) | Withdraw or supersede advice | [AC-07-06](AC-07-06.md) | [7.1–7.2](../../changes/govern-lesson-reuse/tasks.md#7-ac-07-07-withdraw-or-supersede-advice) |
+| [AC-07-08](AC-07-08.md) | Review pending lessons across sessions | [AC-07-07](AC-07-07.md) | [8.1–8.2](../../changes/govern-lesson-reuse/tasks.md#8-ac-07-08-review-pending-lessons-across-sessions) |
+| [AC-07-09](AC-07-09.md) | Track whether a lesson helped or caused harm | [AC-07-08](AC-07-08.md) | [9.1–9.2](../../changes/govern-lesson-reuse/tasks.md#9-ac-07-09-track-whether-a-lesson-helped-or-caused-harm) |
 
 ## C08
 
@@ -125,7 +128,8 @@ Requires [C01](#c01).
 | [AC-08-01](AC-08-01.md) | Resolve the installation plan | — | [1.1–1.2](../../changes/migrate-native-installation/tasks.md#1-ac-08-01-resolve-the-installation-plan) |
 | [AC-08-02](AC-08-02.md) | Preserve customized Codex TOML | [AC-08-01](AC-08-01.md) | [2.1–2.2](../../changes/migrate-native-installation/tasks.md#2-ac-08-02-preserve-customized-codex-toml) |
 | [AC-08-03](AC-08-03.md) | Preserve customized Claude JSON | [AC-08-01](AC-08-01.md) | [3.1–3.2](../../changes/migrate-native-installation/tasks.md#3-ac-08-03-preserve-customized-claude-json) |
-| [AC-08-04](AC-08-04.md) | Preview and check offline inputs | [AC-08-02](AC-08-02.md), [AC-08-03](AC-08-03.md) | [4.1–4.2](../../changes/migrate-native-installation/tasks.md#4-ac-08-04-preview-and-check-offline-inputs) |
+| [AC-08-07](AC-08-07.md) | Define the shared installation payload and catalog | [AC-08-01](AC-08-01.md) | [7.1–7.2](../../changes/migrate-native-installation/tasks.md#7-ac-08-07-define-the-shared-installation-payload-and-catalog) |
+| [AC-08-04](AC-08-04.md) | Preview and check offline inputs | [AC-08-02](AC-08-02.md), [AC-08-03](AC-08-03.md), [AC-08-07](AC-08-07.md) | [4.1–4.2](../../changes/migrate-native-installation/tasks.md#4-ac-08-04-preview-and-check-offline-inputs) |
 | [AC-08-05](AC-08-05.md) | Activate files and executable together | [AC-08-04](AC-08-04.md) | [5.1–5.2](../../changes/migrate-native-installation/tasks.md#5-ac-08-05-activate-files-and-executable-together) |
 | [AC-08-06](AC-08-06.md) | Restore selected clients safely | [AC-08-05](AC-08-05.md) | [6.1–6.2](../../changes/migrate-native-installation/tasks.md#6-ac-08-06-restore-selected-clients-safely) |
 
@@ -181,10 +185,10 @@ Requires [C07](#c07), [C08](#c08), [C09](#c09), [C10](#c10), [C11](#c11).
 | --- | --- | --- | --- |
 | [AC-12-01](AC-12-01.md) | Assemble the embedded installation payload | — | [1.1–1.2](../../changes/package-native-releases/tasks.md#1-ac-12-01-assemble-the-embedded-installation-payload) |
 | [AC-12-02](AC-12-02.md) | Build and measure four native targets | [AC-12-01](AC-12-01.md) | [2.1–2.2](../../changes/package-native-releases/tasks.md#2-ac-12-02-build-and-measure-four-native-targets) |
-| [AC-12-03](AC-12-03.md) | Verify platform selection and downloads | [AC-12-02](AC-12-02.md) | [3.1–3.2](../../changes/package-native-releases/tasks.md#3-ac-12-03-verify-platform-selection-and-downloads) |
 | [AC-12-04](AC-12-04.md) | Verify Claude specialist delivery | [AC-12-02](AC-12-02.md) | [4.1–4.2](../../changes/package-native-releases/tasks.md#4-ac-12-04-verify-claude-specialist-delivery) |
 | [AC-12-05](AC-12-05.md) | Verify Codex roles and plugin installation | [AC-12-02](AC-12-02.md) | [5.1–5.2](../../changes/package-native-releases/tasks.md#5-ac-12-05-verify-codex-roles-and-plugin-installation) |
 | [AC-12-06](AC-12-06.md) | Version the release inventory | [AC-12-02](AC-12-02.md), [AC-12-04](AC-12-04.md), [AC-12-05](AC-12-05.md) | [6.1–6.2](../../changes/package-native-releases/tasks.md#6-ac-12-06-version-the-release-inventory) |
+| [AC-12-03](AC-12-03.md) | Verify platform selection and downloads | [AC-12-02](AC-12-02.md), [AC-12-06](AC-12-06.md) | [3.1–3.2](../../changes/package-native-releases/tasks.md#3-ac-12-03-verify-platform-selection-and-downloads) |
 | [AC-12-07](AC-12-07.md) | Rehearse release readback and recovery | [AC-12-03](AC-12-03.md), [AC-12-06](AC-12-06.md) | [7.1–7.2](../../changes/package-native-releases/tasks.md#7-ac-12-07-rehearse-release-readback-and-recovery) |
 
 ## C13
@@ -202,6 +206,7 @@ Requires [C05](#c05), [C12](#c12).
 | [AC-13-05](AC-13-05.md) | Link recovery and verify the save | [AC-13-04](AC-13-04.md) | [5.1–5.2](../../changes/integrate-workflow-learning/tasks.md#5-ac-13-05-link-recovery-and-verify-the-save) |
 | [AC-13-06](AC-13-06.md) | Quarantine evaluation observations | [AC-13-05](AC-13-05.md) | [6.1–6.2](../../changes/integrate-workflow-learning/tasks.md#6-ac-13-06-quarantine-evaluation-observations) |
 | [AC-13-07](AC-13-07.md) | Preserve independent handoffs | [AC-13-03](AC-13-03.md), [AC-13-05](AC-13-05.md), [AC-13-06](AC-13-06.md) | [7.1–7.2](../../changes/integrate-workflow-learning/tasks.md#7-ac-13-07-preserve-independent-handoffs) |
+| [AC-13-08](AC-13-08.md) | Propose a regression test for a verified correction | [AC-13-05](AC-13-05.md), [AC-13-07](AC-13-07.md) | [8.1–8.2](../../changes/integrate-workflow-learning/tasks.md#8-ac-13-08-propose-a-regression-test-for-a-verified-correction) |
 
 ## C14
 
@@ -216,6 +221,8 @@ Requires [C13](#c13).
 | [AC-14-03](AC-14-03.md) | Constrain lookup permissions | [AC-14-02](AC-14-02.md) | [3.1–3.2](../../changes/evaluate-lesson-retrieval/tasks.md#3-ac-14-03-constrain-lookup-permissions) |
 | [AC-14-04](AC-14-04.md) | Trace retrieval from request to use | [AC-14-03](AC-14-03.md) | [4.1–4.2](../../changes/evaluate-lesson-retrieval/tasks.md#4-ac-14-04-trace-retrieval-from-request-to-use) |
 | [AC-14-05](AC-14-05.md) | Measure recurrence and harm | [AC-14-04](AC-14-04.md) | [5.1–5.2](../../changes/evaluate-lesson-retrieval/tasks.md#5-ac-14-05-measure-recurrence-and-harm) |
+| [AC-14-06](AC-14-06.md) | Measure retrieval quality independently of task success | [AC-14-05](AC-14-05.md) | [6.1–6.2](../../changes/evaluate-lesson-retrieval/tasks.md#6-ac-14-06-measure-retrieval-quality-independently-of-task-success) |
+| [AC-14-07](AC-14-07.md) | Verify readiness before any live pilot launch | [AC-14-06](AC-14-06.md) | [7.1–7.2](../../changes/evaluate-lesson-retrieval/tasks.md#7-ac-14-07-verify-readiness-before-any-live-pilot-launch) |
 
 ## C15
 

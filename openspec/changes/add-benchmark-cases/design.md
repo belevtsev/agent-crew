@@ -12,7 +12,7 @@ Let maintainers reproduce a task from an identified source and check the grader 
 
 ## Decisions
 
-Use a versioned case manifest and separate protected controls. Group every variant of an issue into one family before splitting tuning from measurement.
+Use a versioned case manifest and separate protected controls. Group every variant of an issue into one family before splitting tuning from measurement. Reserve the worked count and order examples for calibration. Fresh numbers or wording never turn those examples into independent measurement families. Validate the grader on labeled controls separately from checking that a frozen measurement fixture works.
 
 Validate a known failure, an independent correct solution and a plausible bad repair. Use blinded human labels for judgment calls. Keep private records entirely outside Git and public CI.
 

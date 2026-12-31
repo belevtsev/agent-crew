@@ -13,6 +13,8 @@ A passing task cannot show whether a lesson arrived or helped. A related but ina
 - [Constrain lookup permissions](../../evaluations-and-failure-prevention/stories/AC-14-03.md).
 - [Trace retrieval from request to use](../../evaluations-and-failure-prevention/stories/AC-14-04.md).
 - [Measure recurrence and harm](../../evaluations-and-failure-prevention/stories/AC-14-05.md).
+- [Measure retrieval quality independently of task success](../../evaluations-and-failure-prevention/stories/AC-14-06.md).
+- [Verify readiness before any live pilot launch](../../evaluations-and-failure-prevention/stories/AC-14-07.md).
 
 ## Capabilities
 
@@ -22,7 +24,7 @@ A passing task cannot show whether a lesson arrived or helped. A related but ina
 
 ## Impact
 
-Use only the last 24 proposed launch slots. The first 48 and historical suites remain isolated from all lesson data.
+Use only the last 24 proposed launch slots for retrieval. Complete offline readiness before the first live start. The first 48 and historical suites remain isolated from all lesson data.
 
 Milestone 6 · Depends on [C13](../integrate-workflow-learning/proposal.md) · Proposed lead `coder_pro` · Review level Critical
 

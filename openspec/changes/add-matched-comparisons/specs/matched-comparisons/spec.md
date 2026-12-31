@@ -20,6 +20,11 @@ Preflight SHALL produce an immutable experiment identity and verify its inputs w
 - **WHEN** a source file, dependency lock or build flag differs from the frozen evaluator
 - **THEN** the affected plan fails identity verification
 
+#### Scenario: Collection digest changes
+
+- **WHEN** a resumed pilot presents a different frozen lesson collection under the original approval
+- **THEN** preflight rejects the mismatch and preserves the original manifest, results and spending history
+
 ### Requirement: AC-05-02 Schedule matched repetitions
 
 The main comparison SHALL pair configurations within a client, case and repetition and vary order without changing common inputs.
@@ -36,7 +41,7 @@ The main comparison SHALL pair configurations within a client, case and repetiti
 
 ### Requirement: AC-05-03 Run a controlled comparison
 
-The runner SHALL dispatch only approved live sessions and preserve distinct timing and result records for each planned attempt.
+Live pilot execution SHALL require both current readiness for the frozen schedule and independent stage authorization. The runner SHALL recheck both before each dispatch and preserve timing, outcomes and spending evidence separately. Offline replay SHALL never start inference.
 
 #### Scenario: Completed replay
 
@@ -52,6 +57,11 @@ The runner SHALL dispatch only approved live sessions and preserve distinct timi
 
 - **WHEN** a main comparison attempts to consult any lesson store
 - **THEN** access is denied and the attempted contamination is recorded
+
+#### Scenario: Budget approval without readiness
+
+- **WHEN** funding is approved but the pilot readiness decision is missing, expired or bound to another manifest
+- **THEN** the first and subsequent live pilot launches are held and offline rehearsal remains available
 
 ### Requirement: AC-05-04 Check reports independently
 
@@ -85,6 +95,21 @@ The report SHALL present matched changes and repeatability separately for each b
 
 - **WHEN** one member of a pair has insufficient evidence
 - **THEN** the pair remains in coverage and is excluded from paired estimates
+
+#### Scenario: Candidate misses an observed deadline
+
+- **WHEN** the baseline passes and the candidate reaches its confirmed equal client deadline under comparable settings
+- **THEN** the pair is a regression in the complete-pair denominator, the client time is flagged as timed out and any attributable spending remains included
+
+#### Scenario: Harness outage during execution
+
+- **WHEN** the baseline passes but the evaluator loses the candidate outcome
+- **THEN** the pair is incomplete, excluded from effect estimates and included in coverage with its evidence gap and spending status
+
+#### Scenario: Pricing gap alone
+
+- **WHEN** both attempts have verified comparable outcomes but one has unknown cost
+- **THEN** the quality comparison remains usable, cost per success is withheld and additional starts pause until reconciliation
 
 ### Requirement: AC-05-06 Compute cost per success
 

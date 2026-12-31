@@ -16,6 +16,10 @@ Validate all destinations and both selected profiles before writes. Locate manag
 
 Stage the binary, client files and receipts as one recoverable transaction. Track each client reference to a working executable so a partial rollback cannot break the other client.
 
+After resolving targets, define the [shared payload and catalog](../../evaluations-and-failure-prevention/stories/AC-08-07.md) before preview and activation. Provide an embedded fixture for C09. C12 assembles production data against this interface.
+
+A clean Codex roles-only setup installs the matching CLI and TOML roles. Switching from standalone to plugin also retires the skills identified by the old receipt. Preview all removals and preserve personal files. A locally changed managed file requires explicit replacement and a verified backup. Rollback restores the previous bytes and modes.
+
 ## Risks / Trade-offs
 
 A partial update or edited settings can defeat restoration. Keep a verified predecessor, stop on conflicts and rehearse recovery at each transaction boundary.

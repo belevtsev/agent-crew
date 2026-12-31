@@ -34,6 +34,11 @@ The runner SHALL reserve a unique launch and its allowance durably before dispat
 - **WHEN** the ledger cannot commit the reservation
 - **THEN** no client starts and the error remains visible
 
+#### Scenario: Readiness withdrawn before dispatch
+
+- **WHEN** an approval or readiness assertion becomes invalid after reservation and before the client starts
+- **THEN** the worker cannot dispatch, records the hold and releases the reservation only on proof of non-launch
+
 ### Requirement: AC-04-03 Reconcile interrupted attempts
 
 Every started attempt SHALL permanently consume its original slot. Ambiguous dispatch or cost SHALL suspend new starts until reconciled.

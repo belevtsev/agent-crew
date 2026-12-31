@@ -20,6 +20,11 @@ The standalone executable SHALL contain the matching client data and catalog nee
 - **WHEN** a build includes another copy of the executable, a hidden answer, local record or private fixture
 - **THEN** the package is rejected before release
 
+#### Scenario: Production catalog parity
+
+- **WHEN** the final payload is opened by installation and diagnostics on each supported client and profile
+- **THEN** both read the same release and expected files using the C08 contract and neither accepts a stale catalog
+
 ### Requirement: AC-12-02 Build and measure four native targets
 
 Support claims SHALL require a reproducible executable and successful native smoke evidence for each advertised operating system and architecture.
@@ -74,7 +79,7 @@ Every supported Claude distribution SHALL retain all 14 specialist definitions. 
 
 ### Requirement: AC-12-05 Verify Codex roles and plugin installation
 
-Codex distributions SHALL provide the matching 14 native roles through standalone or verified roles-only installation and work independently of the optional office.
+Codex standalone and full platform packages SHALL pair the matching native executable with 14 roles. The portable public marketplace and directory ZIP SHALL use the matching host executable installed with roles-only setup. Missing or incompatible local tools SHALL disable learning without downloads or a false coverage claim.
 
 #### Scenario: Matched plugin installation
 
@@ -86,9 +91,24 @@ Codex distributions SHALL provide the matching 14 native roles through standalon
 - **WHEN** plugin files are present but role setup is absent or mismatched
 - **THEN** verification reports the gap and never claims the plugin alone established native coverage
 
+#### Scenario: Portable marketplace across hosts
+
+- **WHEN** the same marketplace revision or directory ZIP is installed on different supported systems
+- **THEN** the portable files stay identical and non-executable, and each host resolves only its own verified local executable and matching roles
+
+#### Scenario: Unsupported local executable
+
+- **WHEN** the receipt or CLI is missing, for a different version or platform, lacks execute permission or fails verification
+- **THEN** no incompatible file runs, the tool reports the precise setup gap without fetching anything and learning stays unavailable
+
+#### Scenario: Platform archive
+
+- **WHEN** a full platform-specific plugin is unpacked
+- **THEN** only the matching reviewed native CLI has the permitted binary mode and the lightweight Claude directory stays free of executable content
+
 ### Requirement: AC-12-06 Version the release inventory
 
-Release validation SHALL select an exact inventory by release format and preserve existing historical checks and unrelated file bounds.
+Release validation SHALL select an exact inventory for both candidate and predecessor, preserve legacy asset checks and unrelated bounds, and bind the candidate to the verified predecessor across interrupted publication and reruns.
 
 #### Scenario: Legacy release
 
@@ -105,9 +125,24 @@ Release validation SHALL select an exact inventory by release format and preserv
 - **WHEN** a name, mode, size, target or digest falls outside the selected inventory
 - **THEN** publication preflight fails
 
+#### Scenario: First native release
+
+- **WHEN** a verified historical two-file release precedes the native candidate
+- **THEN** the predecessor retains its original two digest checks and the candidate uses its own full inventory without changing the earlier tag
+
+#### Scenario: Native successor
+
+- **WHEN** both versions use native inventories
+- **THEN** the candidate records the predecessor tag and an immutable digest covering its complete inventory, and drift of any required predecessor member blocks promotion
+
+#### Scenario: Rerun after promotion
+
+- **WHEN** the candidate is already latest when the verification workflow restarts
+- **THEN** the reader recovers the recorded predecessor and checks both exact inventories, refusing missing or inconsistent history instead of using the candidate as its own predecessor
+
 ### Requirement: AC-12-07 Rehearse release readback and recovery
 
-Release rehearsal SHALL verify the distributed bytes and installed behavior independently, with no publication or live model call required for offline validation.
+A staged release rehearsal SHALL verify distribution bytes, interrupted draft recovery, public directory contents and installed behavior independently. Packaging success SHALL confer no authority to publish. Actual promotion SHALL require a fresh final release check.
 
 #### Scenario: Verified mirror
 
@@ -118,3 +153,18 @@ Release rehearsal SHALL verify the distributed bytes and installed behavior inde
 
 - **WHEN** a fetched or staged asset differs from the reviewed version
 - **THEN** the release cannot be declared verified and prior working artifacts remain available
+
+#### Scenario: Partial draft recovery
+
+- **WHEN** the staged workflow restarts after uploading only part of the approved inventory
+- **THEN** matching assets are retained, missing ones are completed without duplication and any conflicting bytes or unexpected name keep the draft unpublished
+
+#### Scenario: Directory readback
+
+- **WHEN** the simulated marketplace Git tree or directory ZIP differs in path, bytes, release, host selection or mode from its approved output
+- **THEN** the rehearsal fails and neither distribution is marked verified
+
+#### Scenario: Packaging has no release authority
+
+- **WHEN** a candidate passes all staged distribution and recovery checks
+- **THEN** the result records rehearsal evidence only and makes no real release, marketplace or tag change

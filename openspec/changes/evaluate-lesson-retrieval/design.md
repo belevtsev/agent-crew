@@ -4,7 +4,7 @@
 
 ## Context
 
-Use only the last 24 proposed launch slots. The first 48 and historical suites remain isolated from all lesson data.
+Only the last 24 proposed launch slots test retrieval. All readiness checks run offline before the first live start. The first 48 sessions and historical suites remain isolated from lesson data.
 
 ## Goals / Non-Goals
 
@@ -22,7 +22,11 @@ A client may lack sufficiently narrow permissions or observable delivery. Report
 
 ## Migration Plan
 
-Construct the frozen corpus before stage one. Rehearse all three conditions offline before requesting stage three. Stop on contamination and keep partial evidence for diagnosis.
+Freeze independent case families, lesson versions and relevance labels before session one. Rehearse every condition offline, including AC-13-06 quarantine isolation. Produce a readiness record tied to the exact approved scope. C04 and C05 accept only a current record plus explicit stage approval for live starts. Repeat the checks before expansion. Stop on contamination and preserve partial evidence.
+
+Keep the consent decision outside the scored workspace. Validate current receiving-project opt-in, version, permitted use and audience before constructing a direct prompt and again before an automatic handoff. For the direct condition, verify separate human approval to show that exact labeled example on both cases. This authorization covers study exposure alone. Operational use still depends on relevance and task permissions. A frozen record preserves experiment identity and grants no ongoing access. Paused or superseded versions invalidate affected work without replacing the historical snapshot.
+
+Measure relevance against frozen labels at selection time. Track client receipt and observed application separately. Count correct abstentions only on observed automatic queries with an empty reference set. Scored sessions never update the live ranking or feedback records.
 
 ## Exit evidence
 

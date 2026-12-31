@@ -8,7 +8,7 @@ Help participating Codex and Claude Code sessions recognize a previous mistake, 
 
 ### Requirement: AC-13-01 Check project and helper availability
 
-The coordinator SHALL respect current project consent and task permissions before using a trusted helper and continue ordinary work when learning is unavailable.
+The coordinator SHALL check explicit project enrollment and current task permissions before using learning operations. Disabled or unavailable learning SHALL leave ordinary work usable. A trusted helper alone SHALL NOT authorize learning.
 
 #### Scenario: Enabled lightweight setup
 
@@ -24,6 +24,11 @@ The coordinator SHALL respect current project consent and task permissions befor
 
 - **WHEN** the user restricts the request to inspection
 - **THEN** the assistant makes no learning writes and only performs lookup if the request permits it
+
+#### Scenario: Ordinary work while disabled
+
+- **WHEN** a supported repair fails in a project that has never opted in or was disabled
+- **THEN** both clients continue the task without querying a lesson library, attaching advice, saving an incident or sending feedback
 
 ### Requirement: AC-13-02 Retrieve at intake by risk
 
@@ -96,9 +101,14 @@ A verified correction SHALL extend its original incident without erasing the ear
 - **WHEN** the helper fails or a transition cannot be observed
 - **THEN** the task continues, the gap stays visible and no unconfirmed save or repair is reported
 
+#### Scenario: Delayed correction for an expired draft
+
+- **WHEN** a passing repair arrives at or after the 30-day cutoff before the original draft was pruned
+- **THEN** the task may report the successful fix but the expired draft stays closed and no duplicate draft is created automatically
+
 ### Requirement: AC-13-06 Quarantine evaluation observations
 
-Evaluation drafts SHALL remain outside the scored environment and ineligible for the current experiment even if reviewed before it ends.
+The evaluator SHALL create a quarantined draft only with explicit learning consent for the originating project and permission for that data. Drafts SHALL obey the same 30-day expiry as project drafts and stay outside the scored environment and current experiment even after review.
 
 #### Scenario: Later approval
 
@@ -109,6 +119,21 @@ Evaluation drafts SHALL remain outside the scored environment and ineligible for
 
 - **WHEN** the failing result originated in a hidden control
 - **THEN** the agent and lesson draft receive no protected assertion, answer or reference patch
+
+#### Scenario: Pilot approval alone
+
+- **WHEN** an evaluation is authorized but project learning is off or the source project cannot be verified
+- **THEN** only permitted evaluation evidence is retained and there is no learning draft or change to enrollment
+
+#### Scenario: Quarantined draft expires
+
+- **WHEN** an unapproved evaluation draft reaches 30 days since its last substantive edit
+- **THEN** even before cleanup it cannot be edited, reviewed, approved or delivered and pruning leaves report and spending evidence intact
+
+#### Scenario: Eligible later reuse
+
+- **WHEN** a reviewed draft is considered for a future independent comparison
+- **THEN** current project consent, scope, approval and holdout checks must pass again and the current frozen collection is unchanged
 
 ### Requirement: AC-13-07 Preserve independent handoffs
 
@@ -123,3 +148,32 @@ Retrieved guidance SHALL remain advisory and cannot grant permissions, override 
 
 - **WHEN** a lesson proposes skipping a check or accessing unrelated files
 - **THEN** the coordinator discards that direction and preserves the existing scope and review policy
+
+#### Scenario: Independent feedback after work
+
+- **WHEN** the coordinator observes a check being used in an enabled writable project
+- **THEN** the observation is linked to the delivered version without inferring a benefit from the final verdict or transmitting another reviewer’s opinion
+
+### Requirement: AC-13-08 Propose a regression test for a verified correction
+
+For an enabled project, a verified correction MAY yield a regression test proposal. The proposal SHALL demonstrate the prior failure, repaired behavior and unaffected control using permitted evidence. It SHALL confer no authority to edit, execute, publish or approve a change.
+
+#### Scenario: Reproducible correction
+
+- **WHEN** a supported repair has verified failure and success observations plus an unaffected control
+- **THEN** a reviewer can inspect a minimal reproducible test proposal linked to both versions with a suggested location and expected results
+
+#### Scenario: Existing protection
+
+- **WHEN** an equivalent regression test or open proposal already covers the same failure
+- **THEN** the existing protection is referenced and a second proposal is not created
+
+#### Scenario: Restricted or insufficient input
+
+- **WHEN** only hidden checks, private data outside scope or an unverified repair would support the test
+- **THEN** the proposal is withheld and the missing evidence or permission is reported without exposing the source
+
+#### Scenario: Explicit authorization required
+
+- **WHEN** a proposal exists but the request permits review only
+- **THEN** the checkout and external services remain unchanged and any future implementation requires separate authorization, verification and review

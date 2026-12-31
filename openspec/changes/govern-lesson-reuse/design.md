@@ -16,6 +16,10 @@ Bind each decision to an actor, trusted assignment, lesson revision, evidence an
 
 Filter eligibility in SQLite before deterministic term matching in Go. Return bounded conditions and checks. A shared copy contains only approved material and has a separate version and audience.
 
+A private queue supports inspection, assignment, rejection and later resolution. It exposes pending evidence only to authorized participants. Inspecting it cannot trigger model calls or extend the review window. Ordinary lookup cannot see drafts.
+
+Keep a private mapping from a source version to its approved derivatives. A confirmed withdrawal for harm invalidates the affected derivatives and all cached or pending deliveries. A recipient can suspend a questionable version locally while a maintainer investigates. Keep feedback private to that recipient. Independent shared approvals and withdrawal controls survive ordinary deletion of source data without retaining private evidence.
+
 ## Risks / Trade-offs
 
 If evidence, identity or scope is uncertain, keep the lesson pending. Withdraw a bad version at the source, invalidate cached results and retain an owner-visible reason.

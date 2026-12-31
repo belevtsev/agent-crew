@@ -8,7 +8,7 @@ Compare no guidance, supplied guidance and automatic lookup on the same candidat
 
 ### Requirement: AC-14-01 Freeze the eligible collection
 
-The experiment SHALL use a pre-pilot collection of approved versions with no target solution or related fix. Withdrawal SHALL stop affected deliveries without silently changing the frozen comparison.
+An eligible collection SHALL be frozen before the first live pilot session. Before direct injection or automatic delivery, the evaluator SHALL verify current project consent, intended audience, scope, exact approved version and withdrawal status. Missing authority SHALL stop affected delivery without silently changing the frozen set.
 
 #### Scenario: Later lesson approved
 
@@ -25,9 +25,24 @@ The experiment SHALL use a pre-pilot collection of approved versions with no tar
 - **WHEN** an otherwise approved example discloses the held-out solution
 - **THEN** freeze validation excludes it and records the eligibility issue
 
+#### Scenario: Recipient opts out after freeze
+
+- **WHEN** the verified receiving project disables learning before its next direct or automatic treatment
+- **THEN** neither route supplies lesson text, affected slots remain incomplete and the frozen set, prior results and spending record remain intact
+
+#### Scenario: Current use no longer authorized
+
+- **WHEN** a permitted audience, approved version, source harm decision or project identity changes, or current authority cannot be checked
+- **THEN** the evaluator withholds both direct and automatic delivery and records the reason outside the agent context
+
+#### Scenario: Re-enable after a stopped trial
+
+- **WHEN** the project is later explicitly enabled again
+- **THEN** the held operation does not resume implicitly and a new readiness decision and valid stage approval are required before another start
+
 ### Requirement: AC-14-02 Define the three retrieval conditions
 
-The retrieval study SHALL compare the same candidate under three isolated conditions on an applicable task and a similar inapplicable task.
+The retrieval study SHALL compare the same candidate under three isolated conditions. Showing the exact labeled example directly on both cases SHALL require separate human approval for study exposure and current recipient consent. Exposure SHALL NOT expand operational scope, confer authority to write or make the lesson eligible for automatic retrieval.
 
 #### Scenario: Matched comparison
 
@@ -36,8 +51,13 @@ The retrieval study SHALL compare the same candidate under three isolated condit
 
 #### Scenario: Misleading match
 
-- **WHEN** the task only reads status and the direct condition supplies the same reviewed text as for the applicable task
-- **THEN** the direct condition rewards ignoring the irrelevant suggestion, automatic lookup should withhold it and the no-guidance control receives nothing
+- **WHEN** the recipient has opted in and a person approves showing the same labeled example in both the write and status tasks
+- **THEN** the status task remains read-only, the direct condition rewards ignoring irrelevant advice, automatic lookup withholds it and the no-guidance control receives nothing
+
+#### Scenario: Approval for a write is insufficient for study exposure
+
+- **WHEN** the lesson is valid for operational retries but a person has not approved showing its exact text on both study cases
+- **THEN** the direct comparison stays on hold and ordinary lesson approval cannot substitute for study permission or project consent
 
 ### Requirement: AC-14-03 Constrain lookup permissions
 
@@ -57,6 +77,11 @@ Only automatic retrieval SHALL have a bounded read-only lookup against the autho
 
 - **WHEN** the available native permission can only allow a broader command
 - **THEN** the affected trial stays on hold and the permission remains unchanged
+
+#### Scenario: Approval during the same experiment
+
+- **WHEN** an evaluation draft is approved between two simulated sessions on each client
+- **THEN** no main trial, legacy suite or retrieval condition receives it, and the frozen corpus digest stays identical
 
 ### Requirement: AC-14-04 Trace retrieval from request to use
 
@@ -95,3 +120,61 @@ The study SHALL report recurrence and newly introduced harm alongside time, cost
 
 - **WHEN** the small pilot shows a difference without enough independent families
 - **THEN** the result remains exploratory and does not justify a general rollout claim
+
+### Requirement: AC-14-06 Measure retrieval quality independently of task success
+
+Retrieval quality SHALL compare observed automatic selections with frozen independent relevance labels per query, client and family. Reports SHALL distinguish incorrect matches, misses, correct abstention and missing observations. Empty denominators SHALL be shown as unavailable.
+
+#### Scenario: One hit and one inappropriate suggestion
+
+- **WHEN** two lessons are relevant and the automatic selection contains one relevant and one irrelevant version
+- **THEN** precision and recall are each 1 of 2, with one missed item and one false match regardless of the task result
+
+#### Scenario: Correct abstention
+
+- **WHEN** a completed query has no eligible relevant lesson and returns none
+- **THEN** one correct abstention is recorded among eligible empty-reference queries and neither precision nor recall receives an invented perfect score
+
+#### Scenario: Missed relevant lesson
+
+- **WHEN** at least one lesson is relevant but an observed automatic query returns nothing
+- **THEN** every eligible relevant item is counted as missed, recall is zero and precision is unavailable
+
+#### Scenario: Missing observations and controls
+
+- **WHEN** a lookup is unavailable, denied, unobserved or lacks an independent reference label, or the attempt is a control
+- **THEN** the report separates gaps from controls, shows coverage and credits neither an abstention nor a miss for an unmeasured query
+
+#### Scenario: Selection without receipt
+
+- **WHEN** selection is observed and labeled but delivery is unconfirmed
+- **THEN** selection quality remains measurable while delivery and application remain unverified
+
+### Requirement: AC-14-07 Verify readiness before any live pilot launch
+
+A live pilot SHALL require current offline readiness evidence for its exact approved scope and a separate stage approval. The frozen lesson collection and three-condition isolation checks SHALL be verified before session one. Readiness alone SHALL authorize no spending, enrollment or publication.
+
+#### Scenario: Offline readiness only
+
+- **WHEN** the rehearsal passes for both clients with a frozen collection, independent cases, tested controls, a recovered ledger and verified target inputs
+- **THEN** the operator sees the proposed scope and evidence, zero starts and no authority to call a model
+
+#### Scenario: First launch blocked
+
+- **WHEN** the operator has a stage budget but no corpus freeze, a failed control or missing permission for a selected case
+- **THEN** dispatch is refused before the affected work starts and the missing evidence is reported
+
+#### Scenario: Changed facts invalidate readiness
+
+- **WHEN** a client, input digest, approval, audience, consent or eligible version changes after the rehearsal
+- **THEN** the runner pauses affected work before dispatch, preserves prior spending and requires revalidation without silently replacing any frozen input
+
+#### Scenario: Checkpoint cannot self-authorize
+
+- **WHEN** the first 12 or 48 attempts finish under a valid readiness decision
+- **THEN** the next stage waits for explicit continuation, reconciled spend, comparable settings, evidence review and fresh checks of its scope
+
+#### Scenario: Rehearse the complete schedule
+
+- **WHEN** stub clients exercise all 72 planned starts and attempt a further launch after restart
+- **THEN** the simulated ledger refuses the extra start and no real client, paid session or publication occurs

@@ -33,8 +33,14 @@ These examples describe the proposed interface for a future release.
 | Restore a prior installation | `./agent-crew --target both --rollback` | [Rollback](stories/AC-08-06.md) |
 | Inspect a plan without inference | `agent-crew eval preflight` | [Experiment identity](stories/AC-05-01.md) |
 | Verify project opt-in without writing | `agent-crew learn status` | [Read-only operations](stories/AC-06-03.md) |
+| Inspect and explicitly enroll this verified project | `agent-crew learn enable` followed by owner confirmation | [Consent](stories/AC-06-07.md) |
+| Inspect pending reviews | `agent-crew learn review` | [Review queue](stories/AC-07-08.md) |
+| Stop capture and guidance on both clients | `agent-crew learn disable` | [Disable](stories/AC-06-06.md) |
+| Remove private project records after confirmation | `agent-crew learn delete` | [Scoped deletion](stories/AC-06-06.md) |
 
 Preserve supported flag combinations from [installation options](../../docs/install.md#options). The optional `install.sh` can fetch a verified binary for an online install or requested update. Diagnosis, rollback and offline operations require a verified local file. Explain the changed launcher behavior in the upgrade notes.
+
+On a clean Codex profile, roles-only setup provides the local CLI and native roles. During standalone migration it also backs up and retires managed loose skills. Personal files and Claude stay untouched. Public Codex marketplace and ZIP listings use that verified host installation. Full target-specific archives carry their own matching executable. [Delivery channels and release transitions](../changes/package-native-releases/design.md#distribution-channels)
 
 ## Contracts between changes
 
@@ -44,18 +50,22 @@ Preserve supported flag combinations from [installation options](../../docs/inst
 | C02 and C03 | Case and family identity, frozen split, allowed tree, source clearance, client and profile identity, observed settings and isolated inputs. | C05, C14 |
 | C04 | Stable pilot ID, approved manifest, stage and slot, unique launch, prior attempt, charge source, state and elapsed time. Reports are derived. | C05, C10 where applicable, C14 |
 | C06 and C07 | Project ID, revision, minimal observation, correction link, last substantive update, eligibility and authority. Shared copies have separate scope and version. | C13, C14 |
+| AC-08-07 | Shared versioned installation payload and catalog, with a fixture that works before final packaging. | AC-08-04, C09, AC-12-01 |
 | C08 to C12 | Target, release identity, embedded data manifest, verified package inventory, receipts, supported capabilities and recovery information. | C13, C15 |
+| AC-14-07 | Readiness evidence bound to scope, experiment identity and offline checks. Use simulated decisions while building the runner. | C04 and C05 at live dispatch, C15 rehearsal |
+| AC-15-02 | Current Critical hold or verified release decision for the final candidate and inventory. | Each authorized release or marketplace promotion, including retries |
 
 Keep one owner for shared command dispatch, format versions and migrations. Parallel writers own separate packages and fixtures. Integrate their registrations through the owner. Recheck the proposed base before creating an isolated worktree. Preserve unrelated checkout changes.
 
 ## Lesson lifecycle
 
-1. The project owner enables a verified repository and approved roots. Project identity and consent remain outside Git. Neither a checkout file nor a role prompt can grant access.
+1. Learning starts disabled after installation. The owner reviews the exact project, checkout roots, participating clients, local storage, retention, sharing and possible model exposure, then explicitly opts in. Codex and Claude Code consult the same machine-local decision outside Git. Declining, cancelling, unattended setup and pilot approval leave an unregistered project disabled.
 2. A confirmed mistake creates one pending incident. The required record is what was expected, what happened, what failed, likely cause or uncertainty, when the lesson applies, risk, evidence reference and candidate. A correction adds the fix, successor, check and unaffected control. The helper confirms a save only after commit.
-3. A pending version needs independent approval for its exact text, evidence and permitted use. A code approval never doubles as lesson approval. A rejected version is unavailable. Edited versions re-enter review and invalidate old approvals.
-4. An unapproved draft expires at 30 days since its last substantive edit. Enforce expiry at access time. Physical pruning waits for a permitted write or owner cleanup. Approved records remain until retired, superseded or deleted.
+3. Reviewers can return to the [private queue](stories/AC-07-08.md) after the session to inspect evidence and the time left, assign independent checks and resolve disagreements. A pending version needs independent approval for its exact text, evidence and permitted use. A code approval never doubles as lesson approval. A rejected version is unavailable. Edited versions re-enter review and invalidate old approvals.
+4. An unapproved draft expires at 30 days since its last substantive edit. Enforce expiry at access and commit time, including quarantined evaluation drafts. Late repairs and replay cannot reopen expired records. Physical pruning waits for a permitted write or owner cleanup. It leaves pilot receipts and reports intact. Approved records remain until retired, superseded or deleted.
 5. Search after intake, before planning or editing. Repeat only when the context changes or unexpected evidence appears. Recheck authority and applicability before delivery. If a store cannot be read safely, report unavailable and continue ordinary work.
-6. Disable stops capture and lookup. Explicit deletion removes the selected private project records. A separately approved shared copy has its own withdrawal action. Keep private management links out of its content and explain the distinction before deletion.
+6. Record [per-version feedback](stories/AC-07-09.md) only when permitted. Keep relevance, actual use and effect separate. Harm suspends local reuse pending review. An authorized withdrawal for harm also blocks affected generalizations through a private mapping. [Regression test proposals](stories/AC-13-08.md) require a separate implementation decision.
+7. Disable stops capture, feedback, lookup and pending delivery on both clients, including direct trial text. Re-enabling cannot restore queued operations. Confirm deletion separately. Explain which approved shared copies have separate withdrawal controls before erasing the private links and local records. Deletion cannot clear an existing harm hold.
 
 | Intended use | Required decision | When to hold |
 | --- | --- | --- |
@@ -89,6 +99,10 @@ Record the story ID, candidate digest, relevant revisions, exact commands, envir
 | C15 | `test_release_gate`, `test_release_workflows`, `test_ci_scope`, macOS and Linux Validate jobs and independent release preflight. |
 
 Install [development requirements](../../README.md#development) for the existing contributor checks. Run affected modules and full offline validation for ordinary code changes where appropriate. For documentation-only or skill and role text changes, follow the exact path-based selection and CI boundaries in [AGENTS.md](../../AGENTS.md). For any changed measured guide, include the prompt budget check with the prescribed tokenizer. A simulated client or archive inspection cannot establish native session behavior.
+
+## Before pilot or publication
+
+[AC-14-07](stories/AC-14-07.md) governs the first live pilot start and each continuation. [AC-15-02](stories/AC-15-02.md) governs actual release promotion. C12 packaging rehearsals can finish independently of those operational checks. Rebuild the final client artifacts after workflow changes. Test a Critical finding arriving after green CI, a resumed draft, a changed predecessor and a blocked marketplace update. Real release authority remains separate from trial approval.
 
 ## Rollback
 

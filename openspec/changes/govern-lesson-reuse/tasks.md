@@ -36,8 +36,8 @@
 
 [Story](../../evaluations-and-failure-prevention/stories/AC-07-05.md) · [Scenarios](specs/lesson-reuse/spec.md#requirement-ac-07-05-share-a-reviewed-general-example) · After AC-07-04
 
-- [ ] 5.1 Create a distinct general version with conditions, a check, a synthetic example and allowed audience. Separate private management references. Require a human to approve the exact shared text and intended uses.
-- [ ] 5.2 Use unique markers in private IDs, project names, paths, source, links, evidence and prompts. Inspect shared storage and returned guidance for leaks. Change one shared word and check eligibility again.
+- [ ] 5.1 Create a separate general version with conditions, a corrective check, synthetic example, audience and explicit human approval. Keep an owner-only mapping from the exact source revision to its derivatives. Exclude links, source IDs and private evidence from shared content and all recipients.
+- [ ] 5.2 Inspect returned and stored shared data for private markers. Change the audience or wording. Exercise a disabled receiving project, an unapproved destination and a valid local opt-in. Check delivery rights without revealing source identity.
 
 ## 6. AC-07-06 Rank eligible local matches
 
@@ -50,5 +50,19 @@
 
 [Story](../../evaluations-and-failure-prevention/stories/AC-07-07.md) · [Scenarios](specs/lesson-reuse/spec.md#requirement-ac-07-07-withdraw-or-supersede-advice) · After AC-07-06
 
-- [ ] 7.1 Record withdrawal, rejection, supersession and stale-version holds. Recheck local and shared authority at lookup and immediately before delivery. Invalidate cached results on a decision change.
-- [ ] 7.2 Withdraw a selected item before handoff, retire a shared version, change its compatibility and make the catalog unavailable. Demonstrate that stale results never reappear through a cache.
+- [ ] 7.1 Distinguish local retirement from withdrawal for harm. Propagate a harm decision through the private version mapping to affected copies. Invalidate caches and queued handoffs, then recheck eligibility at delivery. Hold unresolved copies when authority cannot be verified.
+- [ ] 7.2 Withdraw a harmful source between selection and delivery in two enabled projects. Test a shared copy, a cached lookup, a pending response and an unrelated version. Exercise direct withdrawal of a copy, missing authority and independent deletion of source records.
+
+## 8. AC-07-08 Review pending lessons across sessions
+
+[Story](../../evaluations-and-failure-prevention/stories/AC-07-08.md) · [Scenarios](specs/lesson-reuse/spec.md#requirement-ac-07-08-review-pending-lessons-across-sessions) · After AC-07-07
+
+- [ ] 8.1 Expose a private, project-scoped review queue. Allow inspection, independent assignment, acceptance, rejection, revision and documented human resolution. Validate actor and evidence against the exact revision. Request no model work from an inspection or without permission.
+- [ ] 8.2 Reopen the queue after restart in both clients. Test evidence access, duplicate and stale decisions, unavailable reviewers, explicit rejection, human resolution and expiration while the detail view is open. Verify no cross-project visibility or automatic model calls.
+
+## 9. AC-07-09 Track whether a lesson helped or caused harm
+
+[Story](../../evaluations-and-failure-prevention/stories/AC-07-09.md) · [Scenarios](specs/lesson-reuse/spec.md#requirement-ac-07-09-track-whether-a-lesson-helped-or-caused-harm) · After AC-07-08
+
+- [ ] 9.1 Accept bounded, idempotent observations for the delivered version with current project consent. Show relevance, application, helpful, harmful and unresolved outcomes separately. Flag disputed or misleading advice for reassessment and suspend it locally on credible harm pending review.
+- [ ] 9.2 Replay a helpful use, a correctly ignored suggestion, a pass with no use evidence, a duplicate event, a disabled project and harmful feedback. Verify local suspension, independent reassessment and the authorized withdrawal path for confirmed source harm.

@@ -14,7 +14,7 @@ Run the documented evaluation workflows with native commands and retain strict v
 
 Give native commands, prompts, hooks and expected traces new identities together. Use prepared assets. Compare offline outputs with the contributor-only reference implementation.
 
-Dispatch readers by explicit format. Preserve the complete schema 5 and 6 checks and handle native evidence under its own identity. Keep paid execution separate from replay.
+Dispatch readers by explicit format. Preserve the complete schema 5 and 6 checks and handle native evidence under its own identity. Keep paid execution separate from replay. Only the new planned pilot uses the AC-14-07 readiness decision. Existing live exercises still require their own explicit approval and remain isolated from learning.
 
 ## Risks / Trade-offs
 

@@ -15,8 +15,8 @@
 
 [Story](../../evaluations-and-failure-prevention/stories/AC-04-02.md) · [Scenarios](specs/pilot-accounting/spec.md#requirement-ac-04-02-reserve-the-last-slot-once) · After AC-04-01
 
-- [ ] 2.1 Atomically test the active approval, client allowance, held reservations, spending headroom and unique scheduled slot. Commit a launch ID before dispatch and serialize competing claims.
-- [ ] 2.2 Race two processes for the final allowed slot and interrupt one before commit. Verify at most one child starts and no uncommitted reservation authorizes a launch.
+- [ ] 2.1 Atomically test current stage approval, client allowance, held reservations, spending headroom, unique slot and the pilot readiness decision for the approved manifest. Reject absent or stale readiness. Use synthetic decisions until C14 supplies the actual check.
+- [ ] 2.2 Race workers for the last slot, interrupt one before commit and change a required authorization before dispatch. Verify at most one start, no launch on a stale decision and audited reconciliation for unused reservations.
 
 ## 3. AC-04-03 Reconcile interrupted attempts
 

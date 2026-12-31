@@ -22,8 +22,8 @@
 
 [Story](../../evaluations-and-failure-prevention/stories/AC-01-03.md) · [Scenarios](specs/outcome-scoring/spec.md#requirement-ac-01-03-separate-completion-from-behavior) · After AC-01-02
 
-- [ ] 3.1 Define typed completion, shared grade, workflow and usage fields bound to an attempt and candidate digest. Derive success only from completed, verified work.
-- [ ] 3.2 Replay the same correct files after completion, timeout and loss of the protected result. Check the outcome and the distinct evidence gaps.
+- [ ] 3.1 Define typed fields for completion, behavior, workflow, usage and evidence quality. Distinguish a verified client deadline from an evaluator outage or unknown dispatch. Bind every outcome to the candidate and planned attempt.
+- [ ] 3.2 Replay correct files with a completed attempt, a confirmed timeout, missing charge, missing final grade and an interrupted harness. Show which cases are valid failures, verified successes or incomplete.
 
 ## 4. AC-01-04 Score workflow obligations separately
 

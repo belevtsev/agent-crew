@@ -14,6 +14,7 @@ Custom settings merges currently require Python. Updating a shared executable ca
 - [Preview and check offline inputs](../../evaluations-and-failure-prevention/stories/AC-08-04.md).
 - [Activate files and executable together](../../evaluations-and-failure-prevention/stories/AC-08-05.md).
 - [Restore selected clients safely](../../evaluations-and-failure-prevention/stories/AC-08-06.md).
+- [Define the shared installation payload and catalog](../../evaluations-and-failure-prevention/stories/AC-08-07.md).
 
 ## Capabilities
 

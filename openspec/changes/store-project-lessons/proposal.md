@@ -14,6 +14,7 @@ A repository name is insufficient proof of consent. A local failure record may c
 - [Commit each incident once](../../evaluations-and-failure-prevention/stories/AC-06-04.md).
 - [Expire unapproved drafts after 30 days](../../evaluations-and-failure-prevention/stories/AC-06-05.md).
 - [Disable and delete independently](../../evaluations-and-failure-prevention/stories/AC-06-06.md).
+- [Confirm project learning before first use](../../evaluations-and-failure-prevention/stories/AC-06-07.md).
 
 ## Capabilities
 

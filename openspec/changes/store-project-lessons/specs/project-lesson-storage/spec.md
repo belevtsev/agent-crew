@@ -8,7 +8,7 @@ Let a project owner control learning, preserve one record per observed incident 
 
 ### Requirement: AC-06-01 Enable learning for a verified project
 
-Learning SHALL default to off and require owner consent for a verified project and checkout. Both clients SHALL consult the same local decision.
+Learning SHALL start off for every project. Only an explicit owner decision for the verified project and approved roots on this machine enables it in Codex and Claude Code. Installation, repository settings, a lesson approval or permission to run an evaluation SHALL NOT enable learning.
 
 #### Scenario: Verified worktree
 
@@ -24,6 +24,16 @@ Learning SHALL default to off and require owner consent for a verified project a
 
 - **WHEN** the verified checkout no longer matches its recorded identity
 - **THEN** access stops until the owner reconfirms it
+
+#### Scenario: Fresh installation and upgrade
+
+- **WHEN** a previously unregistered project is opened through either client, installed, updated or restored
+- **THEN** learning remains off, no lesson data is read or written and ordinary work continues
+
+#### Scenario: Implicit activation refused
+
+- **WHEN** a coordinator, checked-in preference, inherited environment flag or approved benchmark asks to enable learning
+- **THEN** the request cannot stand in for the owner’s explicit choice and no project registration is created
 
 ### Requirement: AC-06-02 Isolate and migrate local state
 
@@ -79,7 +89,7 @@ The library SHALL acknowledge a save only after commit and treat repeated delive
 
 ### Requirement: AC-06-05 Expire unapproved drafts after 30 days
 
-An unapproved draft SHALL expire 30 days after its last substantive update. Reads, duplicate events and review attempts SHALL leave the deadline unchanged.
+An unapproved draft in a project or evaluation queue SHALL expire 30 elapsed days after its last substantive update. Reads, duplicates and reviews SHALL NOT extend it. An expired version SHALL never become eligible again, even before cleanup.
 
 #### Scenario: Exact deadline
 
@@ -96,9 +106,19 @@ An unapproved draft SHALL expire 30 days after its last substantive update. Read
 - **WHEN** an approved current lesson is older than 30 days
 - **THEN** draft cleanup preserves it and normal validity rules still apply
 
+#### Scenario: Late repair cannot restart the clock
+
+- **WHEN** a correction is committed at or after the deadline, even if it was produced earlier or cleanup has not run
+- **THEN** the expired version cannot change or start another window and replay cannot recreate it
+
+#### Scenario: Delayed duplicate before expiry
+
+- **WHEN** a duplicate or older observation arrives before the cutoff
+- **THEN** the original deadline and latest substantive revision stay unchanged
+
 ### Requirement: AC-06-06 Disable and delete independently
 
-Disabling SHALL stop lookup and capture while preserving stored records. A separate confirmed deletion SHALL affect only the specified project’s private data.
+Disabling SHALL stop capture, feedback, lookup and pending lesson deliveries across both clients without erasing history. Deletion SHALL require separate owner confirmation and remove only that project’s private learning records, queued drafts and managed copies.
 
 #### Scenario: Disabled during work
 
@@ -109,3 +129,42 @@ Disabling SHALL stop lookup and capture while preserving stored records. A separ
 
 - **WHEN** the owner confirms deletion for one of two registered projects
 - **THEN** its private records and managed backups are removed while unrelated records and installed files remain unchanged
+
+#### Scenario: Disable during selection
+
+- **WHEN** the owner disables a project after selection but before the recipient sees a lesson
+- **THEN** neither client delivers the queued text and no pending feedback or draft commits
+
+#### Scenario: Consent restored later
+
+- **WHEN** the owner explicitly re-enables the same project
+- **THEN** only new authorized operations proceed and prior in-flight requests stay invalid
+
+#### Scenario: Deletion while disabled
+
+- **WHEN** the owner confirms removal after inspecting the affected project and any independently shared copies
+- **THEN** private data, pending items and managed backups are removed, enrollment returns to off and unrelated records remain intact
+
+### Requirement: AC-06-07 Confirm project learning before first use
+
+Before enrollment, the owner SHALL see the project, approved roots, participating clients, data stored, possible model exposure, retention, sharing and disable/delete options. Only explicit confirmation for that unchanged scope SHALL enable automatic learning. If the owner gives no answer, learning SHALL remain off.
+
+#### Scenario: Informed owner consent
+
+- **WHEN** the owner confirms the disclosed project and checkout after seeing the 30-day draft rule, approved retention and human review for sharing
+- **THEN** status shows enabled for the selected roots in both local clients and no other project changes
+
+#### Scenario: Decline or cancel enrollment
+
+- **WHEN** the owner declines, cancels, provides no answer or starts an unattended setup without explicit consent
+- **THEN** no enrollment, library, draft or background lookup is created and ordinary tasks still work
+
+#### Scenario: Enrollment target changes
+
+- **WHEN** the checkout identity or approved roots change between disclosure and confirmation
+- **THEN** the old confirmation is rejected and the owner must inspect the new scope before opting in
+
+#### Scenario: Independent permissions
+
+- **WHEN** an owner enables learning locally
+- **THEN** the decision grants no permission to share advice, launch a paid evaluation, publish data or start office recording

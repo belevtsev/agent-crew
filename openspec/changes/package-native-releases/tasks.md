@@ -4,12 +4,14 @@
 
 **Prerequisite changes** · [C07](../govern-lesson-reuse/proposal.md), [C08](../migrate-native-installation/proposal.md), [C09](../provide-offline-diagnostics/proposal.md), [C10](../port-evaluation-workflows/proposal.md), [C11](../remove-bundled-python-runtime/proposal.md)
 
+**Order of work** · Complete 1 and 2, then 4 and 5. Use their outputs for 6 before testing platform selection in 3. Finish with 7. Actual publication requires the C15 check.
+
 ## 1. AC-12-01 Assemble the embedded installation payload
 
 [Story](../../evaluations-and-failure-prevention/stories/AC-12-01.md) · [Scenarios](specs/native-distribution/spec.md#requirement-ac-12-01-assemble-the-embedded-installation-payload) · No earlier story in this change
 
-- [ ] 1.1 Render the selected profiles, role catalog, settings templates, supported helpers and notices as data before compilation. Use Go embedding and inventory every member. Keep the executable itself, protected checks, user state and answers out.
-- [ ] 1.2 Compare the embedded inventory with the reviewed inputs and inject forbidden fixture markers and recursive binary content. Verify reproducible digests and explicit rejection of unexpected members.
+- [ ] 1.1 Produce actual client data against the [C08 payload contract](../../evaluations-and-failure-prevention/stories/AC-08-07.md) before compilation. Render roles, skill metadata, settings, supported helpers and notices. Exclude the executable itself, protected checks, user state and answers.
+- [ ] 1.2 Compare real inventories with the shared reader, installed preview and C09 diagnostic outputs. Check reproducible modes and hashes. Inject forbidden markers, missing roles, stale defaults and recursive binaries.
 
 ## 2. AC-12-02 Build and measure four native targets
 
@@ -20,10 +22,10 @@
 
 ## 3. AC-12-03 Verify platform selection and downloads
 
-[Story](../../evaluations-and-failure-prevention/stories/AC-12-03.md) · [Scenarios](specs/native-distribution/spec.md#requirement-ac-12-03-verify-platform-selection-and-downloads) · After AC-12-02
+[Story](../../evaluations-and-failure-prevention/stories/AC-12-03.md) · [Scenarios](specs/native-distribution/spec.md#requirement-ac-12-03-verify-platform-selection-and-downloads) · After AC-12-02, AC-12-06
 
 - [ ] 3.1 Select the verified target from pinned release metadata and permit fetching only for online install or explicit update. Reject unsupported modes, platform mismatch and digest mismatch before execution. Keep offline paths local.
-- [ ] 3.2 In disposable environments use a fixture mirror for all targets. Simulate corrupt bytes, mismatched version, wrong architecture and no local file for rollback. Inspect all requests and exit codes.
+- [ ] 3.2 In disposable environments use the reviewed inventory and a fixture mirror for all targets. Simulate corrupt bytes, mismatched version, wrong architecture and no local file for rollback. Inspect all requests and exit codes.
 
 ## 4. AC-12-04 Verify Claude specialist delivery
 
@@ -36,19 +38,19 @@
 
 [Story](../../evaluations-and-failure-prevention/stories/AC-12-05.md) · [Scenarios](specs/native-distribution/spec.md#requirement-ac-12-05-verify-codex-roles-and-plugin-installation) · After AC-12-02
 
-- [ ] 5.1 Generate and validate all 14 TOML roles and profile pins. Supply a matching roles-only installation alongside the plugin, include the correct CLI in full packages and keep office integration optional.
-- [ ] 5.2 Test clean standalone and plugin fixtures for balanced and premium, missing roles, mixed releases and a machine without office support. Keep package inspection distinct from native observation.
+- [ ] 5.1 Generate the portable Codex Git marketplace and directory ZIP from the same non-executable tree. Resolve the CLI from the verified local roles-only receipt for the host. Full target-specific archives carry that target’s verified executable. Validate 14 roles, profile pins and exact release compatibility separately.
+- [ ] 5.2 Inspect the generated Git tree, ZIP and full packages. On all four hosts test the matching receipt, missing or mismatched binary, wrong architecture, executable mode and no office. Exercise upgrade from standalone and rollback. Keep package checks separate from observed client behavior.
 
 ## 6. AC-12-06 Version the release inventory
 
 [Story](../../evaluations-and-failure-prevention/stories/AC-12-06.md) · [Scenarios](specs/native-distribution/spec.md#requirement-ac-12-06-version-the-release-inventory) · After AC-12-02, AC-12-04, AC-12-05
 
-- [ ] 6.1 Define exact per-format asset names, target, version, digest, reviewed size ceiling and mode using measured builds. Include the [verified evaluation inputs](../../evaluations-and-failure-prevention/stories/AC-10-08.md) as separate data, excluding private inputs and hidden checks. Keep the legacy two-file validator. Update package generation, directory preparation and publication checks together.
-- [ ] 6.2 Use a valid historical pair, a candidate manifest, an extra file, an oversized ordinary member, a missing executable bit and a mixed-version archive. Verify each path enforces its own limits.
+- [ ] 6.1 Version the inventory for native binaries, launcher, client packages and separate public [evaluation inputs](../../evaluations-and-failure-prevention/stories/AC-10-08.md). Preserve legacy two-file checks. Record predecessor identity and exact pins for each format. Align builders, context readers, draft uploads and promotion checks.
+- [ ] 6.2 Test valid and invalid legacy and native inventories, both transition types and reruns when the candidate is already latest. Reject unexpected files, excessive size, incorrect modes, mixed targets, missing pins and predecessor drift.
 
 ## 7. AC-12-07 Rehearse release readback and recovery
 
 [Story](../../evaluations-and-failure-prevention/stories/AC-12-07.md) · [Scenarios](specs/native-distribution/spec.md#requirement-ac-12-07-rehearse-release-readback-and-recovery) · After AC-12-03, AC-12-06
 
-- [ ] 7.1 Compare the staged release mirror with the reviewed inventory. Exercise direct download, saved launcher, supported plugin paths, offline evaluation from verified inputs, custom settings, upgrade and rollback. Reverse the former missing-Python expectation for supported workflows.
-- [ ] 7.2 Run success and corruption rehearsals offline with Python absent and trapped. Confirm consistent receipts, role coverage and disabled learning. Keep public readback as a separate authorized release check.
+- [ ] 7.1 Use a local release mirror to rehearse both legacy-to-native and native-to-native transitions, partial draft recovery and reruns. Compare marketplace Git and ZIP output with approved manifests. Cover direct download, saved launcher, verified offline evaluation, custom settings, upgrade and rollback without Python.
+- [ ] 7.2 Interrupt a draft between assets, resume, simulate publication and rerun with candidate latest. Reject a changed predecessor, extra file or wrong mode. Check default-off learning, receipts, roles and interpreter traps. Leave real promotion to [AC-15-02](../../evaluations-and-failure-prevention/stories/AC-15-02.md) and explicit release authority.

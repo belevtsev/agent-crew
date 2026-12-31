@@ -16,6 +16,8 @@ Keep the grader outside the candidate workspace. Bind its inputs to the complete
 
 Keep the event contract small enough for the ledger and the lesson store to consume without either owning the other. The first build probe checks whether a single Go executable is viable on four targets.
 
+Treat a verified timeout at the agreed client deadline as a failed attempt. If the harness loses evidence of the outcome or the effective settings, the comparison is incomplete. Missing pricing alone affects the cost estimate and spending decision. It cannot change a verified behavioral outcome.
+
 ## Risks / Trade-offs
 
 Changing the old checker could invalidate historical reports. Keep this scorer private to the new comparison and revert its entry point independently.

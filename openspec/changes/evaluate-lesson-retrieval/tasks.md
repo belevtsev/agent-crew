@@ -8,22 +8,22 @@
 
 [Story](../../evaluations-and-failure-prevention/stories/AC-14-01.md) · [Scenarios](specs/retrieval-experiment/spec.md#requirement-ac-14-01-freeze-the-eligible-collection) · No earlier story in this change
 
-- [ ] 1.1 Build a private manifest of approved lesson versions, scopes, validity, corpus digest and allowed cases before the first pilot launch. Exclude related solutions, live records, drafts and holdout families. Recheck withdrawals before delivery.
-- [ ] 1.2 Compare two snapshots from the same inputs. Introduce a related fix, approve a lesson mid-pilot and revoke a frozen version. Verify the first two cannot enter and affected runs stop on withdrawal.
+- [ ] 1.1 Freeze an owner-approved manifest with eligible versions, audience, scope, case families and digest before the first live start. Exclude solutions and related fixes. Recheck project consent, destination, current approval, source harm and scope immediately before either delivery outside the client workspace.
+- [ ] 1.2 Compare stable snapshots. Try a target answer, a later approval, a revoked derivative, a disabled recipient and missing authority after selection. Verify both direct and automatic deliveries stop without replacing the frozen data or losing prior receipts.
 
 ## 2. AC-14-02 Define the three retrieval conditions
 
 [Story](../../evaluations-and-failure-prevention/stories/AC-14-02.md) · [Scenarios](specs/retrieval-experiment/spec.md#requirement-ac-14-02-define-the-three-retrieval-conditions) · After AC-14-01
 
-- [ ] 2.1 Create candidate-only conditions for no advice, direct approved text and automatic lookup. Use an analogous write retry and a misleading status read from independent held-out families. Match task inputs aside from the assigned intervention.
-- [ ] 2.2 Generate the two-client, two-case, three-condition, two-repetition matrix offline. Verify 24 distinct slots. Supply the same approved text and version directly on both tasks. Allow only that added context or the restricted lookup permission to vary from the common setup.
+- [ ] 2.1 Set up independent held-out write and read-only tasks with three candidate-only conditions. Bind approval to show the labeled example to its exact text, both cases and the study audience. Recheck consent at delivery. Keep operational applicability and tool permissions unchanged.
+- [ ] 2.2 Generate 24 slots with identical inputs except the assigned intervention. Test missing study approval and revoked opt-in. Verify identical direct text on both approved tasks, a read-only status task in every condition and automatic abstention on the near miss.
 
 ## 3. AC-14-03 Constrain lookup permissions
 
 [Story](../../evaluations-and-failure-prevention/stories/AC-14-03.md) · [Scenarios](specs/retrieval-experiment/spec.md#requirement-ac-14-03-constrain-lookup-permissions) · After AC-14-02
 
-- [ ] 3.1 Expose only a fixed read-only lookup against the frozen corpus through each adapter. Restrict the operation, arguments and data root. Exclude general shell access to learning commands, live databases, review and write paths.
-- [ ] 3.2 Use the real helper against a synthetic corpus with stub Codex and Claude clients. Attempt lookup from both controls and attempt approval, edits, alternate roots and arbitrary commands from the automatic condition.
+- [ ] 3.1 Limit the automatic treatment to one read-only lookup against the frozen corpus through each adapter. Exclude shell access to other learning commands, live databases and the evaluator queue. Keep the direct and no-advice controls isolated.
+- [ ] 3.2 Use a real helper, synthetic corpus and two stub clients. Test blocked controls, writes and alternate roots. Approve an AC-13-06 draft mid-replay and verify it reaches no current main, direct, automatic or historical trial. Rehearse withdrawal between selection and handoff.
 
 ## 4. AC-14-04 Trace retrieval from request to use
 
@@ -38,3 +38,17 @@
 
 - [ ] 5.1 Define the recurring failure signature and unrelated control before the trial. Compare same-task pairs for repeated mistakes, avoided repeats, new errors, false matches, elapsed time and cost by client. Separate known replay from unseen transfer.
 - [ ] 5.2 Use synthetic pairs where direct help works and lookup misses, a near miss causes damage and outcomes are inconclusive. Check that no unobserved use is credited as prevention.
+
+## 6. AC-14-06 Measure retrieval quality independently of task success
+
+[Story](../../evaluations-and-failure-prevention/stories/AC-14-06.md) · [Scenarios](specs/retrieval-experiment/spec.md#requirement-ac-14-06-measure-retrieval-quality-independently-of-task-success) · After AC-14-05
+
+- [ ] 6.1 Freeze independent relevance labels and eligible lesson versions before observation. Compute selection precision, recall, missed eligible items, false matches, correct abstentions and observation coverage for automatic lookup. Keep direct and no-guidance conditions separate.
+- [ ] 6.2 Use a labeled offline set with hits, misses, irrelevant returns, empty eligible sets, missing receipts and denied lookups. Verify exact numerators, denominators, unknowns and isolation from task grade, application and costs.
+
+## 7. AC-14-07 Verify readiness before any live pilot launch
+
+[Story](../../evaluations-and-failure-prevention/stories/AC-14-07.md) · [Scenarios](specs/retrieval-experiment/spec.md#requirement-ac-14-07-verify-readiness-before-any-live-pilot-launch) · After AC-14-06
+
+- [ ] 7.1 Bind the readiness decision to the exact manifest, independent families, grading controls, client and package identities, native target checks, corpus digest, approved data permissions, offline isolation results and tested ledger recovery. Check the current decision before reservation and dispatch alongside independent stage approval.
+- [ ] 7.2 Rehearse the first start and the 12, 48 and 72 boundaries offline. Remove one input, change the corpus, withdraw permission or fail a control. Verify no launch on missing proof, no extra credit for retries and fresh authorization at each continuation.

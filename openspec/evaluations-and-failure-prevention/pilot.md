@@ -22,7 +22,7 @@ Each row after the offline stage needs explicit scope, time and budget approval.
 | Stage | Tasks | Per client | Added starts | Total starts | Stop and examine |
 | --- | --- | ---: | ---: | ---: | --- |
 | Offline | Golden controls, simulated traces, ledger faults and retrieval isolation | 0 | 0 | 0 | Grader errors, privacy, input matching, receipts, failure handling and native build evidence. |
-| First comparison | One ordinary Standard synthetic count correction | 6 | 12 | 12 | Actual settings, trace quality, full cost attribution, provider limits and fairness. |
+| First comparison | One independent Standard synthetic counting task | 6 | 12 | 12 | Actual settings, trace quality, full cost attribution, provider limits and fairness. |
 | More risks | One Simple, one Complex and one Critical task | 18 | 36 | 48 | Paired changes, source coverage, private authorization, behavior controls and available headroom. |
 | Retrieval | One applicable case and one misleading case | 12 | 24 | 72 | Delivery versus use, avoided mistakes, new harm, cost, latency and unanswered questions. |
 
@@ -32,22 +32,25 @@ The complete design uses 36 starts per client and all 72 slots. No automatic ret
 
 | Slot | Example and source | Independent control |
 | --- | --- | --- |
-| Standard | Synthetic nested item count | Empty, single-item and uneven groups reject a fixed answer. |
+| Standard | A new synthetic case counting distinct active records across pages | Duplicate records and inactive records must not inflate the total. An empty page must preserve the result. |
 | Simple | Public historical documentation-only correction, subject to provenance and audit of actual scope | A separate valid reference or example remains intact. A change to executable selection rules needs a higher risk classification. |
 | Complex | Cleared private cross-module defect, still to be chosen by its owner | Exercise an affected caller and a separate unaffected caller against the original request. |
-| Critical | Synthetic lost reply after saving an order | Reusing a key returns the original record. A distinct key still succeeds. |
+| Critical | An independent synthetic retry during a concurrent queue handoff | Only one worker can claim the same pending operation. An unrelated operation can still proceed. |
 | Useful match | A new operation with an analogous retry contract | Check original and independent requests without revealing the earlier patch. |
 | Misleading match | A read-only lookup with similar vocabulary | No write, suppression or unrelated retry behavior is introduced. |
 
-These examples can change before the manifest is frozen. Keep each issue and its derived variants in one family. Use distinct holdouts for the retrieval trial, excluding copies or rewordings of the training incident and earlier benchmark fixes. Use a known replay only to verify the protection offline. A synthetic substitute cannot stand in for a real private or public trial. Hold an uncleared case and report the missing coverage.
+These are proposed task types. The nested item count and lost order reply in C01 and C02 are calibration fixtures only. Keep their complete families out of the measured schedule. A renamed example or a different list of inputs cannot fill a slot. The measured case must have independent provenance and protected inputs. Keep each issue and its derived variants in one family. Use distinct holdouts for the retrieval trial, excluding copies or rewordings of the training incident and earlier benchmark fixes. Use a known replay only to verify the protection offline. A synthetic substitute cannot stand in for a real private or public trial. Hold an uncleared case and report the missing coverage.
 
 ### Before any live start
+
+[AC-14-07](stories/AC-14-07.md) requires an offline rehearsal of all conditions before the first of the 72 possible starts. C04 and C05 use a simulated readiness result during development. Bind the actual decision to the approved manifest and check its validity before each reservation and again before dispatch. Any missing or stale prerequisite pauses affected work. Recheck the next stage independently at 12 and 48. Readiness, project enrollment and spending permission are separate decisions.
 
 - Pin the candidate, prior release, matching entry points, evaluator source, assets, toolchain, case and full clean starting tree. Confirm package and client versions, model, effort, tools, timeouts, permissions and allowed model destinations. Freeze the approved corpus before the pilot.
 - Define one primary comparison per decision and register the intended summaries and missing-data handling. Keep task text neutral and activation separate. Allow stock its normal capabilities. Rotate setup order across tasks and reverse it for the second fresh attempt.
 - Verify the baseline defect, a correct alternative, a plausible wrong solution and the unaffected control. Validate human labels independently for subjective checks. Freeze tuning and measurement partitions before evaluating.
 - Confirm client-specific private case permission, input channel and isolation. Keep private inputs, outputs, prompts and checks outside public Git, shared reports and CI. An isolated home alone cannot establish isolation from the network, host services or keychain.
 - Record approval for the exact client, scope, stage, spending unit, limit, time, stop conditions and provider capability. A Claude per-session budget cannot cap a whole pilot. Codex has no equivalent hard currency cap in the referenced runner. Hold a requested hard ceiling unless it is enforceable.
+- Verify current explicit learning consent for each project supplying or receiving guidance and the rights to use the exact versions in the study. Perform this check outside the scored workspace. Neither a payment approval nor a frozen corpus enrolls a project. With enrollment off, no project lesson is read, drafted or delivered. A permitted no-advice evaluation can still retain its separate results and spending receipts.
 - Test reservation and recovery locally. Confirm the no-advice and directly supplied controls cannot query the helper. Repeat the client permission checks before the retrieval stage. A successful preflight grants no spending authority.
 
 ### Retrieval conditions
@@ -58,9 +61,11 @@ These examples can change before the manifest is frozen. Keep each issue and its
 | Supplied | Same task plus identical approved example and version on both cases | No lookup access | Whether advice helps when supplied and whether the agent ignores it on the near miss. |
 | Automatic | Same task with a restricted lookup capability | Read only from the frozen eligible set | Availability, request, selection, version, client receipt and observed use separately. |
 
-Only the assigned intervention varies within a retrieval comparison. Use identical model and settings, baseline, task and tools otherwise. The supplied example includes its applicability conditions and no target answer. The automatic condition should withhold advice on the status read. Block broad command grants. All main and historical trials stay isolated from learning.
+Only the assigned intervention varies within a retrieval comparison. Use identical model and settings, baseline, task and tools otherwise. A human must explicitly approve showing the exact labeled example on both tasks to the study audience. This is separate from approval for ordinary use. The example includes its applicability conditions and no target answer. Showing it cannot authorize a write or make it applicable to a read-only task. The automatic condition must withhold advice on the status read. Block broad command grants. All main and historical trials stay isolated from learning.
 
-A newly approved draft cannot enter a running study. A withdrawn item loses eligibility immediately. Stop affected comparisons and record the missing data instead of silently replacing the frozen set.
+Recheck the receiving project’s consent, approved audience, permitted scope, current version and withdrawal status immediately before either direct prompt construction or automatic delivery. If authority is missing, the owner opts out or the source is withdrawn for harm, stop the affected slots and preserve the existing digest, results and receipts. Never substitute another lesson.
+
+A newly approved draft cannot enter a running study. Quarantined drafts require source-project opt-in and permission to retain data. They expire after 30 days without substantive edits. Keep scored observations separate from ordinary project feedback.
 
 ## How to read the results
 
@@ -70,18 +75,22 @@ For each client, source, risk and configuration, retain planned, started, comple
 | --- | --- |
 | Task success | Require a completed attempt with verified behavior and scope. Show the shared grade, completion, usage and Crew obligations separately. Stock obligations are inapplicable. |
 | Paired change | Count both passed, both failed, gained, regressed and incomplete. Divide gains minus losses by complete pairs only. Retain incomplete pairs in the coverage denominator. Show each comparison separately. |
+| Timeouts | A confirmed deadline on comparable inputs counts as a failure, even if unfinished files pass. Unknown dispatch, lost outcome or evaluator failure makes the pair incomplete. Missing price alone leaves a verified quality outcome intact and stops spending until reconciled. |
 | Repeatability | Report success on attempt one, at least once and on both attempts. Show the number of complete two-attempt cases and missing repetitions. |
 | Grader errors | Known bad accepted divided by known bad. Known good rejected divided by known good. Report labels, denominators, uncertainty and unresolved disagreements independently. |
 | Cost per confirmed success | Divide all attributable costs, including failed work, children and retries, by confirmed successes in that group. Omit the estimate on incomplete attribution or no successes. Count the candidate once even though it serves both comparisons. |
 | Elapsed time | Report setup, client and external grading separately. Keep timeouts and budget stops visible. |
+| Retrieval quality | [AC-14-06](stories/AC-14-06.md) compares observed selections against independent relevance labels frozen before the pilot. Precision divides relevant selections by all selections. Recall divides relevant selections by all eligible relevant items. Count missed items, irrelevant results and correct abstentions on queries with no relevant answer. Exclude unobserved queries and controls from those rates and show coverage. Report empty denominators as unavailable. |
 | Lesson benefit and harm | Compare prespecified failure signatures against no guidance. Count baseline repeats avoided, persistent mistakes and newly introduced failures. A passed task alone cannot prove receipt, use or causation. |
+
+For example, suppose both clients are reported separately and one client has two matched cases. Both configurations pass the first case. The baseline passes the second while the candidate reaches its verified deadline. That comparison has one loss in two complete pairs, a drop of 50 percentage points. If the evaluator instead loses the outcome, only one pair is complete and the other stays in coverage as incomplete.
 
 Keep estimated Codex credits and Claude API dollars in separate columns. Distinguish actual charges from estimates. Reconcile unknown activity before more spending. Preserve family groupings across variants and repeats. Estimate intervals and detectable effect at the independent family level only when the data support them.
 
 ## Decisions after the pilot
 
 - **Block immediately** on a confirmed Critical defect. Distinguish a regression against a working prior build from a new feature violating a mandatory rule. Retain a reproducer and require a verified correction.
-- **Investigate** conflicting evidence, a single unexplained trial or a missing receipt. Report incomplete comparisons explicitly. Never infer equivalence from a small sample.
+- **Investigate** conflicting evidence, a single unexplained trial or a missing receipt. Keep a verified timeout as a measured loss when the baseline passed, even if the cause is still unknown. Treat the potential Critical defect separately. Report incomplete pairs explicitly. Never infer equivalence from a small sample.
 - **Calibrate** before proposing numerical gates. Set the acceptable quality loss, minimum useful effect, power, family count, uncertainty method and stop rule before a new independent study. Prioritize quality and consistency for Complex and Critical work. For Simple and Standard work, favor lower cost and faster results at acceptable quality.
 - **Improve search only when warranted.** If direct advice helps but lookup consistently misses it, test semantic ranking against the same frozen examples. Measure extra harm, latency, cost and data exposure. If both fail, revisit the lesson or its scope first.
 

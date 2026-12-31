@@ -8,8 +8,8 @@
 
 [Story](../../evaluations-and-failure-prevention/stories/AC-05-01.md) · [Scenarios](specs/matched-comparisons/spec.md#requirement-ac-05-01-freeze-an-offline-experiment) · No earlier story in this change
 
-- [ ] 1.1 Add plan and preflight commands. Fingerprint the client, packages, activation, task trees, scope, settings, protected grader, Go sources, module locks, toolchain, flags, executable and experiment policy.
-- [ ] 1.2 Run without credentials or client binaries against recorded manifests. Change one Go file, tool flag and asset independently and confirm each identity mismatch is visible.
+- [ ] 1.1 Fingerprint client, package, activation, case family and split, task trees, scope, settings, protected grader, Go sources, locks, toolchain, flags, executable and policy. Bind the pilot to the frozen collection digest through a preflight interface. Leave live pilot dispatch closed until AC-14-07.
+- [ ] 1.2 Inspect recorded inputs with no credentials or installed client. Change a Go file, a build flag, case family, protected input or frozen collection digest and reject stale evidence for each change.
 
 ## 2. AC-05-02 Schedule matched repetitions
 
@@ -22,8 +22,8 @@
 
 [Story](../../evaluations-and-failure-prevention/stories/AC-05-03.md) · [Scenarios](specs/matched-comparisons/spec.md#requirement-ac-05-03-run-a-controlled-comparison) · After AC-05-02
 
-- [ ] 3.1 Connect preflight, reservation, isolated launch, timing, protected grading and reconciliation. Make live execution explicit. Keep model-free replay and CI on stub adapters and deny all library access during the main comparison.
-- [ ] 3.2 Replay both clients and an interrupted run using a fake clock. Attempt live dispatch without authorization. Confirm setup, client and external grading times remain separate.
+- [ ] 3.1 Connect preflight, ledger reservation, isolated launch, timing, grading and reconciliation. Require the [pilot readiness decision](../../evaluations-and-failure-prevention/stories/AC-14-07.md) and separate explicit authorization before live pilot work. Default to refusal. Keep main trials isolated from lesson data.
+- [ ] 3.2 Use fake clocks and adapters to test both clients, missing or expired readiness despite spending approval, readiness without approval, an interrupted run and separate setup, client and grading durations. No live session is needed to close C05.
 
 ## 4. AC-05-04 Check reports independently
 
@@ -36,8 +36,8 @@
 
 [Story](../../evaluations-and-failure-prevention/stories/AC-05-05.md) · [Scenarios](specs/matched-comparisons/spec.md#requirement-ac-05-05-expose-gains-and-regressions) · After AC-05-04
 
-- [ ] 5.1 Render Markdown and JSON with both-pass, both-fail, gain, loss and incomplete counts for candidate versus stock and candidate versus prior. Group by client, risk and source. Show first, either and both repetition success.
-- [ ] 5.2 Use a balanced fixture with one gain, one loss, one shared pass, one shared failure and one incomplete pair. Check all denominators and keep original pairs after an approved retry.
+- [ ] 5.1 Report both-pass, both-fail, gained, regressed and incomplete counts for each baseline by client, risk and source. Count verified timeouts as failures and exclude incomplete pairs only from paired estimates. Preserve coverage and first, either and both repetition outcomes.
+- [ ] 5.2 Replay all five pair types. Compare a confirmed timeout with an instrument failure and check the change in denominators. Keep original pairs after a replacement. Reconcile spending independently even when a pair is excluded.
 
 ## 6. AC-05-06 Compute cost per success
 

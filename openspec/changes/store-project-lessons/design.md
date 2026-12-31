@@ -16,6 +16,10 @@ Keep owner settings and one private database per project outside Git. Use `datab
 
 Separate read-only access from migrations and cleanup. Track an immutable event history, a current draft version and the last substantive edit. The launch ledger and shared catalog have distinct storage.
 
+Only the owner can activate a project through [explicit enrollment](../../evaluations-and-failure-prevention/stories/AC-06-07.md). The shared local decision names the verified roots and its revision. Recheck that revision at write and delivery time. Disabling invalidates pending operations even if consent is later granted again.
+
+Use the same expiry decision for the live library and isolated evaluation queue. Compare commit time with the last substantive update plus 30 elapsed days before accepting a correction. Reject replay after expiry, including after cleanup. Preserve only the minimum non-content deduplication information needed to reject stale events until project deletion.
+
 ## Risks / Trade-offs
 
 A moved checkout or newer schema can invalidate access. Suspend learning until identity is verified or a compatible version is restored. Preserve backups and never downgrade in place.

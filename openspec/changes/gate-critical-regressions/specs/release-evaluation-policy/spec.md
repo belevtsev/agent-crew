@@ -20,9 +20,14 @@ Release validation SHALL retain all established prerequisites and run determinis
 - **WHEN** an earlier release prerequisite fails while the comparison looks favorable
 - **THEN** the favorable comparison cannot override the release failure
 
+#### Scenario: Broken planning inventory
+
+- **WHEN** a changed requirement has invalid OpenSpec syntax, a story link fails or a prerequisite is missing or cyclic
+- **THEN** offline validation identifies the affected story or change and fails without launching a client
+
 ### Requirement: AC-15-02 Block confirmed Critical defects
 
-A confirmed Critical defect SHALL block release immediately. The evidence SHALL distinguish a regression from a new-feature defect and an unconfirmed signal.
+A confirmed Critical defect SHALL block its candidate immediately. Immediately before each public promotion, including retries, the publisher SHALL require a fresh pass for the exact commit, release, inventory, predecessor and required checks. A missing, stale, conflicting or blocked decision SHALL prevent promotion.
 
 #### Scenario: Critical regression
 
@@ -36,8 +41,33 @@ A confirmed Critical defect SHALL block release immediately. The evidence SHALL 
 
 #### Scenario: Unconfirmed observation
 
-- **WHEN** one trial fails without a reliable reproducer or complete evidence
-- **THEN** the comparison stays incomplete and requires investigation without asserting a confirmed regression
+- **WHEN** a failed trial has no reliable reproducer
+- **THEN** the Critical finding stays unconfirmed pending investigation, and the pair is incomplete only when essential comparison evidence is missing or mismatched
+
+#### Scenario: Critical finding after green CI
+
+- **WHEN** a confirmed disclosure or critical regression is recorded after validation but before the draft is made public
+- **THEN** a fresh check for that exact candidate blocks promotion, preserves the draft and records the hold without leaking private evidence
+
+#### Scenario: Unavailable or stale decision
+
+- **WHEN** promotion is retried with an unavailable decision source, unmatched inventory, stale result or changed predecessor
+- **THEN** the operation stays on hold even if the prior CI run passed and the staged files are intact
+
+#### Scenario: Blocked marketplace update
+
+- **WHEN** a confirmed hold arrives after release publication but before a marketplace promotion
+- **THEN** the remaining promotion stops, the existing public release is reported accurately and the owner is directed to recovery without rewriting history
+
+#### Scenario: Verified replacement
+
+- **WHEN** a new candidate fixes the confirmed issue and has a verified reproducer, current required checks, reviewed inventory, matching predecessor and explicit release authority
+- **THEN** only that replacement can pass the final check and the blocked build cannot reuse its evidence
+
+#### Scenario: Measured timeout without a reproducer
+
+- **WHEN** the baseline passes and the candidate reaches the verified client deadline on matched inputs without a repeatable cause
+- **THEN** the regression count includes this paired loss while the Critical release finding remains unconfirmed
 
 ### Requirement: AC-15-03 Calibrate risk-based numerical gates
 
@@ -72,6 +102,11 @@ The public guides SHALL provide complete Python-free user workflows and explain 
 - **WHEN** the store is unavailable or the run has unknown spend
 - **THEN** the guide explains how to continue ordinary work or pause spending, preserve evidence and recover locally
 
+#### Scenario: Owner controls are discoverable
+
+- **WHEN** an owner follows the first-use guide from a clean profile
+- **THEN** the owner can inspect status without enrollment, decline, enable one project, review a pending draft, disable learning and separately request deletion
+
 ### Requirement: AC-15-05 Rehearse staged rollout and rollback
 
 The rollout SHALL require a separate authorized decision at each live stage and preserve the last working installation, local data and unresolved spending on recovery.
@@ -90,3 +125,8 @@ The rollout SHALL require a separate authorized decision at each live stage and 
 
 - **WHEN** all 72 top-level starts are consumed
 - **THEN** the plan ends with a report and provides no authority for further launches or publication
+
+#### Scenario: Final build after workflow integration
+
+- **WHEN** client instructions or packaged inputs change after the C12 rehearsal
+- **THEN** the resulting commit and inventory need fresh package, recovery and release checks and no prior readiness or release approval can be reused for changed bytes

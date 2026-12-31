@@ -2,11 +2,13 @@
 
 [All features](../README.md) · [Story index](stories/README.md) · [Engineering and verification](delivery.md) · [Pilot protocol](pilot.md)
 
-**Draft for review** · 6 milestones · 15 proposed changes · 90 stories · 222 acceptance scenarios · 180 open tasks
+**Draft for review** · 6 milestones · 15 proposed changes · 97 stories · 306 acceptance scenarios · 194 open tasks
 
 The plan asks three questions. Does Crew help Codex and Claude Code solve the same task? What got worse since the previous version? Can a reviewed lesson prevent a repeat mistake without causing another one?
 
-The proposed delivery is one native Go executable per platform. Users can install, diagnose, evaluate and manage project lessons without Python. Learning starts off. Both clients keep their 14 specialist roles.
+The proposed delivery is one native Go executable per platform. Users can install, diagnose, evaluate and manage project lessons without Python. Both clients keep their 14 specialist roles.
+
+**Learning is off by default.** The owner explicitly enables the verified project and approved roots on this machine. Codex and Claude Code share the decision. Only then may Crew capture a failure or retrieve approved guidance. Neither installation nor a pilot approval opts a project in. [Review the enrollment and cancellation scenarios](stories/AC-06-07.md).
 
 ## Where to start
 
@@ -29,20 +31,30 @@ A change is a proposed review unit. Its number matches the engineering roadmap, 
 | 2 | [C03 · Isolate both clients and all three configurations](../changes/isolate-client-configurations/proposal.md) | [C01](../changes/add-outcome-scoring/proposal.md) | [6 stories](stories/README.md#c03) | [Tasks](../changes/isolate-client-configurations/tasks.md) |
 | 2 | [C04 · Reserve sessions and account for cost](../changes/control-pilot-spending/proposal.md) | [C01](../changes/add-outcome-scoring/proposal.md) | [6 stories](stories/README.md#c04) | [Tasks](../changes/control-pilot-spending/tasks.md) |
 | 2 | [C05 · Run and check paired comparisons](../changes/add-matched-comparisons/proposal.md) | [C02](../changes/add-benchmark-cases/proposal.md), [C03](../changes/isolate-client-configurations/proposal.md), [C04](../changes/control-pilot-spending/proposal.md) | [7 stories](stories/README.md#c05) | [Tasks](../changes/add-matched-comparisons/tasks.md) |
-| 3 | [C06 · Keep incidents private to an enabled project](../changes/store-project-lessons/proposal.md) | [C01](../changes/add-outcome-scoring/proposal.md) | [6 stories](stories/README.md#c06) | [Tasks](../changes/store-project-lessons/tasks.md) |
-| 3 | [C07 · Approve, find and withdraw lessons](../changes/govern-lesson-reuse/proposal.md) | [C06](../changes/store-project-lessons/proposal.md) | [7 stories](stories/README.md#c07) | [Tasks](../changes/govern-lesson-reuse/tasks.md) |
-| 4 | [C08 · Install and restore profiles with Go](../changes/migrate-native-installation/proposal.md) | [C01](../changes/add-outcome-scoring/proposal.md) | [6 stories](stories/README.md#c08) | [Tasks](../changes/migrate-native-installation/tasks.md) |
+| 3 | [C06 · Keep incidents private to an enabled project](../changes/store-project-lessons/proposal.md) | [C01](../changes/add-outcome-scoring/proposal.md) | [7 stories](stories/README.md#c06) | [Tasks](../changes/store-project-lessons/tasks.md) |
+| 3 | [C07 · Approve, find and withdraw lessons](../changes/govern-lesson-reuse/proposal.md) | [C06](../changes/store-project-lessons/proposal.md) | [9 stories](stories/README.md#c07) | [Tasks](../changes/govern-lesson-reuse/tasks.md) |
+| 4 | [C08 · Install and restore profiles with Go](../changes/migrate-native-installation/proposal.md) | [C01](../changes/add-outcome-scoring/proposal.md) | [7 stories](stories/README.md#c08) | [Tasks](../changes/migrate-native-installation/tasks.md) |
 | 4 | [C09 · Diagnose a machine before installation](../changes/provide-offline-diagnostics/proposal.md) | [C08](../changes/migrate-native-installation/proposal.md) | [4 stories](stories/README.md#c09) | [Tasks](../changes/provide-offline-diagnostics/tasks.md) |
 | 4 | [C10 · Move existing evaluation workflows to Go](../changes/port-evaluation-workflows/proposal.md) | [C05](../changes/add-matched-comparisons/proposal.md) | [8 stories](stories/README.md#c10) | [Tasks](../changes/port-evaluation-workflows/tasks.md) |
 | 4 | [C11 · Remove indirect Python calls from bundled tools](../changes/remove-bundled-python-runtime/proposal.md) | [C01](../changes/add-outcome-scoring/proposal.md) | [3 stories](stories/README.md#c11) | [Tasks](../changes/remove-bundled-python-runtime/tasks.md) |
 | 5 | [C12 · Ship one native executable per platform](../changes/package-native-releases/proposal.md) | [C07](../changes/govern-lesson-reuse/proposal.md), [C08](../changes/migrate-native-installation/proposal.md), [C09](../changes/provide-offline-diagnostics/proposal.md), [C10](../changes/port-evaluation-workflows/proposal.md), [C11](../changes/remove-bundled-python-runtime/proposal.md) | [7 stories](stories/README.md#c12) | [Tasks](../changes/package-native-releases/tasks.md) |
-| 5 | [C13 · Capture corrections and retrieve guidance automatically](../changes/integrate-workflow-learning/proposal.md) | [C05](../changes/add-matched-comparisons/proposal.md), [C12](../changes/package-native-releases/proposal.md) | [7 stories](stories/README.md#c13) | [Tasks](../changes/integrate-workflow-learning/tasks.md) |
-| 6 | [C14 · Test whether retrieval prevents repeat mistakes](../changes/evaluate-lesson-retrieval/proposal.md) | [C13](../changes/integrate-workflow-learning/proposal.md) | [5 stories](stories/README.md#c14) | [Tasks](../changes/evaluate-lesson-retrieval/tasks.md) |
+| 5 | [C13 · Capture corrections and retrieve guidance automatically](../changes/integrate-workflow-learning/proposal.md) | [C05](../changes/add-matched-comparisons/proposal.md), [C12](../changes/package-native-releases/proposal.md) | [8 stories](stories/README.md#c13) | [Tasks](../changes/integrate-workflow-learning/tasks.md) |
+| 6 | [C14 · Test whether retrieval prevents repeat mistakes](../changes/evaluate-lesson-retrieval/proposal.md) | [C13](../changes/integrate-workflow-learning/proposal.md) | [7 stories](stories/README.md#c14) | [Tasks](../changes/evaluate-lesson-retrieval/tasks.md) |
 | 6 | [C15 · Block confirmed Critical defects and calibrate other gates](../changes/gate-critical-regressions/proposal.md) | [C14](../changes/evaluate-lesson-retrieval/proposal.md) | [5 stories](stories/README.md#c15) | [Tasks](../changes/gate-critical-regressions/tasks.md) |
 
 **Milestones** · 1 Fair grading · 2 Execution and cost · 3 Local lessons · 4 Python-free commands · 5 Client integration · 6 Retrieval and release decisions
 
 After C01, work can start in parallel on cases, client setup, budgets, project storage, installation and bundled tools. C05 joins the first three. C12 joins the learning, installation, diagnostic, evaluation and packaging work. Keep changes to shared command registration under one owner.
+
+### What must happen first
+
+| Work | Prerequisite | Evidence |
+| --- | --- | --- |
+| Build installation and diagnosis | Define [the payload and catalog](stories/AC-08-07.md) after AC-08-01 and before AC-08-04. | C09 can use a representative embedded fixture. C12 verifies the final production bytes against the same contract. |
+| Select a download | Finish [the versioned inventory](stories/AC-12-06.md) before AC-12-03. | A portable marketplace uses its host’s verified roles-only installation. A full platform package carries the matching CLI. |
+| Verify quarantine | [AC-13-06](stories/AC-13-06.md) tests storage isolation. [AC-14-03](stories/AC-14-03.md) exercises all three conditions once they exist. | An approval during a replay cannot change any current trial. |
+| Start a live pilot | C04 and C05 use simulated decisions. [AC-14-07](stories/AC-14-07.md) must verify readiness before the first real start, alongside a separate stage approval. | Missing clearance, stale inputs or uncertain spending stop dispatch. The ceiling remains 72 sessions. |
+| Publish a release | C12 stages and rehearses. C15 requalifies the complete candidate, including later workflow edits. | [The final release check](stories/AC-15-02.md) runs immediately before each promotion, including retries. Publication also needs explicit authority. No paid pilot is required. |
 
 ## Follow one failure through the plan
 
@@ -50,10 +62,14 @@ After C01, work can start in parallel on cases, client setup, budgets, project s
 | --- | --- | --- |
 | An order was saved, the reply was lost and a retry duplicated it. | [AC-02-03](stories/AC-02-03.md) | Same key returns the original ID. A different key still creates an order. |
 | The first fix blocks every new order. A second fix passes both checks. | [AC-13-05](stories/AC-13-05.md) | One pending incident links the failed candidate to the verified correction. |
+| Review can happen in a later session. | [AC-07-08](stories/AC-07-08.md) | The queue shows the current version, evidence, required decisions and time left. |
 | The lesson governs persistent writes. | [AC-07-04](stories/AC-07-04.md) | A person approves the exact version for Critical use. |
 | A later task only reads an order’s status. | [AC-07-06](stories/AC-07-06.md) | The lookup withholds the inapplicable advice. |
 | Another team could use the retry check. | [AC-07-05](stories/AC-07-05.md) | A person approves a separate general rule and synthetic example. Private evidence stays local. |
+| A verified correction could become a regression check. | [AC-13-08](stories/AC-13-08.md) | A proposal shows the failing and passing cases. Editing the project requires separate authorization. |
+| A later agent reports a harmful suggestion. | [AC-07-09](stories/AC-07-09.md) | The receiving project suspends it pending review. Confirmed source withdrawal blocks affected shared versions. |
 | A maintainer asks whether retrieval helped. | [AC-14-05](stories/AC-14-05.md) | Compare no advice, supplied advice and automatic lookup on unseen cases. Count avoided repeats and new errors. |
+| A correct answer hides a poor search result. | [AC-14-06](stories/AC-14-06.md) | Independent relevance labels expose missed items, false matches and correct abstentions. |
 
 ## How to read these files
 
