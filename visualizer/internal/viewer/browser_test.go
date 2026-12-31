@@ -166,7 +166,8 @@ func runViewerInWebKit(t *testing.T, scenario string) {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 55*time.Second)
 	defer cancel()
-	command := exec.CommandContext(ctx, executable)
+	// Without a trackpad, macOS defaults to scrollbars that narrow the page. Use overlay ones on every Mac.
+	command := exec.CommandContext(ctx, executable, "-AppleShowScrollBars", "WhenScrolling")
 	command.Env = append(os.Environ(), "AGENT_CREW_TEST_SCENARIO="+scenario)
 	if strings.HasPrefix(scenario, "native") {
 		command.Env = append(command.Env, "AGENT_CREW_TEST_HOST_FILE="+nativeHostFile(t, reader, scenario))
