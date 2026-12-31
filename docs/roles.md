@@ -106,6 +106,12 @@ In the Balanced v2.3.0 package, the architect and reviewer use Astra at `xhigh` 
 
 ## Role sources and native files
 
-Edit the [common instructions](../roles/common.md) and dedicated Markdown bodies in `roles/`. The [catalog](../roles/catalog.toml) defines role metadata. The [build script](../tools/build.py) combines these sources with the [Codex assignments](../platforms/codex/config.toml) and [Claude Code assignments](../platforms/claude-code/config.toml) to generate the installable files.
+Edit the [common instructions](../roles/common.md) and dedicated Markdown bodies in `roles/`. The [catalog](../roles/catalog.toml) defines role metadata. The [build script](../tools/build.py) combines these sources with the [Codex](../platforms/codex/config.toml), [Claude Code](../platforms/claude-code/config.toml), [Gemini CLI](../platforms/gemini-cli/config.toml), [Cursor](../platforms/cursor/config.toml), and [Antigravity](../platforms/antigravity/config.toml) configurations to generate the installable files.
 
-Codex uses TOML with `developer_instructions` and underscore names such as `coder_pro`. Claude Code uses Markdown with YAML front matter and hyphenated names such as `coder-pro`. Apply shared prompt edits to the source and rebuild the package for both clients. [See how the prompts are evaluated](live-evaluation.md#role-prompt-evaluations).
+- **Codex** uses TOML with `developer_instructions`, underscore names such as `coder_pro`, and `[features]` restrictions for `draft` (`jira_writer`).
+- **Claude Code** uses Markdown with YAML front matter, hyphenated names such as `coder-pro`, and explicit `tools` allowlists.
+- **Gemini CLI** uses Markdown with YAML front matter (`kind: local`), hyphenated names, and explicit `tools` allowlists (`read_file`, `glob`, `grep_search`, `list_directory`, `run_shell_command`, `write_file`, `replace`).
+- **Cursor** uses Markdown with YAML front matter (`readonly`, `is_background: false`), hyphenated names, and `inherit`/`fast` model tiers. `inspect` and `draft` roles set `readonly: true`; `execute` roles (`debugger`, `context-explorer`, `verifier`, `jira`, `github`) set `readonly: false` to run commands and rely on role instructions not to edit candidate files, and `jira-writer` relies on `readonly: true` plus prompt boundaries because Cursor front matter does not provide a separate shell-disable flag.
+- **Antigravity** uses Markdown with YAML front matter (`subagent: true`, `mainAgent: false`, `pro`/`flash` tiers, `tools`, and `commandExecutionPolicy` set to `off` for `inspect`/`draft` and `sandbox` for `execute`/`edit`).
+
+Apply shared prompt edits to the source and rebuild the package for all clients. [See how the prompts are evaluated](live-evaluation.md#role-prompt-evaluations).

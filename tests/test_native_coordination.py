@@ -81,7 +81,7 @@ class NativeCoordinationTests(unittest.TestCase):
         for client in build.PLATFORMS:
             root = f"{client}/skills/agent-crew/"
             handoff = self.files[root + "references/operations.md"].decode()
-            role = self.files[f"{client}/agents/github.{'md' if client == 'claude' else 'toml'}"].decode()
+            role = self.files[f"{client}/agents/github{build.role_ext(client)}"].decode()
             isolated = self.files[root + "references/isolated-git.md"].decode()
             review = self.files[root + "references/review.md"].decode()
             with self.subTest(client=client):
@@ -176,7 +176,14 @@ class NativeCoordinationTests(unittest.TestCase):
                 self.assertIn("per story", batch)
                 self.assertIn("separate branch and worktree", batch)
                 self.assertIn("missing criteria", batch)
-                self.assertIn("`spawn_agent`" if client == "codex" else "`Agent`", handoff)
+                dispatch_phrase = {
+                    "codex": "`spawn_agent`",
+                    "claude": "`Agent`",
+                    "gemini": "Gemini CLI subagent",
+                    "cursor": "Cursor subagent",
+                    "antigravity": "`invoke_subagent`",
+                }[client]
+                self.assertIn(dispatch_phrase, handoff)
                 self.assertIn("installed role", handoff)
                 self.assertIn("no history fork", handoff)
                 self.assertIn("no duplicates", handoff)
@@ -251,7 +258,7 @@ class NativeCoordinationTests(unittest.TestCase):
         for client in build.PLATFORMS:
             for path, phrases in rules.items():
                 if path.startswith("agents/"):
-                    path = f"agents/{build.native(client, path[7:])}.{'md' if client == 'claude' else 'toml'}"
+                    path = f"agents/{build.native(client, path[7:])}{build.role_ext(client)}"
                 text = " ".join(self.files[f"{client}/{path}"].decode().replace("\\n", " ").split())
                 for phrase in phrases:
                     with self.subTest(client=client, path=path, phrase=phrase):
@@ -297,7 +304,7 @@ class NativeCoordinationTests(unittest.TestCase):
         self.assertRegex(build.roles()["architect"]["description"], r"^Write the plan for coding work of any size")
         for client in build.PLATFORMS:
             with self.subTest(client=client):
-                role = self.files[f"{client}/agents/architect.{'md' if client == 'claude' else 'toml'}"].decode()
+                role = self.files[f"{client}/agents/architect{build.role_ext(client)}"].decode()
                 text = " ".join(role.replace("\\n", " ").split())
                 self.assertIn("Write the plan for coding work of any size", text)
                 self.assertIn("settle a design choice that is costly to reverse", text)
@@ -349,7 +356,7 @@ class NativeCoordinationTests(unittest.TestCase):
                 with self.subTest(client=client, path="review-policy.md", phrase=phrase):
                     self.assertIn(phrase, policy)
             for role, phrases in roles.items():
-                path = f"{client}/agents/{build.native(client, role)}.{'md' if client == 'claude' else 'toml'}"
+                path = f"{client}/agents/{build.native(client, role)}{build.role_ext(client)}"
                 text = " ".join(self.files[path].decode().replace("\\n", " ").split())
                 for phrase in phrases:
                     with self.subTest(client=client, role=role, phrase=phrase):

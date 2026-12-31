@@ -219,6 +219,29 @@ def merge_claude(template: str, source: str) -> str:
     return merged
 
 
+def merge_gemini(template: str, source: str) -> str:
+    desired = JSON_DECODER.decode(template)
+    if not isinstance(desired, dict) or set(desired) != {"model"}:
+        raise ValueError
+    model_section = desired["model"]
+    if not isinstance(model_section, dict) or set(model_section) != {"name"}:
+        raise ValueError
+    model = model_section["name"]
+    if not isinstance(model, str) or not model:
+        raise ValueError
+
+    original = JSON_DECODER.decode(source)
+    if not isinstance(original, dict):
+        raise ValueError
+    if "model" in original and not isinstance(original["model"], dict):
+        raise ValueError
+    merged = patch_json(source, ("model", "name"), model)
+    original.setdefault("model", {})["name"] = model
+    if JSON_DECODER.decode(merged) != original:
+        raise ValueError
+    return merged
+
+
 def write_output(path: Path, data: bytes) -> None:
     fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
     try:
@@ -230,12 +253,12 @@ def write_output(path: Path, data: bytes) -> None:
 
 
 def main(args: list[str]) -> int:
+    mergers = {"codex": merge_codex, "claude": merge_claude, "gemini": merge_gemini}
     try:
-        if sys.version_info < (3, 11) or len(args) != 4 or args[0] not in ("codex", "claude"):
+        if sys.version_info < (3, 11) or len(args) != 4 or args[0] not in mergers:
             raise ValueError
         target, template, snapshot, output = args
-        merge = merge_codex if target == "codex" else merge_claude
-        contents = merge(
+        contents = mergers[target](
             Path(template).read_bytes().decode(), Path(snapshot).read_bytes().decode()
         )
         write_output(Path(output), contents.encode())

@@ -1,6 +1,6 @@
 # Agent Crew privacy policy
 
-Agent Crew provides a workflow skill and role instructions for Codex and Claude. The plugins have no telemetry and use no project-operated service to receive or retain workflow data.
+Agent Crew provides a workflow skill and role instructions for Codex, Claude Code, Gemini CLI, Cursor, and Antigravity. The standalone packages and plugins have no telemetry and use no project-operated service to receive or retain workflow data. Optional visualization is only available in the local macOS arm64 plugins for Codex and Claude Code.
 
 ## Workspace and client data
 

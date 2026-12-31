@@ -107,7 +107,19 @@ python3 tools/build.py --version "$(cat VERSION)" --output dist
 sh dist/install.sh --target both --balanced --bundle dist/agent-crew.tar.gz --dry-run
 ```
 
-After reviewing the preview, run the same command without `--dry-run`. Append `--check` to verify the installation. Start fresh client sessions. Use `$agent-crew` in Codex or `/agent-crew` in Claude Code and describe the work.
+After reviewing the preview, run the same command without `--dry-run`. Append `--check` to verify the installation. Start fresh client sessions. Use `$agent-crew` in Codex or `/agent-crew` in Claude Code, Gemini CLI, Cursor, or Antigravity and describe the work.
+
+### Additional clients in checkout builds
+
+Checkout builds also support standalone installations for **Gemini CLI** (`gemini`), **Cursor** (`cursor`), and **Antigravity** (`antigravity`), individually, in comma-separated lists (for example `--target claude,cursor,antigravity`), or with `--target all`.
+
+| Target | Profile directory (override env var) | Managed paths | `--balanced` main setting |
+| --- | --- | --- | --- |
+| `gemini` | `~/.gemini` (`GEMINI_HOME`) | `skills/agent-crew/`, `agents/*.md` | Merges `model.name` into `settings.json` |
+| `cursor` | `~/.cursor` (`CURSOR_HOME`) | `skills/agent-crew/`, `agents/*.md` | Configured in Cursor UI; specialist files set `inherit`/`fast` and `readonly` |
+| `antigravity` | `~/.gemini/config` (`ANTIGRAVITY_CONFIG_DIR`) | `skills/agent-crew/`, `agents/*.md` | Configured in Antigravity UI; specialist files set `pro`/`flash` and `commandExecutionPolicy` |
+
+Gemini CLI (`~/.gemini/`) and Antigravity (`~/.gemini/config/`) write to disjoint paths, so installing both together (`--target gemini,antigravity`) has no file conflict; in Antigravity CLI, `~/.gemini/config/skills/` takes precedence over `~/.gemini/skills/`. Similarly, installing both Claude Code and Cursor keeps each client’s managed files in its own root. `--doctor` validates settings, roles, skills, and MCP configs offline for all five clients; `--probe-mcp` remains Codex and Claude Code only.
 
 ## Codex release marketplace
 

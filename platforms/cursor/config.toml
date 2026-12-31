@@ -1,0 +1,24 @@
+# Main session model is configured in Cursor settings.
+main = ["inherit", ""]
+
+[assignments]
+architect = ["inherit", ""]
+coder = ["inherit", ""]
+coder_pro = ["inherit", ""]
+debugger = ["inherit", ""]
+reviewer = ["inherit", ""]
+risk_reviewer = ["inherit", ""]
+lookup = ["fast", ""]
+context_explorer = ["fast", ""]
+verifier = ["fast", ""]
+jira = ["fast", ""]
+jira_writer = ["inherit", ""]
+github = ["fast", ""]
+docs_writer = ["inherit", ""]
+diagram_writer = ["inherit", ""]
+
+[readonly]
+inspect = true
+execute = false
+edit = false
+draft = true

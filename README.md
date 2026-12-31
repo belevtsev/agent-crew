@@ -2,7 +2,7 @@
   <img src="docs/brand/agent-crew-workflow.png" width="620" alt="A coordinator uses the project configuration to assign work to an architect, a coder, and a reviewer.">
 </p>
 
-# Agent Crew for Codex and Claude Code
+# Agent Crew for Codex, Claude Code, Gemini CLI, Cursor and Antigravity
 
 **Build, verify, and review changes with a team of specialist agents.**
 
@@ -16,13 +16,13 @@ Use the main session to coordinate a single change, run several Jira stories in 
 
 Describe what you want the team to do. The coordinator chooses the workflow and assigns specialists for a change, a review, several stories, a read-only audit, requirements clarification, test-first work, or a diagram.
 
-Builds from this checkout include **1 skill and 14 roles** per client. The standalone installer and full plugins bundle Archify for Diagram Writer. The [lightweight Claude directory package](docs/install.md#lightweight-claude-directory-plugin) drafts diagrams in Mermaid by default. The published [v2.3.0 release](https://github.com/belevtsev/agent-crew/releases/tag/v2.3.0) includes **6 skills and 14 roles** per client.
+Builds from this checkout include **1 skill and 14 roles** per client. Checkout builds support Codex, Claude Code, Gemini CLI, Cursor, and Antigravity. The standalone installer and full plugins bundle Archify for Diagram Writer. The [lightweight Claude directory package](docs/install.md#lightweight-claude-directory-plugin) drafts diagrams in Mermaid by default. The published [v2.3.0 release](https://github.com/belevtsev/agent-crew/releases/tag/v2.3.0) includes **6 skills and 14 roles** per client.
 
 ## Install or update
 
 On an Apple silicon Mac, [build and install the local Agent Crew plugin with optional visualization](docs/install.md#agent-crew-with-visualization) for Codex or Claude Code. No release includes a prebuilt plugin. Follow the [local replacement instructions](docs/install.md#replace-or-remove-the-plugin) to update it.
 
-On macOS or Linux, download the latest published installer from an empty directory. If the release assets are still being verified, use the [checkout instructions](docs/install.md#try-a-checkout).
+On macOS or Linux, download the latest published installer from an empty directory. If the release assets are still being verified, or to install for Gemini CLI, Cursor, or Antigravity, use the [checkout instructions](docs/install.md#try-a-checkout).
 
 If you use the Agent Crew plugin in Codex, use `--target claude` for a standalone Claude Code setup to avoid duplicate skills in Codex. Update the published Codex plugin through the [Codex release marketplace](docs/install.md#codex-release-marketplace) instead.
 
@@ -30,13 +30,13 @@ If you use the Agent Crew plugin in Codex, use `--target claude` for a standalon
 curl -fsSL https://github.com/belevtsev/agent-crew/releases/latest/download/install.sh -o agent-crew-install.sh
 ```
 
-Run the installer to set up both clients with the balanced profile.
+Run the installer to set up Codex and Claude Code with the balanced profile.
 
 ```sh
 sh agent-crew-install.sh --target both --balanced
 ```
 
-Use `--target codex` or `--target claude` to install one client. In the published v2.3.0 installer, `--balanced` sets the main session to **Terra 6.1 High** in Codex and **Sonnet 5.6 High** in Claude Code. Omit it to keep your current main session settings. It takes Python 3.11 or newer to merge existing custom settings.
+Use `--target codex`, `--target claude`, `--target gemini`, `--target cursor`, `--target antigravity`, `--target all`, or a comma-separated list (such as `--target claude,cursor,antigravity`) in checkout builds. In the published v2.3.0 installer, `--balanced` sets the main session to **Terra 6.1 High** in Codex and **Sonnet 5.6 High** in Claude Code. Omit it to keep your current main session settings. It takes Python 3.11 or newer to merge existing custom settings.
 
 Start a fresh session after installing. The [install guide](docs/install.md) covers pinned downloads, dry runs, verification, rollback, [installing from a checkout](docs/install.md#try-a-checkout), and how the [Codex marketplace](docs/install.md#codex-release-marketplace) tracks verified releases.
 
@@ -46,11 +46,11 @@ Use [`--doctor`](docs/install.md#diagnose-a-local-setup) to inspect settings, sk
 
 Open a fresh chat in your repository and select Agent Crew for the package you installed.
 
-| Checkout package | Codex | Claude Code |
-| --- | --- | --- |
-| Standalone installer | `$agent-crew` | `/agent-crew` |
-| Local marketplace or integrated plugin | Select **Agent Crew** in the `$` picker, or use `$agent-crew:agent-crew` | `/agent-crew` (qualified `/agent-crew:agent-crew`) |
-| Lightweight directory plugin | | `/agent-crew` |
+| Checkout package | Codex | Claude Code | Gemini CLI | Cursor | Antigravity |
+| --- | --- | --- | --- | --- | --- |
+| Standalone installer | `$agent-crew` | `/agent-crew` | `/agent-crew` (or auto-discovered skill) | `/agent-crew` (or auto-discovered skill) | `/agent-crew` |
+| Local marketplace or integrated plugin | Select **Agent Crew** in the `$` picker, or use `$agent-crew:agent-crew` | `/agent-crew` (qualified `/agent-crew:agent-crew`) | | | |
+| Lightweight directory plugin | | `/agent-crew` | | | |
 
 Then describe the work in your own words. Replace the sample Jira keys with your own.
 
@@ -120,28 +120,28 @@ The coordinator looks for project instructions, READMEs, and architecture decisi
 
 ### Balanced role catalog
 
-The table shows the Balanced model and reasoning effort for the published v2.3.0 release and builds from this checkout. The Codex roles `context_explorer`, `verifier` and `github` use high effort. Claude Code uses hyphens in compound role names, such as `coder-pro`.
+The table shows the Balanced model and reasoning effort for the published v2.3.0 release and builds from this checkout. The Codex roles `context_explorer`, `verifier` and `github` use high effort. Claude Code, Gemini CLI, Cursor, and Antigravity use hyphens in compound role names, such as `coder-pro`.
 
 <details>
-<summary>Show model assignments for both clients</summary>
+<summary>Show model assignments for all clients</summary>
 
-| Assignment | Codex | Claude Code |
-| --- | --- | --- |
-| Main session (`--balanced`) | `gpt-6.1-terra` · high | `claude-sonnet-5-6` · high |
-| `architect` | `gpt-6.3-astra` · xhigh | `claude-opus-5-6` · xhigh |
-| `coder` | `gpt-6.2-sol` · xhigh | `claude-opus-5-6` · medium |
-| `coder_pro` | `gpt-6.2-sol` · xhigh | `claude-opus-5-6` · medium |
-| `debugger` | `gpt-6.3-astra` · high | `claude-opus-5-6` · high |
-| `reviewer` | `gpt-6.3-astra` · xhigh | `claude-opus-5-6` · xhigh |
-| `risk_reviewer` | `gpt-6.3-astra` · xhigh | `claude-opus-5-6` · xhigh |
-| `lookup` | `gpt-6-luna` · low | `claude-haiku-5-5` · low |
-| `context_explorer` | `gpt-6-luna` · high | `claude-haiku-5-5` · medium |
-| `verifier` | `gpt-6-luna` · high | `claude-haiku-5-5` · medium |
-| `jira` | `gpt-6-luna` · medium | `claude-haiku-5-5` · medium |
-| `jira_writer` | `gpt-6.2-sol` · high | `claude-sonnet-5-6` · high |
-| `github` | `gpt-6-luna` · high | `claude-haiku-5-5` · low |
-| `docs_writer` | `gpt-6.2-sol` · medium | `claude-sonnet-5-6` · medium |
-| `diagram_writer` | `gpt-6.2-sol` · high | `claude-sonnet-5-6` · high |
+| Assignment | Codex | Claude Code | Gemini CLI | Cursor | Antigravity |
+| --- | --- | --- | --- | --- | --- |
+| Main session (`--balanced`) | `gpt-6.1-terra` · high | `claude-sonnet-5-6` · high | `gemini-3-pro-preview` | Client UI | Client UI |
+| `architect` | `gpt-6.3-astra` · xhigh | `claude-opus-5-6` · xhigh | `gemini-3-pro-preview` | `inherit` | `pro` |
+| `coder` | `gpt-6.2-sol` · xhigh | `claude-opus-5-6` · medium | `gemini-3-pro-preview` | `inherit` | `pro` |
+| `coder_pro` | `gpt-6.2-sol` · xhigh | `claude-opus-5-6` · medium | `gemini-3-pro-preview` | `inherit` | `pro` |
+| `debugger` | `gpt-6.3-astra` · high | `claude-opus-5-6` · high | `gemini-3-pro-preview` | `inherit` | `pro` |
+| `reviewer` | `gpt-6.3-astra` · xhigh | `claude-opus-5-6` · xhigh | `gemini-3-pro-preview` | `inherit` | `pro` |
+| `risk_reviewer` | `gpt-6.3-astra` · xhigh | `claude-opus-5-6` · xhigh | `gemini-3-pro-preview` | `inherit` | `pro` |
+| `lookup` | `gpt-6-luna` · low | `claude-haiku-5-5` · low | `gemini-3-flash-preview` | `fast` | `flash` |
+| `context_explorer` | `gpt-6-luna` · high | `claude-haiku-5-5` · medium | `gemini-3-flash-preview` | `fast` | `flash` |
+| `verifier` | `gpt-6-luna` · high | `claude-haiku-5-5` · medium | `gemini-3-flash-preview` | `fast` | `flash` |
+| `jira` | `gpt-6-luna` · medium | `claude-haiku-5-5` · medium | `gemini-3-flash-preview` | `fast` | `flash` |
+| `jira_writer` | `gpt-6.2-sol` · high | `claude-sonnet-5-6` · high | `gemini-3-pro-preview` | `inherit` | `pro` |
+| `github` | `gpt-6-luna` · high | `claude-haiku-5-5` · low | `gemini-3-flash-preview` | `fast` | `flash` |
+| `docs_writer` | `gpt-6.2-sol` · medium | `claude-sonnet-5-6` · medium | `gemini-3-pro-preview` | `inherit` | `pro` |
+| `diagram_writer` | `gpt-6.2-sol` · high | `claude-sonnet-5-6` · high | `gemini-3-pro-preview` | `inherit` | `pro` |
 
 </details>
 
@@ -200,7 +200,7 @@ python3 tools/build.py --version "$(cat VERSION)" --output dist
 python3 tools/build.py --roster
 ```
 
-CI checks the role table against the [role catalog](roles/catalog.toml) and the [Codex](platforms/codex/config.toml) and [Claude Code](platforms/claude-code/config.toml) assignments.
+CI checks the role table against the [role catalog](roles/catalog.toml) and the [Codex](platforms/codex/config.toml), [Claude Code](platforms/claude-code/config.toml), [Gemini CLI](platforms/gemini-cli/config.toml), [Cursor](platforms/cursor/config.toml), and [Antigravity](platforms/antigravity/config.toml) assignments.
 
 </details>
 

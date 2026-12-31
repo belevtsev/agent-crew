@@ -13,12 +13,32 @@ import re
 import tarfile
 import tomllib
 from pathlib import Path
+from typing import NamedTuple
 from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 
 import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
-PLATFORMS = {"codex": "codex", "claude": "claude-code"}
+
+
+class PlatformSpec(NamedTuple):
+    directory: str
+    label: str
+    role_style: str
+    role_ext: str
+    model_pattern: str
+    has_effort: bool
+    has_main_settings: bool
+
+
+PLATFORM_SPECS: dict[str, PlatformSpec] = {
+    "codex": PlatformSpec("codex", "Codex", "snake", ".toml", r"gpt-[a-z0-9.-]+", True, True),
+    "claude": PlatformSpec("claude-code", "Claude Code", "kebab", ".md", r"claude-[a-z0-9.-]+", True, True),
+    "gemini": PlatformSpec("gemini-cli", "Gemini CLI", "kebab", ".md", r"(?:gemini-[a-z0-9.-]+|inherit|auto)", False, True),
+    "cursor": PlatformSpec("cursor", "Cursor", "kebab", ".md", r"(?:inherit|fast|[a-z0-9][a-z0-9._/-]*)", False, False),
+    "antigravity": PlatformSpec("antigravity", "Antigravity", "kebab", ".md", r"(?:inherit|pro|flash|flash_lite)", False, False),
+}
+PLATFORMS = {name: spec.directory for name, spec in PLATFORM_SPECS.items()}
 SKILL_NAME = "agent-crew"
 SKILLS = {SKILL_NAME}
 SKILL_DIR = f"skills/{SKILL_NAME}"
@@ -26,9 +46,16 @@ PLUGIN_SKILL = f"agent-crew:{SKILL_NAME}"
 ARCHIFY_DIR = f"{SKILL_DIR}/archify"
 ARCHIFY_SHA256 = "5a50e2d3e0dff35dda30d6926e6fbb7439e30546ab9a8088fee0c3edc514febd"
 EFFORTS = {"low", "medium", "high", "xhigh", "max"}
+ANTIGRAVITY_EXEC_POLICIES = {"off", "auto", "eager", "sandbox"}
 VERSION = re.compile(r"v(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)")
 ROLE_ID = re.compile(r"[a-z][a-z0-9_]*")
 CAPABILITIES = ("inspect", "execute", "edit", "draft")
+DISPATCH_SENTENCE = "Use Codex `spawn_agent` or Claude Code `Agent`."
+CLIENT_DISPATCH = {
+    "gemini": "Use the installed Gemini CLI subagent tool.",
+    "cursor": "Use the installed Cursor subagent.",
+    "antigravity": "Use `invoke_subagent` with `Model: inherit`.",
+}
 
 
 def digest(data: bytes) -> str:
@@ -42,7 +69,11 @@ def read(path: Path) -> str:
 
 
 def native(client: str, name: str) -> str:
-    return name.replace("_", "-") if client == "claude" else name
+    return name if PLATFORM_SPECS[client].role_style == "snake" else name.replace("_", "-")
+
+
+def role_ext(client: str) -> str:
+    return PLATFORM_SPECS[client].role_ext
 
 
 def roles() -> dict:
@@ -58,22 +89,51 @@ def roles() -> dict:
     return catalog
 
 
+def _validate_capability_config(client: str, settings: dict) -> None:
+    if client == "claude":
+        tools = settings.get("tools")
+        if (not isinstance(tools, dict) or set(tools) != set(CAPABILITIES)
+                or any(not isinstance(value, str) or not value.strip() for value in tools.values())):
+            raise ValueError(f"invalid tools table for {client}")
+    elif client in {"gemini", "antigravity"}:
+        tools = settings.get("tools")
+        if (not isinstance(tools, dict) or set(tools) != set(CAPABILITIES)
+                or any(not isinstance(items, list) or not items
+                       or any(not isinstance(tool, str) or not tool.strip() for tool in items)
+                       for items in tools.values())):
+            raise ValueError(f"invalid tools table for {client}")
+        if client == "antigravity":
+            policies = settings.get("command_execution_policy")
+            if (not isinstance(policies, dict) or set(policies) != set(CAPABILITIES)
+                    or any(value not in ANTIGRAVITY_EXEC_POLICIES for value in policies.values())):
+                raise ValueError(f"invalid command_execution_policy table for {client}")
+    elif client == "cursor":
+        readonly = settings.get("readonly")
+        if (not isinstance(readonly, dict) or set(readonly) != set(CAPABILITIES)
+                or any(not isinstance(value, bool) for value in readonly.values())):
+            raise ValueError(f"invalid readonly table for {client}")
+
+
 def platform(client: str, profile: str = "balanced") -> dict:
-    settings = tomllib.loads(read(ROOT / "platforms" / PLATFORMS[client] / "config.toml"))
+    spec = PLATFORM_SPECS[client]
+    settings = tomllib.loads(read(ROOT / "platforms" / spec.directory / "config.toml"))
     if profile == "premium":
-        baseline = tomllib.loads(read(ROOT / "evals/premium.toml"))[client]
-        settings["main"] = baseline.pop("main")
-        settings["assignments"].update(baseline)
+        premium = tomllib.loads(read(ROOT / "evals/premium.toml"))
+        if client in premium:
+            baseline = dict(premium[client])
+            settings["main"] = baseline.pop("main")
+            settings["assignments"].update(baseline)
     elif profile != "balanced":
         raise ValueError(f"unknown profile {profile}")
     catalog = roles()
     if settings["assignments"].keys() != catalog.keys():
         raise ValueError(f"missing or unknown {client} role assignment")
     for role, pair in {"main": settings["main"], **settings["assignments"]}.items():
-        if (not ROLE_ID.fullmatch(role) or len(pair) != 2 or pair[1] not in EFFORTS
-                or not re.fullmatch(r"(gpt|claude)-[a-z0-9.-]+", pair[0])
-                or pair[0].startswith("gpt-") != (client == "codex")):
+        valid_effort = pair[1] in EFFORTS if spec.has_effort else pair[1] == ""
+        if (not ROLE_ID.fullmatch(role) or len(pair) != 2 or not valid_effort
+                or not isinstance(pair[0], str) or not re.fullmatch(spec.model_pattern, pair[0])):
             raise ValueError(f"invalid assignment for {client} {role}: {pair}")
+    _validate_capability_config(client, settings)
     return settings
 
 
@@ -104,6 +164,47 @@ def role_prompts(catalog: dict) -> dict[str, str]:
     return prompts
 
 
+def _emit_role(client: str, name: str, purpose: str, model: str, effort: str,
+               capability: str, settings: dict, body: str) -> tuple[str, str]:
+    if client == "codex":
+        values = {
+            "name": name, "description": purpose, "model": model,
+            "model_reasoning_effort": effort, "developer_instructions": body,
+        }
+        config = "".join(f"{k} = {json.dumps(v, ensure_ascii=False)}\n" for k, v in values.items())
+        if capability == "draft":
+            config += "\n[features]\nshell_tool = false\napps = false\nplugins = false\n"
+        if tomllib.loads(config)["developer_instructions"] != body:
+            raise ValueError(f"role failed to round-trip: {name}")
+        return f"{client}/agents/{name}.toml", config
+    if client == "claude":
+        values = {
+            "name": name, "description": purpose, "model": model,
+            "effort": effort, "tools": settings["tools"][capability],
+        }
+        return f"{client}/agents/{name}.md", frontmatter(values, body)
+    if client == "gemini":
+        values = {
+            "name": name, "description": purpose, "kind": "local",
+            "model": model, "tools": list(settings["tools"][capability]),
+        }
+        return f"{client}/agents/{name}.md", frontmatter(values, body)
+    if client == "cursor":
+        values = {
+            "name": name, "description": purpose, "model": model,
+            "readonly": settings["readonly"][capability], "is_background": False,
+        }
+        return f"{client}/agents/{name}.md", frontmatter(values, body)
+    if client == "antigravity":
+        values = {
+            "name": name, "description": purpose, "subagent": True, "mainAgent": False,
+            "model": model, "commandExecutionPolicy": settings["command_execution_policy"][capability],
+            "tools": list(settings["tools"][capability]),
+        }
+        return f"{client}/agents/{name}.md", frontmatter(values, body)
+    raise ValueError(f"unsupported client: {client}")
+
+
 def role_files(client: str, settings: dict, catalog: dict, prompts: dict[str, str]) -> tuple[dict, str]:
     files, rows = {}, []
     for key, spec in catalog.items():
@@ -111,20 +212,9 @@ def role_files(client: str, settings: dict, catalog: dict, prompts: dict[str, st
         model, effort = settings["assignments"][key]
         body = f"{prompts['common']}\n\n{prompts[key]}\n"
         body = render_text(body, client, catalog)
-        values = {"name": name, "description": purpose, "model": model}
-        capability = spec["capability"]
-        if client == "codex":
-            values.update(model_reasoning_effort=effort, developer_instructions=body)
-            config = "".join(f"{k} = {json.dumps(v, ensure_ascii=False)}\n" for k, v in values.items())
-            if capability == "draft":
-                config += "\n[features]\nshell_tool = false\napps = false\nplugins = false\n"
-            if tomllib.loads(config)["developer_instructions"] != body:
-                raise ValueError(f"role failed to round-trip: {key}")
-            files[f"{client}/agents/{name}.toml"] = config
-        else:
-            values.update(effort=effort, tools=settings["tools"][capability])
-            files[f"{client}/agents/{name}.md"] = frontmatter(values, body)
-        rows.append("\t".join((client, name, model, effort, purpose)) + "\n")
+        path, content = _emit_role(client, name, purpose, model, effort, spec["capability"], settings, body)
+        files[path] = content
+        rows.append("\t".join((client, name, model, effort or "-", purpose)) + "\n")
     return files, "".join(rows)
 
 
@@ -157,7 +247,12 @@ def skill_files(client: str, catalog: dict) -> dict[str, str]:
     files[f"{client}/{ARCHIFY_DIR}/bin/archify.mjs"] = launcher
     files[f"{client}/{ARCHIFY_DIR}/UPSTREAM.md"] = read(archify / "UPSTREAM.md")
     for path in sorted(base.glob("references/*.md")):
-        files[f"{dest}/references/{path.name}"] = render_text(read(path), client, catalog)
+        rendered = render_text(read(path), client, catalog)
+        if path.name == "assignments.md" and client in CLIENT_DISPATCH:
+            if DISPATCH_SENTENCE not in rendered:
+                raise ValueError(f"expected shared dispatch sentence in {path}")
+            rendered = rendered.replace(DISPATCH_SENTENCE, CLIENT_DISPATCH[client], 1)
+        files[f"{dest}/references/{path.name}"] = rendered
     for path, content in files.items():
         for link in re.findall(r"\]\(([^)#\s]+)(?:#[^)]*)?\)", content):
             resolved = posixpath.normpath(posixpath.join(posixpath.dirname(path), link))
@@ -170,10 +265,12 @@ def defaults(settings: dict, catalog: dict) -> dict[str, str]:
     """Render public defaults from the same assignments as the native roles."""
     codex, codex_effort = settings["codex"]["main"]
     claude, claude_effort = settings["claude"]["main"]
+    gemini, _ = settings["gemini"]["main"]
     config = {
         "model": claude,
         "modelSettings": {claude: {"effortLevel": claude_effort}},
     }
+    gemini_config = {"model": {"name": gemini}}
     header = (
         "# Delegation for belevtsev/agent-crew\n\n"
         "For the following installed roles, the role definition takes precedence over any "
@@ -184,7 +281,7 @@ def defaults(settings: dict, catalog: dict) -> dict[str, str]:
     )
     return {
         "settings/main.tsv": "".join(
-            "\t".join((client, *config_data["main"])) + "\n"
+            "\t".join((client, config_data["main"][0], config_data["main"][1] or "-")) + "\n"
             for client, config_data in settings.items()
         ),
         "settings/codex.toml": (
@@ -194,6 +291,7 @@ def defaults(settings: dict, catalog: dict) -> dict[str, str]:
         "settings/claude-rules.md": header + "".join(
             f"- `{native('claude', name)}`\n" for name in catalog
         ),
+        "settings/gemini.json": json.dumps(gemini_config, indent=2) + "\n",
         "settings/merge_settings.py": read(ROOT / "installer/merge_settings.py"),
     }
 
@@ -245,14 +343,24 @@ def archive(files: dict[str, bytes]) -> bytes:
 
 
 def roster() -> str:
-    clients = [platform(client) for client in PLATFORMS]
-    lines = ["| Assignment | Codex | Claude Code |", "| --- | --- | --- |"]
+    specs = list(PLATFORM_SPECS.items())
+    clients = [(name, spec, platform(name)) for name, spec in specs]
+    header_cells = ["Assignment", *(spec.label for _, spec, _ in clients)]
+    lines = [
+        "| " + " | ".join(header_cells) + " |",
+        "| " + " | ".join("---" for _ in header_cells) + " |",
+    ]
     for name in ["main", *roles()]:
         role = "Main session (`--balanced`)" if name == "main" else f"`{name}`"
         fields = [role]
-        for settings in clients:
+        for _, spec, settings in clients:
             model, effort = settings["main"] if name == "main" else settings["assignments"][name]
-            fields.append(f"`{model}` · {effort}")
+            if name == "main" and not spec.has_main_settings:
+                fields.append("Client UI")
+            elif effort:
+                fields.append(f"`{model}` · {effort}")
+            else:
+                fields.append(f"`{model}`")
         lines.append("| " + " | ".join(fields) + " |")
     return "\n".join(lines)
 
@@ -262,10 +370,18 @@ def doctor_catalog(files: dict[str, bytes]) -> dict:
     clients = {}
     for row in files["settings/main.tsv"].decode().splitlines():
         client, model, effort = row.split("\t")
-        clients[client] = {"main": [model, effort], "roles": {}, "skills": sorted(SKILLS)}
+        spec = PLATFORM_SPECS[client]
+        clients[client] = {
+            "main": [model, "" if effort == "-" else effort],
+            "roles": {},
+            "skills": sorted(SKILLS),
+            "role_ext": spec.role_ext,
+            "has_effort": spec.has_effort,
+            "has_main_settings": spec.has_main_settings,
+        }
     for row in files["roles.tsv"].decode().splitlines():
         client, role, model, effort, _ = row.split("\t")
-        clients[client]["roles"][role] = [model, effort]
+        clients[client]["roles"][role] = [model, "" if effort == "-" else effort]
     clients["claude"]["rule_sha256"] = digest(files["settings/claude-rules.md"])
     return clients
 

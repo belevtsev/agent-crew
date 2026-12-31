@@ -1502,16 +1502,18 @@ fi
             self.assertEqual(len(list(self.role_base(target).glob("*"))), 14)
         self.install(release, "--check")
         listed = self.install(release, "--list-roles")
+        all_targets = {"codex", "claude", "gemini", "cursor", "antigravity"}
         for row in files["roles.tsv"].decode().splitlines():
             target, name, model, effort, _ = row.split("\t")
-            self.assertIn(target, NATIVE_VARIANTS)
-            self.assertTrue(
-                any(
-                    all(value in line for value in (name, model, effort))
-                    for line in listed.stdout.splitlines()
-                ),
-                f"No role listing for {target} {name} {model} {effort}",
-            )
+            self.assertIn(target, all_targets)
+            if target in NATIVE_VARIANTS:
+                self.assertTrue(
+                    any(
+                        all(value in line for value in (name, model, effort))
+                        for line in listed.stdout.splitlines()
+                    ),
+                    f"No role listing for {target} {name} {model} {effort}",
+                )
 
 
 if __name__ == "__main__":

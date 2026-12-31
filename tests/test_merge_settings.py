@@ -11,6 +11,7 @@ import unittest
 HELPER = Path(__file__).resolve().parents[1] / "installer" / "merge_settings.py"
 CODEX = b'model = "gpt-6.2-sol"\nmodel_reasoning_effort = "high"\n'
 CLAUDE = b'{"model":"claude-sonnet-5-6","modelSettings":{"claude-sonnet-5-6":{"effortLevel":"high"}}}'
+GEMINI = b'{"model":{"name":"gemini-3-pro-preview"}}'
 DIAGNOSTIC = b"agent-crew installer: could not merge settings\n"
 
 
@@ -25,7 +26,7 @@ class MergeSettingsTests(unittest.TestCase):
         release = self.root / "release"
         source = self.root / "snapshot"
         if template is None:
-            template = CODEX if client == "codex" else CLAUDE
+            template = {"codex": CODEX, "claude": CLAUDE, "gemini": GEMINI}[client]
         release.write_bytes(template)
         source.write_bytes(snapshot)
         result = subprocess.run(
@@ -175,3 +176,27 @@ class MergeSettingsTests(unittest.TestCase):
         self.assertEqual((result.returncode, result.stderr), (1, DIAGNOSTIC))
         self.assertEqual(self.output.readlink(), destination)
         self.assertFalse(destination.exists())
+
+    def test_gemini_merges_only_model_name_and_rejects_malformed(self):
+        self.assert_merge(
+            "gemini",
+            b'{"theme":"dark","model":{"maxSessionTurns":50,"name":"gemini-2.5-flash"},"mcpServers":{}}',
+            b'{"theme":"dark","model":{"maxSessionTurns":50,"name":"gemini-3-pro-preview"},"mcpServers":{}}',
+        )
+        self.assert_merge(
+            "gemini",
+            b'{"theme":"dark"}',
+            b'{"theme":"dark", "model": {"name": "gemini-3-pro-preview"}}',
+        )
+        for original in (
+            b'{"model":"gemini-2.5-flash"}',
+            b'{"model":[]}',
+            b'{"model":{"name":null}}',
+            b'{"model":{"name":123}}',
+            b'{"theme":"dark",}',
+            b'["not-an-object"]',
+        ):
+            with self.subTest(original=original):
+                self.assert_rejected("gemini", original)
+        self.assert_rejected("gemini", b"{}", template=b'{"model":{}}')
+        self.assert_rejected("gemini", b"{}", template=b'{"model":{"name":"x","extra":"y"}}')
