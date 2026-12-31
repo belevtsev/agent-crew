@@ -222,6 +222,7 @@ class WorkflowTests(unittest.TestCase):
         python.write_text('#!/bin/sh\nif [ "$1" = -m ]; then echo "ran $*"; exit; fi\n'
                           'shift\nexec "$real_python" -B "$selector" "$@"\n')
         python.chmod(0o755)
+        python.with_name("python3").symlink_to(python)
         git_fixture = python.with_name("git")
         git_fixture.write_text('#!/bin/sh\nif [ "$1" = diff ] && [ "${FAIL_DIFF:-0}" = 1 ]; then exit 42; fi\n'
                                'exec "$real_git" "$@"\n')
@@ -252,6 +253,7 @@ class WorkflowTests(unittest.TestCase):
         merge("page", "README.md")
         merge("code", "build.py")
         bash = shutil.which("bash")
+        webkit = next(step for step in self.workflow["jobs"]["webkit"]["steps"] if step.get("id") == "scope")
         for revision, event, base, fail_diff, reduced in (
             ("merge-page", "pull_request", "main", "0", True),
             # GitHub starts no new run when the base changes, so this result may later stand for main.
@@ -278,6 +280,13 @@ class WorkflowTests(unittest.TestCase):
                     self.assertEqual(result.stdout, f"Selected: {expected}\n{command}")
                     signal = "real_plugin_build=true\n" if part == "rest" and not reduced else ""
                     self.assertEqual(output.read_text(), "existing=untouched\n" + signal)
+            with self.subTest(revision=revision, event=event, base=base, fail_diff=fail_diff, job="webkit"):
+                output.write_text("")
+                result = subprocess.run([bash, "--noprofile", "--norc", "-eo", "pipefail", "-c", webkit["run"]],
+                                        cwd=repo, env={**env, "EVENT": event, "BASE": base, "FAIL_DIFF": fail_diff},
+                                        capture_output=True, text=True)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual(output.read_text(), "" if reduced else "run=true\n")
 
     def test_plugin_build_signal_requires_exact_rest_module(self):
         with TemporaryDirectory(prefix="ci plugin signal ") as temp:
@@ -375,11 +384,30 @@ class WorkflowTests(unittest.TestCase):
         self.assertEqual(re.findall(r"(?m)^go (\S+)$", module), [setup["with"]["go-version"]])
         self.assertNotRegex(module, r"(?m)^toolchain ")
 
+    def test_webkit_scenarios_run_in_their_own_job(self):
+        job = self.workflow["jobs"]["webkit"]
+        self.assertEqual(job["runs-on"], "macos-latest")
+        self.assertEqual(job["timeout-minutes"], 30)
+        self.assertNotIn("continue-on-error", str(job))
+        # The same pins and the same Go version as the test jobs.
+        for action in ("actions/checkout@", "actions/setup-go@"):
+            ours, theirs = ([(step["uses"], step["with"]) for step in steps if step.get("uses", "").startswith(action)]
+                            for steps in (job["steps"], self.job["steps"]))
+            self.assertEqual(ours, theirs)
+        scope = next(index for index, step in enumerate(job["steps"]) if step.get("id") == "scope")
+        for step in job["steps"][scope + 1:]:
+            self.assertEqual(step.get("if"), "steps.scope.outputs.run == 'true'", step.get("name"))
+        last = job["steps"][-1]
+        self.assertEqual(last["env"], {"GOTOOLCHAIN": "local", "AGENT_CREW_WEBKIT_TEST": "1"})
+        self.assertEqual(last["run"].splitlines()[-1],
+                         "go -C visualizer test -v -timeout 20m -count=1 ./internal/viewer")
+
     def test_workflow_shape_is_unchanged(self):
         self.assertEqual(self.workflow["name"], "Validate")
-        self.assertEqual(list(self.workflow["jobs"]), ["test"])
-        self.assertNotIn("name", self.job)
-        self.assertNotIn("if", self.job)
+        self.assertEqual(list(self.workflow["jobs"]), ["test", "webkit"])
+        for job in self.workflow["jobs"].values():
+            self.assertNotIn("name", job)
+            self.assertNotIn("if", job)
         self.assertEqual(self.job["strategy"]["matrix"], {
             "os": ["ubuntu-latest", "macos-latest"], "part": ["installer", "git", "rest"],
         })

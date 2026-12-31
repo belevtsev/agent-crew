@@ -59,7 +59,7 @@ Turning off stops recording, deletes all saved office recordings for that client
 
 If turning visualization on fails, read the reason shown and check the current status before retrying.
 
-[Confirm cleanup before uninstalling the plugin](install.md#replace-or-remove-the-plugin). Codex and Claude Code have their own on/off setting, receipts, and metadata under `~/.local/state/agent-crew-office/codex` and `~/.local/state/agent-crew-office/claude`. While enabled, a local macOS job checks hourly and deletes recordings after 30 days of inactivity.
+[Confirm cleanup before uninstalling the plugin](install.md#replace-or-remove-the-plugin). Codex and Claude Code have their own on/off setting, receipts, and metadata under `~/.local/state/agent-crew-office/codex` and `~/.local/state/agent-crew-office/claude`. While enabled, a local macOS job checks hourly and deletes recordings after 30 days of inactivity. A damaged recording switch can stop this expiry. The recordings then stay until you delete them. See [Paused, unknown and failed states](#paused-unknown-and-failed-states).
 
 ## Paused, unknown and failed states
 
@@ -78,7 +78,7 @@ A paused recording saves nothing new and hides saved recordings until you resume
 | Recording needs your normal home folder. Start the client without changing HOME and try again. | Restart the client with your account's home folder. Turning recording off does not require this. |
 | Other users can change your LaunchAgents folder. Fix its permissions and try again. | Remove group and other write access from `~/Library/LaunchAgents`. |
 | The recording folder is not private to your account. Fix its permissions and try again. | Make the folders under `~/.local/state/agent-crew-office` owned by you and accessible only to you. |
-| The recording switch is damaged. Delete recordings to reset it. If that fails, see the visualizer guide. | Delete the recordings. If that fails, [remove the files by hand](#remove-the-files-by-hand). |
+| The recording switch is damaged. Delete recordings to reset it. If that fails, see the visualizer guide. | Delete the recordings. They may not expire while the switch is damaged. If deleting fails, [remove the files by hand](#remove-the-files-by-hand). |
 | The hourly cleanup job could not be checked. Try again, or see the visualizer guide. | Try again. If it persists, [remove the files by hand](#remove-the-files-by-hand). |
 | Another window is changing this setting. Try again. | Try again. |
 | The recording status could not be read. Try again. | Try again. |
@@ -86,7 +86,7 @@ A paused recording saves nothing new and hides saved recordings until you resume
 
 ## After uninstalling the plugin
 
-If you uninstall with recording on, recording pauses. Saved recordings expire after 30 days of inactivity, and the job then removes itself. A job with no saved recordings removes itself at its next hourly run. If the job cannot tell whether the plugin is installed, it stays. Installing the plugin again leaves recording paused until you choose Resume, which keeps the recordings.
+If you uninstall with recording on, recording pauses. Saved recordings expire after 30 days of inactivity, unless the recording switch is damaged, and the job then removes itself. A job with no saved recordings removes itself at its next hourly run. If the job cannot tell whether the plugin is installed, it stays. Installing the plugin again leaves recording paused until you choose Resume, which keeps the recordings.
 
 To delete the recordings without the plugin, run the copy of the program that stays in the recording folder. Replace `<client>` with `codex` or `claude`.
 

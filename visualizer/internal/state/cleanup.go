@@ -52,6 +52,14 @@ func CheckRecordingsPurged(ctx context.Context, root string) error {
 	})
 }
 
+// CheckNoRecordingFiles verifies that no database file remains, whatever the
+// lifecycle evidence says. It changes nothing.
+func CheckNoRecordingFiles(ctx context.Context, root string) error {
+	return withCleanupDirectory(ctx, root, func(dir int) error {
+		return requireNoRecordingFilesAt(dir, databaseFiles[:])
+	})
+}
+
 // DiscardUnpublished removes an exact preparation and its data. The caller
 // must verify its durable staging proof and establish that no native cleanup
 // still depends on this preparation.

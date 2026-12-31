@@ -111,3 +111,49 @@ jobs:
           cmp "$RUNNER_TEMP/dist/agent-crew.tar.gz" "$RUNNER_TEMP/repeat/agent-crew.tar.gz"
           cmp "$RUNNER_TEMP/dist/install.sh" "$RUNNER_TEMP/repeat/install.sh"
           sh -n "$RUNNER_TEMP/dist/install.sh"
+
+  webkit:
+    # The viewer scenarios need a macOS GUI session. The test jobs skip them.
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - name: Skip a documentation-only pull request
+        id: scope
+        shell: bash
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE: ${{ github.base_ref }}
+        run: |
+          # The same rule as the test jobs. The git part is empty only for documentation.
+          # Any doubt or error runs the scenarios.
+          if [ "$EVENT" = pull_request ] && [ "$BASE" = main ] && git rev-parse -q --verify HEAD^2 >/dev/null &&
+              git diff --name-only --no-renames -z HEAD^1 HEAD > "$RUNNER_TEMP/changed" &&
+              [ "$(python3 tools/ci_scope.py --part git --null < "$RUNNER_TEMP/changed")" = none ]; then
+            echo "Only documentation changed, so the WebKit scenarios do not run."
+          else
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        if: steps.scope.outputs.run == 'true'
+        with:
+          go-version: '1.27.5'
+          cache: false
+      - name: Compile the WebKit fixture once
+        # A first compile on a fresh runner is slow, and each scenario allows 45 seconds for its own.
+        if: steps.scope.outputs.run == 'true'
+        shell: bash
+        run: swiftc visualizer/internal/viewer/testdata/viewer.swift -o "$RUNNER_TEMP/viewer-fixture"
+      - name: Run the WebKit scenarios
+        if: steps.scope.outputs.run == 'true'
+        shell: bash
+        env:
+          GOTOOLCHAIN: local
+          AGENT_CREW_WEBKIT_TEST: '1'
+        run: |
+          go -C visualizer mod download
+          go -C visualizer mod verify
+          go -C visualizer test -v -timeout 20m -count=1 ./internal/viewer

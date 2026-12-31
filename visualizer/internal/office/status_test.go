@@ -133,6 +133,20 @@ func TestRefusedResumeNamesTheCauseOnce(t *testing.T) {
 }
 
 func TestDamagedSwitchOffersOnlyDeletion(t *testing.T) {
+	// sidecarOnly leaves one SQLite file without the main database.
+	sidecarOnly := func(suffix string, lost ...string) func(t *testing.T, root string) {
+		return func(t *testing.T, root string) {
+			t.Helper()
+			for _, name := range append([]string{state.DatabaseName}, lost...) {
+				if err := os.Remove(filepath.Join(root, name)); err != nil && !errors.Is(err, os.ErrNotExist) {
+					t.Fatal(err)
+				}
+			}
+			if err := os.WriteFile(filepath.Join(root, state.DatabaseName+suffix), []byte("leftover"), 0o600); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
 	for _, test := range []struct {
 		name   string
 		reason Reason
@@ -176,6 +190,10 @@ func TestDamagedSwitchOffersOnlyDeletion(t *testing.T) {
 				}
 			}
 		}, false},
+		{"lost activation, only a rollback journal", ReasonRecordDamaged, sidecarOnly("-journal", "activation.json"), true},
+		{"lost activation, only a write-ahead log", ReasonRecordDamaged, sidecarOnly("-wal", "activation.json"), true},
+		{"lost activation, only shared memory", ReasonRecordDamaged, sidecarOnly("-shm", "activation.json"), true},
+		{"lost activation and reserve, only a write-ahead log", ReasonRecordDamaged, sidecarOnly("-wal", "activation.json", ".activation.revoking"), true},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			f := newFixture(t)
@@ -184,6 +202,22 @@ func TestDamagedSwitchOffersOnlyDeletion(t *testing.T) {
 				recordOfficeFixture(t, svc, f.ctx, "record")
 			}
 			test.damage(t, root)
+			sidecars := func() string {
+				t.Helper()
+				var found strings.Builder
+				for _, suffix := range []string{"-journal", "-wal", "-shm"} {
+					content, err := os.ReadFile(filepath.Join(root, state.DatabaseName+suffix))
+					if errors.Is(err, os.ErrNotExist) {
+						continue
+					}
+					if err != nil {
+						t.Fatal(err)
+					}
+					fmt.Fprintf(&found, "%s=%q ", suffix, content)
+				}
+				return found.String()
+			}
+			before := sidecars()
 			requireState(t, svc, Unknown, test.reason)
 			_ = svc.Hook(f.ctx, strings.NewReader(`{"session_id":"other","hook_event_name":"SessionStart","source":"startup"}`))
 			if _, err := svc.IssueClaudeReceipt(f.ctx, "other", "call"); err == nil {
@@ -198,6 +232,8 @@ func TestDamagedSwitchOffersOnlyDeletion(t *testing.T) {
 				}
 				if !test.empty {
 					requireRowsOnDisk(t, root, 1)
+				} else if after := sidecars(); after != before {
+					t.Errorf("%s changed the leftover files: %q, want %q", name, after, before)
 				}
 			}
 			if status, err := svc.SetEnabled(f.ctx, false); err != nil || status.Recording != Off {
@@ -205,6 +241,9 @@ func TestDamagedSwitchOffersOnlyDeletion(t *testing.T) {
 			}
 			if _, err := os.Stat(filepath.Join(root, state.DatabaseName)); !errors.Is(err, os.ErrNotExist) {
 				t.Errorf("recordings remain: %v", err)
+			}
+			if after := sidecars(); after != "" {
+				t.Errorf("leftover files remain: %q", after)
 			}
 		})
 	}

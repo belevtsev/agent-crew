@@ -6,7 +6,7 @@ A maintainer authorizes a release of one reviewed commit on `main`. The delivera
 
 1. Set `VERSION` to a new stable tag such as `v2.3.1`, higher than `PUBLISHED_VERSION`. Leave `PUBLISHED_VERSION` and the public examples unchanged until the new release passes public verification. Inspect the role table from `python3 tools/build.py --roster`.
 2. Review the source, publishable paths and history. Check for private paths, accounts, transcripts, issue content, credentials and build output. Use separate correctness and failure-mode reviewers for changes affecting installation, publication, permissions or shared contracts. Both assess the same final tree. Record findings and resolutions.
-3. Use a reviewed pull request. Require the **Validate** workflow to pass on both macOS and Linux for the final pull request revision and the exact release commit on `main`. A pull request into `main` that changes only `README.md`, `PRIVACY.md`, `PUBLISHED_VERSION` and `docs/*.md` runs a reduced selection in the same six jobs. Every other pull request and every push to `main` runs the whole suite.
+3. Use a reviewed pull request. Require the **Validate** workflow to pass for the final pull request revision and the exact release commit on `main`. Its six `test` jobs cover macOS and Linux, and its `webkit` job runs the browser office scenarios on macOS. A pull request into `main` that changes only `README.md`, `PRIVACY.md`, `PUBLISHED_VERSION` and `docs/*.md` runs a reduced selection in the `test` jobs and skips the WebKit scenarios. Every other pull request and every push to `main` runs everything.
 4. Confirm public visibility and immutable releases. Check the repository, workflow logs and artifacts for private data. If a tag or asset points elsewhere, preserve it and investigate.
 
 For a bundled Archify update, verify the [pinned upstream source](../skills/agent-crew/archify/UPSTREAM.md), licenses, launcher digest, and clean installation on both clients. Check the output with the bundled renderer and a supported browser. Verify that custom skills, locally changed files, and rollback remain safe.
@@ -50,13 +50,13 @@ Preflight requires the exact repository root and full SHA. It checks the index, 
 
 Each archive may contain at most 500 regular members, 14,000,000 compressed bytes and 16,000,000 expanded bytes. Duplicate entries are rejected. The installer and ordinary files each have a 1,000,000-byte limit, the role table 100,000 bytes and each pinned Archify runtime 6,000,000 bytes.
 
-The integrated visualizer plugin is not part of the release. When the candidate changes `visualizer/`, CI does not cover its browser office or real `launchd`. Before approval, run the WebKit scenarios on a Mac with a GUI session.
+The integrated visualizer plugin is not part of the release, but its browser office is part of **Validate**. If the `webkit` job fails, the workflow fails and the release workflow rejects the commit. Read the log first. After a runner outage, rerun the failed job in the same run. To reproduce a failure, run the scenarios on a Mac with an unlocked GUI session.
 
 ```sh
 AGENT_CREW_WEBKIT_TEST=1 go -C visualizer test -timeout 20m -count=1 ./internal/viewer
 ```
 
-Then, with the maintainer's approval, run one cycle on a real Mac with an unmodified build in the maintainer's own profile: turn recording on, record a session, wait for one scheduled cleanup run, turn recording off, and confirm that the job and recording folder are gone. Also uninstall with recording on and no saved recordings, and confirm that the job removes itself. Turning off deletes that client's recordings. Record what was not run as unverified.
+CI does not cover real `launchd`. When the candidate changes `visualizer/`, run one cycle on a real Mac before approval, with the maintainer's approval and an unmodified build in the maintainer's own profile: turn recording on, record a session, wait for one scheduled cleanup run, turn recording off, and confirm that the job and recording folder are gone. Also uninstall with recording on and no saved recordings, and confirm that the job removes itself. Turning off deletes that client's recordings. Record what was not run as unverified.
 
 ## 3. Publish and verify
 
