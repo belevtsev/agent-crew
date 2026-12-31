@@ -119,6 +119,14 @@ class WorkflowTests(unittest.TestCase):
         self.assertIn("push --atomic", stage)
         self.assertNotIn("--force", stage)
 
+    def test_release_notes_document_unified_skill_breaking_change(self):
+        publish = workflow("release")["jobs"]["publish"]
+        script = "\n".join(step.get("run", "") for step in publish["steps"])
+        self.assertIn("Breaking change from v2.x", script)
+        for skill in ("coding-team", "coding-teams", "team-audit", "archify", "test-first", "clarify"):
+            self.assertIn(skill, script)
+        self.assertIn("agent-crew", script)
+
 
 class RunTests(ReleaseFixture):
     def setUp(self):

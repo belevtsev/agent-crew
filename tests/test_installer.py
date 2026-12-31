@@ -534,10 +534,21 @@ class InstallerTests(unittest.TestCase):
              if action == "remove" and any(Path(path).is_relative_to(root) for root in roots)],
             [str(path) for path in retired],
         )
+        expected_retired = "coding-team, coding-teams, team-audit, archify, test-first, clarify"
+        self.assertIn(
+            f"Breaking change: this update will retire separate v2 skills ({expected_retired}) "
+            "in favor of the unified agent-crew skill.",
+            preview.stderr,
+        )
         self.assertEqual(path_snapshot(self.home), home)
         self.assertEqual(path_snapshot(self.state), state)
 
-        self.install(current)
+        upgraded = self.install(current)
+        self.assertIn(
+            f"Breaking change: retired separate v2 skills ({expected_retired}) "
+            "in favor of the unified agent-crew skill.",
+            upgraded.stderr,
+        )
         self.install(current, "--check")
         for path in retired:
             self.assertFalse(path.exists(), f"Retired file remains at {path}")
@@ -550,16 +561,25 @@ class InstallerTests(unittest.TestCase):
                 {"agent-crew/SKILL.md"},
             )
         upgraded_heads = self.committed_heads()
-        self.install(current)
+        repeat = self.install(current)
+        self.assertNotIn("Breaking change:", repeat.stderr)
         self.assertEqual(self.committed_heads(), upgraded_heads)
 
-        self.install(current, "--rollback", local_bundle=False)
+        rolled_back = self.install(current, "--rollback", local_bundle=False)
+        self.assertNotIn("Breaking change:", rolled_back.stderr)
         self.assertEqual(path_snapshot(self.home), home)
         self.assertEqual(self.committed_heads(), heads)
         for entry in personal:
             entry.unlink()
             entry.parent.rmdir()
         self.install(previous, "--check")
+
+    def test_fresh_unified_install_does_not_emit_v2_retirement_notice(self) -> None:
+        current = self.build_release(SECOND, "fresh unified release")
+        preview = self.install(current, "--dry-run")
+        self.assertNotIn("Breaking change:", preview.stderr)
+        installed = self.install(current)
+        self.assertNotIn("Breaking change:", installed.stderr)
 
     def test_retiring_skills_protects_local_edits_and_rolls_back_replace(self) -> None:
         previous = self.skill_predecessor()
