@@ -39,7 +39,7 @@ func TestNativeAgentSettingsDecodeAcrossHookKinds(t *testing.T) {
 			if tc.actor != "" {
 				fields["agent_id"], fields["agent_type"] = tc.actor, "coder"
 			}
-			in, _, err := DecodeObservation(tc.client, strings.NewReader(fixture(t, tc.event, fields)))
+			in, _, err := DecodePluginObservation(tc.client, strings.NewReader(fixture(t, tc.event, fields)))
 			if err != nil || in.Model != tc.wantModel || in.Effort != tc.wantEffort {
 				t.Errorf("settings model %q effort %q err %v, want %q %q", in.Model, in.Effort, err, tc.wantModel, tc.wantEffort)
 			}
@@ -76,7 +76,7 @@ func TestCodexHookSettingsRoundTripWithoutChangingTokenActivity(t *testing.T) {
 	observe := func(event string, fields map[string]any) {
 		t.Helper()
 		fields["session_id"] = session
-		in, _, err := DecodeObservation(recording.Codex, strings.NewReader(fixture(t, event, fields)))
+		in, _, err := DecodePluginObservation(recording.Codex, strings.NewReader(fixture(t, event, fields)))
 		if err != nil {
 			t.Fatal(err)
 		}

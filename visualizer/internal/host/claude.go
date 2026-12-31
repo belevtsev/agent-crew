@@ -10,7 +10,7 @@ var claudeAgentID = regexp.MustCompile(`^[0-9a-f]{6,64}$`)
 
 func claudeTool(envelope object, in *recording.Input) {
 	switch in.Tool {
-	case "Agent", "Task":
+	case "Agent":
 		result := readObject(envelope["tool_response"])
 		target := result.string("agentId")
 		if !claudeAgentID.MatchString(target) || target == in.Actor {

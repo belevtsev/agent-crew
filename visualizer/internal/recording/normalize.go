@@ -45,7 +45,7 @@ func validInput(in Input) bool {
 		return false
 	}
 	if in.Assignment != nil && (in.Client != Claude || in.Kind != Complete ||
-		in.ToolPhase != "after" || (in.Tool != "Agent" && in.Tool != "Task") ||
+		in.ToolPhase != "after" || in.Tool != "Agent" ||
 		in.Call == "" || in.Parent == in.Actor || len(in.Assignment.CallerParent) > maxIdentityInput) {
 		return false
 	}
@@ -159,7 +159,7 @@ func CodexFallbackRole(raw string) string {
 
 func toolCategory(raw string) string {
 	switch raw {
-	case "agent", "Agent", "Task", "spawn_agent", "send_input", "multi_agent_v1send_input", "wait_agent", "close_agent",
+	case "agent", "Agent", "spawn_agent", "send_input", "multi_agent_v1send_input", "wait_agent", "close_agent",
 		"collaborationspawn_agent", "collaborationsend_message", "collaborationfollowup_task", "collaborationinterrupt_agent",
 		"collaborationwait_agent", "collaborationlist_agents":
 		return "agent"

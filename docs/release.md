@@ -90,7 +90,7 @@ After both public jobs pass, use a separate documentation change to set `PUBLISH
 - In the [install guide](install.md): the release page link, pinned curl command, archive name and update paragraph in [Inspect and install](install.md#inspect-and-install), the public skill inventory, the paths in [What changes](install.md#what-changes), the state directory in [Backups and recovery](install.md#backups-and-recovery) and the expected models in [Verify in fresh sessions](install.md#verify-in-fresh-sessions).
 - In the [role reference](roles.md): the Balanced package sentence and the plugin role names.
 
-Link role catalogs to the [current README catalog](../README.md#balanced-role-catalog), not to a tagged README, which is written before publication. Move newly shipped skills out of the checkout-only section. Remove wording that calls the release unpublished. Keep the latest download link stable. Finally, search the README and `docs/` for the previous version and keep only historical references.
+Link role catalogs to the [current README catalog](../README.md#balanced-role-catalog), not to a tagged README, which is written before publication. Remove wording that calls the release unpublished. Keep the latest download link stable. Finally, search the README and `docs/` for the previous version and keep only historical references.
 
 Released packages link to three install guide headings on `main`: [Match the native roles to the plugin](install.md#match-the-native-roles-to-the-plugin), [Install from a local marketplace](install.md#install-from-a-local-marketplace) and [Lightweight Claude directory plugin](install.md#lightweight-claude-directory-plugin). Keep those headings.
 

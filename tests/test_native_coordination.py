@@ -17,10 +17,7 @@ class NativeCoordinationTests(unittest.TestCase):
         # Read the packaged coordinator instructions, which are the model's routing input.
         for client in build.PLATFORMS:
             with self.subTest(client=client):
-                entry = next(self.files[path].decode() for path in (
-                    f"{client}/skills/agent-crew/SKILL.md",
-                    f"{client}/skills/coding-team/SKILL.md",
-                ) if path in self.files)
+                entry = self.files[f"{client}/skills/agent-crew/SKILL.md"].decode()
                 first_step = entry.split("## 1. Understand", 1)[0]
                 for request, route in (
                     ("Help me settle the acceptance criteria", "references/clarify.md"),

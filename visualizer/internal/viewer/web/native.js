@@ -174,7 +174,6 @@ function createTransport({ setOfficeStatus, showConnection, clearOffice }) {
   }
 
   return {
-    native: true,
     start() {
       if (host === window) {
         showConnection("Open the Agent Crew Office", "Open the Office from the Agent Crew plugin in Codex.");
@@ -192,7 +191,7 @@ function createTransport({ setOfficeStatus, showConnection, clearOffice }) {
       if (cursor) args.cursor = cursor;
       if (selected) args.selected = selected;
       const value = await read("office_sessions", args, signal);
-      if (!Array.isArray(value.sessions) || (Object.hasOwn(value, "nextCursor") && typeof value.nextCursor !== "string") ||
+      if (!Array.isArray(value.sessions) || typeof value.nextCursor !== "string" ||
           (value.selectedSession != null && (!selected || value.selectedSession.id !== selected))) {
         throw new Error("Recorded sessions unavailable");
       }

@@ -8,12 +8,8 @@ import (
 	"github.com/belevtsev/agent-crew/visualizer/internal/state"
 )
 
-// MaintainGeneration prunes the existing recording database of a matching
-// installation even when setup has temporarily blocked normal recording.
-func MaintainGeneration(ctx context.Context, root, generation string) error {
-	return MaintainGenerationWithClock(ctx, root, generation, time.Now)
-}
-
+// MaintainGenerationWithClock prunes the existing recording database of a
+// matching installation even when setup has temporarily blocked recording.
 func MaintainGenerationWithClock(ctx context.Context, root, generation string, now func() time.Time) error {
 	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()

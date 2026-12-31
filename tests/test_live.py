@@ -252,7 +252,6 @@ class NativeFixtureTests(unittest.TestCase):
                 with self.subTest(client=client, case=case.name):
                     prompt = task_prompt(case, client)
                     self.assertEqual(prompt[:len(prefix)], prefix)
-                    self.assertNotRegex(prompt, r"[$/](coding-teams?|team-audit|test-first|clarify|archify)\b")
 
     def test_reusable_scenarios_use_the_single_public_skill(self):
         scenarios = json.loads((TOOLS.parent / "evals/scenarios.json").read_text())["scenarios"]
@@ -386,13 +385,12 @@ class NativeFixtureTests(unittest.TestCase):
             ])
 
     def test_preflight_requires_only_the_public_agent_crew_skill(self):
-        retired = ("coding-team", "coding-teams", "team-audit", "test-first", "clarify", "archify")
         for client, role_suffix in (("codex", ".toml"), ("claude", ".md")):
             with self.subTest(client=client), tempfile.TemporaryDirectory() as temp:
                 root = Path(temp)
                 env = setup_environment(root)
                 skills, roles = package_layout(client, env)
-                for skill in ("agent-crew", *retired):
+                for skill in ("agent-crew", "extra-skill"):
                     path = skills / skill / "SKILL.md"
                     path.parent.mkdir(parents=True)
                 (skills / "agent-crew/SKILL.md").touch()
@@ -406,13 +404,11 @@ class NativeFixtureTests(unittest.TestCase):
                     patch("live_eval.metadata", side_effect=lambda path, _: (path.stem, "fixture-model", "high")),
                 ):
                     args = (client, env, root / "install.sh", root / "agent-crew.tar.gz")
-                    for name in retired:
-                        with self.subTest(extra=name):
-                            legacy = skills / name / "SKILL.md"
-                            legacy.touch()
-                            with self.assertRaisesRegex(EvaluationError, "expected skill catalog"):
-                                preflight(*args)
-                            legacy.unlink()
+                    extra = skills / "extra-skill/SKILL.md"
+                    extra.touch()
+                    with self.assertRaisesRegex(EvaluationError, "expected skill catalog"):
+                        preflight(*args)
+                    extra.unlink()
                     try:
                         installed_roles = preflight(*args)
                     except EvaluationError as error:
@@ -567,10 +563,11 @@ class TraceTests(unittest.TestCase):
         from live_eval import ReviewTrace, implementation_observed
 
         for skills, expected, evidence in (
-            (["agent-crew", "private:label", "private:label", "other:coding-team"], "pass", ["agent-crew"]),
+            (["agent-crew", "agent-crew-notes", "private:label", "private:label", "other:anything"], "pass",
+             ["agent-crew"]),
             (["agent-crew", "agent-crew"], "fail", ["agent-crew", "agent-crew"]),
-            (["agent-crew", "agent-crew:coding-team"], "fail", ["agent-crew", "agent-crew:coding-team"]),
-            (["agent-crew:coding-team"], "fail", ["agent-crew:coding-team"]),
+            (["agent-crew", "agent-crew:anything"], "fail", ["agent-crew", "agent-crew:anything"]),
+            (["agent-crew:anything"], "fail", ["agent-crew:anything"]),
             (["agent-crew", "agent-crew:agent-crew"], "fail", ["agent-crew", "agent-crew:agent-crew"]),
             (["agent-crew:agent-crew"], "fail", ["agent-crew:agent-crew"]),
         ):
@@ -591,7 +588,7 @@ class TraceTests(unittest.TestCase):
         root = {"type": "system", "subtype": "init", "session_id": "root"}
         clean = {**root, "skills": ["agent-crew", "private:label"]}
         duplicate = {**root, "skills": ["agent-crew", "agent-crew"]}
-        qualified = {**root, "skills": ["agent-crew", "agent-crew:coding-team"]}
+        qualified = {**root, "skills": ["agent-crew", "agent-crew:anything"]}
         child = {**qualified, "session_id": "child", "parent_tool_use_id": "child-tool"}
         foreign = {**duplicate, "session_id": "foreign"}
         for events, expected, evidence in (
@@ -607,21 +604,6 @@ class TraceTests(unittest.TestCase):
                                         None, None, 0, False, 2)
                 self.assertEqual(trace.root, "root")
                 self.assertEqual(verdict.get("native_skills"), expected)
-                self.assertEqual(trace.report()["native_skills"], evidence)
-
-    def test_native_catalog_rejects_retired_entries_before_filtering_other_skills(self):
-        retired = {"coding-team", "coding-teams", "team-audit", "test-first", "clarify", "archify"}
-        for reported, expected, evidence in (
-            ({"agent-crew", "personal-notes", "project-checks"}, "pass", ["agent-crew"]),
-            (retired, "fail", sorted(retired)),
-            ({"agent-crew", "personal-notes"} | retired, "fail", sorted({"agent-crew"} | retired)),
-        ):
-            with self.subTest(skills=sorted(reported)):
-                trace = Trace()
-                trace.observe("claude", {"type": "system", "subtype": "init", "skills": sorted(reported)}, ())
-                verdict = assess_native(CASES["jira-read"], "claude", False, {}, trace, {}, {}, {},
-                                        None, None, 0, False, 2)
-                self.assertEqual(verdict["native_skills"], expected)
                 self.assertEqual(trace.report()["native_skills"], evidence)
 
     def test_run_case_emits_bounded_correction_evidence_the_gate_can_recheck(self):
@@ -1339,6 +1321,13 @@ class TraceTests(unittest.TestCase):
         self.assertNotIn("private text", json.dumps(trace.report()))
         self.assertNotIn("raw fixture text", json.dumps(trace.report()))
         self.assertNotIn("private text", json.dumps(hook))
+
+    def test_claude_dispatch_uses_only_the_agent_tool(self):
+        for name, agents in (("Agent", {"launch"}), ("Task", set())):
+            trace = Trace()
+            trace.observe("claude", {"type": "assistant", "message": {"content": [
+                {"type": "tool_use", "name": name, "id": "launch", "input": {"subagent_type": "coder"}}]}}, ())
+            self.assertEqual(set(trace.agents), agents)
 
     def test_claude_result_with_error_is_not_complete(self):
         trace = Trace()

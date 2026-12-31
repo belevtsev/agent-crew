@@ -92,20 +92,6 @@ func recognizedEffort(client Client, effort string) string {
 	return ""
 }
 
-// Activity supplies the replay position. Keep the pseudonymous actor here so
-// model usage rows retain their established actorless activity representation.
-const agentSettingsTable = `
-CREATE TABLE IF NOT EXISTS agent_settings (
-    session_id TEXT NOT NULL,
-    sequence INTEGER NOT NULL,
-    actor TEXT NOT NULL,
-    model TEXT NOT NULL,
-    effort TEXT NOT NULL,
-    model_reported INTEGER NOT NULL,
-    PRIMARY KEY (session_id, sequence),
-    FOREIGN KEY (session_id, sequence) REFERENCES activity(session_id, sequence) ON DELETE CASCADE
-) WITHOUT ROWID`
-
 func appendAgentSettings(ctx context.Context, tx *sql.Tx, session string, activity Activity, observed ModelObservation, modelReported bool) error {
 	if activity.Actor == "" || observed == (ModelObservation{}) && !modelReported {
 		return nil
@@ -113,12 +99,8 @@ func appendAgentSettings(ctx context.Context, tx *sql.Tx, session string, activi
 	if observed == (ModelObservation{}) {
 		// An unsupported reported model may invalidate prior settings, but
 		// it does not make an observation on an otherwise unknown actor.
-		present, err := hasAgentSettings(ctx, tx)
-		if err != nil || !present {
-			return err
-		}
 		var previous bool
-		err = tx.QueryRowContext(ctx, `SELECT model <> '' OR effort <> '' FROM agent_settings
+		err := tx.QueryRowContext(ctx, `SELECT model <> '' OR effort <> '' FROM agent_settings
 WHERE session_id=? AND actor=? ORDER BY sequence DESC LIMIT 1`, session, activity.Actor).Scan(&previous)
 		if errors.Is(err, sql.ErrNoRows) {
 			return nil
@@ -130,26 +112,11 @@ WHERE session_id=? AND actor=? ORDER BY sequence DESC LIMIT 1`, session, activit
 			return nil
 		}
 	}
-	if err := execute(ctx, tx, agentSettingsTable); err != nil {
-		return err
-	}
 	return execute(ctx, tx, "INSERT INTO agent_settings (session_id, sequence, actor, model, effort, model_reported) VALUES (?, ?, ?, ?, ?, ?)",
 		session, activity.Sequence, activity.Actor, observed.Model, observed.Effort, modelReported)
 }
 
-func hasAgentSettings(ctx context.Context, tx *sql.Tx) (bool, error) {
-	var present bool
-	if err := tx.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM sqlite_schema WHERE type='table' AND name='agent_settings')`).Scan(&present); err != nil {
-		return false, databaseError(ctx, "cannot check agent settings storage")
-	}
-	return present, nil
-}
-
 func readAgentSettings(ctx context.Context, tx *sql.Tx, session Summary, cursor uint64) (map[string]ModelObservation, error) {
-	present, err := hasAgentSettings(ctx, tx)
-	if err != nil || !present {
-		return nil, err
-	}
 	rows, err := tx.QueryContext(ctx, `
 SELECT actor, model, effort, model_reported FROM agent_settings
 WHERE session_id=? AND sequence<=? ORDER BY sequence`, session.ID, cursor)

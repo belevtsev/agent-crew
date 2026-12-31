@@ -7,7 +7,6 @@
   <link rel="stylesheet" href="/app.css">
   <link rel="stylesheet" href="/plan.css">
   <script src="/characters.js" defer></script>
-  <script src="/local.js" defer></script>
   <script src="/plan.js" defer></script>
   <script src="/app.js" defer></script>
 </head>
@@ -46,7 +45,7 @@
           </div>
         </div>
       </section>
-      <output id="mode" class="mode">Local viewer</output>
+      <output id="mode" class="mode">Office</output>
     </div>
   </header>
   <main id="workspace" class="frame" tabindex="-1">
@@ -62,8 +61,8 @@
     <section id="connection" class="connection" aria-labelledby="connection-heading">
       <div class="connection-copy">
         <div class="connection-glyph" aria-hidden="true"><svg class="pixel-icon" viewBox="0 0 16 16" fill="currentColor" shape-rendering="crispEdges" aria-hidden="true" focusable="false"><path d="M1 2h14v10H9v2h3v1H4v-1h3v-2H1zm2 2v6h10V4z"/></svg></div>
-        <h2 id="connection-heading">Connecting to the viewer</h2>
-        <p id="notice" role="status">Looking for recorded sessions…</p>
+        <h2 id="connection-heading">Connecting to the Office</h2>
+        <p id="notice" role="status">Checking the Agent Crew plugin…</p>
         <button id="retry-view" class="secondary-button" type="button" hidden>Retry activity</button>
         <div id="visualization-inactive-slot">
           <button id="visualization-toggle" class="secondary-button" type="button" hidden>Enable visualization</button>
@@ -104,10 +103,6 @@
                 <div class="office-seats" id="office-seats" role="group" aria-label="Occupied agent desks"></div>
               </div>
               <div class="office-board" id="office-board" role="region" aria-label="Session wall display">
-                <div id="board-request-row" hidden>
-                  <strong>Latest recorded request</strong>
-                  <span id="board-request"></span>
-                </div>
                 <div class="board-activity">
                   <div class="board-activity-heading">
                     <strong>Last recorded activity</strong>
@@ -125,7 +120,6 @@
                   <div class="context-heading">
                     <h3 id="context-title" tabindex="-1">Coordinator / session</h3>
                     <p id="context-settings" class="context-settings" hidden></p>
-                    <p id="context-observed" class="context-observed" hidden></p>
                   </div>
                   <div id="context-incoming" class="context-incoming" aria-live="polite">
                     <div class="dialogue-meta">
@@ -140,8 +134,6 @@
                     <button id="context-recipient" class="secondary-button" type="button" hidden></button>
                     <button id="context-sender" class="secondary-button" type="button" hidden></button>
                   </div>
-                  <button id="context-more" class="secondary-button" type="button" aria-expanded="false" aria-controls="context-incoming-text" hidden>Read full message</button>
-                  <div id="request-inspector" class="request-inspector" hidden></div>
                 </div>
               </div>
             </section>
@@ -149,7 +141,6 @@
               <div class="office-caption">
                 <p id="office-caption" aria-live="polite" hidden></p>
               </div>
-              <button id="view-request" class="secondary-button" type="button" aria-expanded="false" hidden>View request</button>
               <div id="office-pagination" class="room-controls" role="group" aria-label="Desk pages" hidden>
                 <button id="office-previous" class="secondary-button" type="button" aria-label="Previous desks"><svg class="pixel-icon" viewBox="0 0 16 16" fill="currentColor" shape-rendering="crispEdges" aria-hidden="true" focusable="false"><path d="M9 3h3v2h-2v2H8v2h2v2h2v2H9v-2H7V9H5V7h2V5h2z"/></svg></button>
                 <output id="office-page"></output>
@@ -212,14 +203,13 @@
                   <div><dt>Last action time</dt><dd id="agent-time"></dd></div>
                 </dl>
                 <div class="context-messages">
+                  <p id="assignment-text">Assignment and request text are excluded by metadata mode.</p>
                   <div class="assignment" id="assignment" hidden>
-                    <h3 id="assignment-heading">Latest recorded request</h3>
-                    <p id="assignment-text"></p>
-                    <p id="assignment-source" class="assignment-source" hidden></p>
+                    <h3>Recorded assignment</h3>
+                    <p id="assignment-source" class="assignment-source"></p>
                   </div>
                   <div class="assignment" id="handoff" hidden>
                     <h3>Latest incoming handoff</h3>
-                    <p id="handoff-text"></p>
                     <p id="handoff-source" class="assignment-source"></p>
                   </div>
                 </div>
@@ -256,9 +246,6 @@
                   </section>
                   <section class="inspector" id="inspector" aria-label="Recorded event details" hidden>
                     <dl class="metadata" id="inspect-values"></dl>
-                    <h3 id="inspect-excerpt-label" tabindex="-1" hidden>Recorded excerpt</h3>
-                    <pre id="inspect-text" hidden></pre>
-                    <p id="inspect-missing" class="excerpt-missing" hidden>No excerpt was recorded for this event.</p>
                     <div id="trace-navigation" class="trace-navigation" hidden>
                       <div id="trace-endpoints" class="trace-endpoints" role="group" aria-label="Recorded transfer endpoints">
                         <button id="trace-sender" class="trace-button" type="button" hidden></button>

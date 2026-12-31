@@ -28,8 +28,7 @@ SH = "/bin/sh"
 FIRST = "v1.0.0"
 SECOND = "v1.1.0"
 SKILLS = ("coding-team", "coding-teams", "team-audit")
-FIVE_PREDECESSOR_SKILLS = ("coding-team", "coding-teams", "team-audit", "test-first", "clarify")
-SIX_PREDECESSOR_SKILLS = (*FIVE_PREDECESSOR_SKILLS, "archify")
+PREDECESSOR_SKILLS = ("coding-team", "coding-teams", "team-audit", "test-first", "clarify", "archify")
 ARCHIFY_RESOURCE = Path("agent-crew/archify")
 REPOSITORY = "https://github.com/belevtsev/agent-crew"
 LATEST = f"{REPOSITORY}/releases/latest/download/install.sh"
@@ -200,22 +199,21 @@ class InstallerTests(unittest.TestCase):
         )
         return installer, bundle, files
 
-    def skill_predecessor(self, skills: tuple[str, ...]) -> tuple[Path, Path, dict[str, bytes]]:
-        entry = "archify" if skills == SIX_PREDECESSOR_SKILLS else "coding-team/archify"
+    def skill_predecessor(self) -> tuple[Path, Path, dict[str, bytes]]:
         extra = {
-            f"{target}/skills/{entry}/{name}": data
+            f"{target}/skills/archify/{name}": data
             for target in NATIVE_VARIANTS
             for name, data in (
-                ("bin/archify.mjs", b"console.log('Legacy Archify fixture');\n"),
-                ("runtime.tar.gz", b"Legacy Archify runtime fixture\n"),
-                ("UPSTREAM.md", b"# Legacy Archify notice fixture\n"),
+                ("bin/archify.mjs", b"console.log('Earlier Archify fixture');\n"),
+                ("runtime.tar.gz", b"Earlier Archify runtime fixture\n"),
+                ("UPSTREAM.md", b"# Earlier Archify notice fixture\n"),
             )
         }
-        for name in skills:
+        for name in PREDECESSOR_SKILLS:
             extra[f"codex/skills/{name}/agents/openai.yaml"] = (
                 f"interface:\n  display_name: {name}\n".encode()
             )
-        return self.fixture(FIRST, skills=skills, extra=extra, label=str(len(skills)))
+        return self.fixture(FIRST, skills=PREDECESSOR_SKILLS, extra=extra)
 
     def build_release(self, version: str, directory: str) -> tuple[Path, Path, dict[str, bytes]]:
         output = self.root / directory
@@ -491,11 +489,11 @@ class InstallerTests(unittest.TestCase):
         self.assertEqual(path_snapshot(self.state), {})
 
     def test_all_skill_names_can_change_and_personal_files_survive(self) -> None:
-        previous_names = ("coding-agent-team", "multi-story-coding", "repo-health-audit")
+        previous_names = ("first-skill", "second-skill", "third-skill")
         prior = self.fixture(FIRST, skills=previous_names)
         current = self.fixture(SECOND)
         self.install(prior)
-        extra = self.put(self.skill_base("codex") / "coding-agent-team/personal.md", "Local notes\n")
+        extra = self.put(self.skill_base("codex") / "first-skill/personal.md", "Local notes\n")
         before, heads = path_snapshot(self.home), self.committed_heads()
         self.install(current)
         self.install(current, "--check")
@@ -509,14 +507,8 @@ class InstallerTests(unittest.TestCase):
         self.assertEqual(self.committed_heads(), heads)
         self.install(prior, "--check")
 
-    def test_upgrade_from_six_entries_retires_only_managed_skills(self) -> None:
-        self.assert_single_skill_upgrade(SIX_PREDECESSOR_SKILLS)
-
-    def test_upgrade_from_five_entries_retires_only_managed_skills(self) -> None:
-        self.assert_single_skill_upgrade(FIVE_PREDECESSOR_SKILLS)
-
-    def assert_single_skill_upgrade(self, skills: tuple[str, ...]) -> None:
-        previous = self.skill_predecessor(skills)
+    def test_upgrade_to_one_skill_retires_only_managed_skills(self) -> None:
+        previous = self.skill_predecessor()
         current = self.build_release(SECOND, "upgraded release")
         self.install(previous)
         self.install(previous, "--check")
@@ -527,11 +519,11 @@ class InstallerTests(unittest.TestCase):
             if path.is_relative_to(self.skill_base(target))
         ]
         notes = [self.put(self.skill_base(target) / name / "local.md", "Local notes\n")
-                 for target in NATIVE_VARIANTS for name in skills]
+                 for target in NATIVE_VARIANTS for name in PREDECESSOR_SKILLS]
         # Personal declarations of retired names in another discovery root are unmanaged.
         personal = [self.put(self.skill_base("codex", profile=True) / name / "SKILL.md",
                              f"---\nname: {name}\n---\nPersonal skill\n")
-                    for name in SIX_PREDECESSOR_SKILLS]
+                    for name in PREDECESSOR_SKILLS]
         unmanaged = {path: path.read_bytes() for path in (*notes, *personal)}
         home, state = path_snapshot(self.home), path_snapshot(self.state)
         heads = self.committed_heads()
@@ -569,12 +561,12 @@ class InstallerTests(unittest.TestCase):
             entry.parent.rmdir()
         self.install(previous, "--check")
 
-    def test_retiring_five_entries_protects_local_edits_and_rolls_back_replace(self) -> None:
-        previous = self.skill_predecessor(FIVE_PREDECESSOR_SKILLS)
+    def test_retiring_skills_protects_local_edits_and_rolls_back_replace(self) -> None:
+        previous = self.skill_predecessor()
         current = self.build_release(SECOND, "upgraded release")
         self.install(previous)
         edited = [self.put(self.skill_base("codex") / "clarify/SKILL.md", "Local skill instructions\n"),
-                  self.put(self.skill_base("claude") / "coding-team/archify/bin/archify.mjs",
+                  self.put(self.skill_base("claude") / "archify/bin/archify.mjs",
                            "// Local launcher edit\n")]
         home, heads = path_snapshot(self.home), self.committed_heads()
         refused = self.install(current, success=False)
@@ -592,7 +584,7 @@ class InstallerTests(unittest.TestCase):
         self.assertEqual(self.committed_heads(), heads)
 
     def test_edited_retired_skill_is_reported_as_removed_with_its_backup(self) -> None:
-        previous = self.skill_predecessor(FIVE_PREDECESSOR_SKILLS)
+        previous = self.skill_predecessor()
         current = self.build_release(SECOND, "upgraded release")
         self.install(previous)
         text = "Local skill instructions\n"
@@ -615,23 +607,6 @@ class InstallerTests(unittest.TestCase):
         self.assertTrue(backup.is_relative_to(state))
         self.assertEqual(backup.read_text(), text)
 
-    def test_upgrade_names_the_retired_skills_in_one_line(self) -> None:
-        def reports(run: subprocess.CompletedProcess[str]) -> list[str]:
-            return [line for line in run.stderr.splitlines() if "Retired skills" in line]
-
-        current = self.build_release(SECOND, "upgraded release")
-        for skills in (SIX_PREDECESSOR_SKILLS, ("clarify",)):
-            with self.subTest(skills=skills):
-                previous = self.fixture(FIRST, skills=skills, label=str(len(skills)))
-                self.assertEqual(reports(self.install(previous)), [])
-                expected = [f"Retired skills: {', '.join(sorted(skills))}. Use the agent-crew skill instead. "
-                            "Update saved prompts, AGENTS.md and CLAUDE.md that name them."]
-                self.assertEqual(reports(self.install(current, "--dry-run")), expected)
-                self.assertEqual(reports(self.install(current)), expected)
-                self.assertEqual(reports(self.install(current)), [])
-                self.assertEqual(reports(self.install(current, "--rollback", local_bundle=False)), [])
-                self.install(previous, "--rollback", local_bundle=False)
-
     def test_repeated_claude_rollback_ends_when_nothing_is_managed(self) -> None:
         # The move to the plugin repeats the previewed rollback until this message appears.
         original = path_snapshot(self.home)
@@ -649,7 +624,7 @@ class InstallerTests(unittest.TestCase):
         self.assertEqual(path_snapshot(self.home), original)
 
     def test_upgrade_refuses_a_personal_declaration_of_agent_crew(self) -> None:
-        previous = self.skill_predecessor(FIVE_PREDECESSOR_SKILLS)
+        previous = self.skill_predecessor()
         current = self.build_release(SECOND, "upgraded release")
         self.install(previous)
         copy = self.put(self.skill_base("codex", profile=True) / "personal/SKILL.md",
@@ -658,10 +633,6 @@ class InstallerTests(unittest.TestCase):
         for arguments in (("--dry-run",), (), ("--replace",)):
             self.assertIn(f"Duplicate skills name agent-crew at {copy}",
                           self.refused(current, *arguments))
-
-    @property
-    def old_state(self) -> Path:
-        return self.state / "belevtsev-agents"
 
     def refused(self, release: tuple[Path, Path, dict[str, bytes]], *arguments: str,
                 target: str = "both") -> str:
@@ -677,44 +648,28 @@ class InstallerTests(unittest.TestCase):
         self.assertEqual(protected(), before)
         return result.stderr
 
-    def test_installation_from_before_v2_0_0_stops_every_mode(self) -> None:
+    def test_files_recorded_in_another_state_directory_need_replace(self) -> None:
         older, newer = self.fixture(FIRST), self.fixture(SECOND)
-        self.protected_settings()
         self.install(older)
-        # Earlier releases kept the same records in another directory.
-        current = self.state / "agent-crew"
-        current.rename(self.old_state)
-        heads, pending = self.old_state / "heads.tsv", self.old_state / "pending"
-        recorded = heads.read_bytes()
-        for case in ("recorded", "unfinished", "both directories"):
-            if case == "unfinished":
-                heads.unlink()
-                pending.write_text("txn.unfinished\n")
-            elif case == "both directories":
-                pending.unlink()
-                heads.write_bytes(recorded)
-                shutil.copytree(self.old_state, current)
-            for mode in ((), ("--dry-run",), ("--check",), ("--list-roles",), ("--rollback",)):
-                with self.subTest(case=case, mode=mode):
-                    before = path_snapshot(self.root)
-                    result = self.install(newer, *mode, success=False, local_bundle="--rollback" not in mode)
-                    self.assertEqual(result.returncode, 1)
-                    self.assertEqual(path_snapshot(self.root), before)
-                    for text in (str(self.old_state), "releases/tag/v2.2.2", "No files updated."):
-                        self.assertIn(text, result.stderr)
-                    for text in ("--replace", "mv "):
-                        self.assertNotIn(text, result.stderr)
+        moved = self.state / "moved records"
+        (self.state / "agent-crew").rename(moved)
+        before, records = path_snapshot(self.home), path_snapshot(moved)
+        updated = {path: data for target in NATIVE_VARIANTS
+                   for path, data in self.staged_paths(newer[2], target).items()}
+        differing = {path: path.read_bytes() for path, data in updated.items() if path.read_bytes() != data}
+        self.assertTrue(differing)
+        refused = self.refused(newer)
+        for path in differing:
+            self.assertIn(f"Unmanaged file differs at {path}", refused)
 
-    def test_emptied_history_from_before_v2_0_0_is_left_alone(self) -> None:
-        older, newer = self.fixture(FIRST), self.fixture(SECOND)
-        self.install(older)
-        self.install(older, "--rollback", local_bundle=False)
-        (self.state / "agent-crew").rename(self.old_state)
-        self.assertEqual((self.old_state / "heads.tsv").read_bytes(), b"")
-        before = path_snapshot(self.old_state)
-        self.install(newer)
-        self.assert_installed(newer[2], "codex")
-        self.assertEqual(path_snapshot(self.old_state), before)
+        self.install(newer, "--replace")
+        for target in NATIVE_VARIANTS:
+            self.assert_installed(newer[2], target)
+        backups = [path.read_bytes() for path in (self.state / "agent-crew").glob("*/backup/*")]
+        self.assertCountEqual(backups, differing.values())
+        self.install(newer, "--rollback", local_bundle=False)
+        self.assertEqual(path_snapshot(self.home), before)
+        self.assertEqual(path_snapshot(moved), records)
 
     def test_records_of_skills_in_the_codex_profile_are_refused_without_changes(self) -> None:
         older = self.fixture(FIRST)
@@ -789,7 +744,7 @@ class InstallerTests(unittest.TestCase):
         self.assertEqual(self.committed_heads(), heads)
 
     def test_interruption_midway_through_retirement_recovers_and_rolls_back(self) -> None:
-        older = self.fixture(FIRST, skills=("coding-agent-team", "multi-story-coding", "repo-health-audit"))
+        older = self.fixture(FIRST, skills=("first-skill", "second-skill", "third-skill"))
         newer = self.fixture(SECOND)
         self.install(older)
         before, heads = path_snapshot(self.home), self.committed_heads()
@@ -1495,7 +1450,7 @@ fi
                                   "--output", str(output)], cwd=ROOT)
         self.assertEqual(built.returncode, 0, built.stderr)
         script, bundle = output / "install.sh", output / "agent-crew.tar.gz"
-        previous = self.skill_predecessor(SIX_PREDECESSOR_SKILLS)
+        previous = self.skill_predecessor()
         calls = self.fake_curl((script, bundle, {}), version=SECOND, previous=previous)
         check = [SH, str(ROOT / "tools" / "verify_public.sh"), SECOND]
         expected_script, expected_bundle = digest(script.read_bytes()), digest(bundle.read_bytes())
@@ -1543,8 +1498,6 @@ fi
                 self.assertTrue((self.skill_base(target) / "agent-crew/references" / guide).is_file(), target)
             for name in ("bin/archify.mjs", "runtime.tar.gz", "UPSTREAM.md"):
                 self.assertTrue((self.skill_base(target) / ARCHIFY_RESOURCE / name).is_file(), target)
-            self.assertFalse(any(name.startswith(f"{target}/skills/{old}/")
-                                 for name in files for old in SIX_PREDECESSOR_SKILLS))
             self.assertNotIn(f"{target}/skills/{ARCHIFY_RESOURCE}/agents/openai.yaml", files)
             self.assertEqual(len(list(self.role_base(target).glob("*"))), 14)
         self.install(release, "--check")

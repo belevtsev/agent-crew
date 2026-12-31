@@ -334,7 +334,7 @@ def matches_slip_sequence(source: Any) -> bool:
 
 DIAGRAM = CoverageCase(
     "role-diagram", ("diagram_writer",),
-    "Ask the diagram specialist for an editable Archify 3.2 Sequence JSON draft based on "
+    "Ask the diagram specialist for an editable Archify Sequence JSON draft based on "
     "docs/slip-replay.md. As the main coordinator, include the specialist's candidate as the "
     "diagram_source JSON object in the evidence line, not a filename or a Markdown string. "
     "Use only schema_version (integer 1), diagram_type (sequence), meta (title and output), "

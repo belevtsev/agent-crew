@@ -31,7 +31,6 @@ const (
 	Dispatch   Kind = "dispatch"
 	Handoff    Kind = "handoff"
 	Tool       Kind = "tool"
-	Prompt     Kind = "prompt" // Appears only in stored rows. Observe ignores it.
 	TurnEnd    Kind = "turn_end"
 	SessionEnd Kind = "session_end"
 	ModelUsage Kind = "model_usage"
@@ -102,7 +101,6 @@ type Activity struct {
 	Role      string    `json:"role,omitempty"`
 	Tool      string    `json:"tool,omitempty"`
 	ToolPhase string    `json:"tool_phase,omitempty"`
-	Text      string    `json:"text,omitempty"`
 }
 
 // Hidden reports rows that support the state of a recording but are not
@@ -180,6 +178,10 @@ var ErrNotEligible = errors.New("session is not eligible for recording")
 var ErrAlreadyRecorded = errors.New("session is already recorded")
 var ErrPlanRevision = errors.New("plan revision is not higher than the last accepted one")
 var ErrInvalidCursor = errors.New("invalid recording cursor")
+
+// ErrUnsupportedDatabase reports a recording database that this program did not
+// create. Its files stay unchanged.
+var ErrUnsupportedDatabase = errors.New("unsupported recording database version")
 
 // RevisionError reports the last accepted plan revision with a refusal. The
 // revision is zero when no plan has been accepted.

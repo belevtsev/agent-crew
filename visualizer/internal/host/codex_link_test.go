@@ -67,7 +67,7 @@ func TestCodexStartUsesOnlyItsOwnTranscript(t *testing.T) {
 	start := func(agentType, line string) (string, string, string) {
 		t.Helper()
 		raw := `{"session_id":"root","hook_event_name":"SubagentStart","turn_id":"turn","transcript_path":"/t","agent_id":"` + child + `"` + agentType + `}`
-		in, _, err := decodeObservation("codex", strings.NewReader(raw), "", "", func(string) ([]byte, error) { return []byte(line), nil })
+		in, _, err := decodeObservation("codex", strings.NewReader(raw), func(string) ([]byte, error) { return []byte(line), nil })
 		if err != nil {
 			t.Fatal(err)
 		}

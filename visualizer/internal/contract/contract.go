@@ -18,11 +18,10 @@ const (
 // Replies to begin and plan calls that recorded nothing. None starts with a
 // receipt marker, so a hook cannot take one for a receipt.
 const (
-	BeginNotRunning      = "Recording is not running. Continue the workflow without publishing a plan."
-	BeginNotEligible     = "This session is not being recorded. Recording covers sessions started after it was turned on, within their first ten minutes. Continue the workflow without publishing a plan."
-	PlanNotRunning       = "Recording is not running. The plan was not saved. Continue the workflow."
-	PlanNotRecorded      = "This session is not being recorded. The plan was not saved. Continue the workflow."
-	PlanTitlesNotAllowed = "Plan titles are not saved for this recording. Continue the workflow."
+	BeginNotRunning  = "Recording is not running. Continue the workflow without publishing a plan."
+	BeginNotEligible = "This session is not being recorded. Recording covers sessions started after it was turned on, within their first ten minutes. Continue the workflow without publishing a plan."
+	PlanNotRunning   = "Recording is not running. The plan was not saved. Continue the workflow."
+	PlanNotRecorded  = "This session is not being recorded. The plan was not saved. Continue the workflow."
 )
 
 // BeginAlreadyRecorded answers a repeated begin call. The last revision is

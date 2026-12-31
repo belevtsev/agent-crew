@@ -56,8 +56,6 @@ func (c *connection) callPlan(reply *response, input, metadata json.RawMessage) 
 		text = planMarker + receipt
 	case errors.Is(err, state.ErrInactive):
 		text = contract.PlanNotRunning
-	case errors.Is(err, office.ErrPlanTitles):
-		text = contract.PlanTitlesNotAllowed
 	case errors.Is(err, recording.ErrPlanRevision) && errors.As(err, &refused):
 		text, retry = contract.PlanRevisionTooLow(refused.Last), true
 	}
@@ -66,8 +64,7 @@ func (c *connection) callPlan(reply *response, input, metadata json.RawMessage) 
 }
 
 func (c *connection) issuePlan(metadata json.RawMessage, plan recording.Plan) (string, error) {
-	status := c.status()
-	if status.Recording != office.On {
+	if c.status().Recording != office.On {
 		return "", state.ErrInactive
 	}
 	meta, ok := objectFields(metadata)
@@ -79,9 +76,6 @@ func (c *connection) issuePlan(metadata json.RawMessage, plan recording.Plan) (s
 		if err != nil || turn["parent_thread_id"] != nil ||
 			stringValue(turn["thread_id"]) != binding.Session || stringValue(turn["session_id"]) != binding.Session {
 			return "", errors.New("invalid Codex coordinator plan call")
-		}
-		if !status.PlanTitlesAuthorized {
-			return "", office.ErrPlanTitles
 		}
 		return c.options.IssueCodexPlanReceipt(binding, plan)
 	}

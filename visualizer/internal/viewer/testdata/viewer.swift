@@ -445,33 +445,32 @@ func testTransferTrace() async throws {
     try await require("""
         document.getElementById('inspect-values').textContent.includes('#4') &&
         document.getElementById('inspect-values').textContent.includes(new Date('1970-01-01T00:00:04Z').toLocaleString()) &&
-        document.getElementById('inspect-text').textContent.startsWith('Original layout check.') &&
-        document.getElementById('assignment-text').textContent.startsWith('Latest assignment.') &&
+        document.getElementById('assignment-source').textContent.startsWith('Dispatch from Coder') &&
         document.getElementById('inspect-values').textContent.includes('Architect') &&
         document.getElementById('inspect-values').textContent.includes('Reviewer') &&
         document.querySelector('#inspector img') === null &&
         document.getElementById('context-incoming-text').dataset.event === '4' &&
         document.getElementById('context-incoming-label').textContent === 'Architect → Reviewer A'
-        """, "The older dispatch showed the wrong sequence, endpoints or excerpt")
+        """, "The older dispatch showed the wrong sequence or endpoints")
     _ = try await evaluate("document.getElementById('trace-sender').focus()")
     try pressKeyInViewer("\r", code: 36)
     try await require("""
         document.querySelector('[data-office-agent=lead-hidden-identifier]').getAttribute('aria-pressed') === 'true' &&
         document.getElementById('context-title').textContent.startsWith('Reviewer') &&
         document.querySelector('[data-office-observation="4"]').getAttribute('aria-expanded') === 'true' &&
-        document.getElementById('inspect-text').textContent.startsWith('Original layout check.') &&
+        document.getElementById('inspect-values').textContent.includes('#4') &&
         !document.getElementById('trace-return').hidden
         """, "The sender jump lost the selected historical dispatch")
     _ = try await evaluate("document.getElementById('trace-later').click()")
     try await require("""
         document.querySelector('[data-office-observation="6"]').getAttribute('aria-expanded') === 'true' &&
-        !document.getElementById('inspect-missing').hidden
-        """, "Stepping through related transfers did not show the selected event's missing excerpt")
+        document.getElementById('inspect-values').textContent.includes('#6')
+        """, "Stepping through related transfers did not show the selected event")
     _ = try await evaluate("document.getElementById('trace-return').click()")
     try await require("""
         document.getElementById('context-title').textContent.startsWith('Reviewer') &&
         document.querySelector('[data-office-observation="4"]').getAttribute('aria-expanded') === 'true' &&
-        document.getElementById('inspect-text').textContent.startsWith('Original layout check.')
+        document.getElementById('inspect-values').textContent.includes('#4')
         """, "Return did not recover the original role and transfer")
     _ = try await evaluate("document.querySelector('[data-office-observation=\"15\"]').click()")
     try await require("""
@@ -479,7 +478,7 @@ func testTransferTrace() async throws {
         document.getElementById('context-sender').textContent === 'Show sender · page 2' &&
         document.getElementById('office-caption').textContent.includes('Verifier') &&
         document.getElementById('office-caption').textContent.includes('Reviewer') &&
-        document.getElementById('inspect-text').textContent === 'Sent from the next desk page.'
+        document.getElementById('inspect-values').textContent.includes('#15')
         """, "Cross-page handoff lost a recorded endpoint or its page jump")
     _ = try await evaluate("document.getElementById('trace-sender').click()")
     try await require("""
@@ -513,7 +512,7 @@ func testTransferTrace() async throws {
     try await require("""
         document.getElementById('position').textContent.startsWith('Recorded event 1 of 83') &&
         document.getElementById('inspector').hidden &&
-        document.getElementById('inspect-text').textContent === '' &&
+        document.getElementById('inspect-values').textContent === '' &&
         !document.querySelector('[data-office-observation]')
         """, "Replay exposed a transfer or navigation path after the selected position")
 }
@@ -704,16 +703,15 @@ func testOfficeGlance() async throws {
     try pressKeyInViewer("\r", code: 36)
     try await require("""
         document.getElementById('inspect-values').textContent.includes('Actor not recorded') &&
-        !document.getElementById('inspect-missing').hidden &&
         document.querySelector('[data-office-observation="16"]').getAttribute('aria-expanded') === 'true' &&
         document.getElementById('context-incoming-text').dataset.event === '16'
-        """, "Keyboard transfer history lost recorded actor attribution, blank excerpt or selected event")
+        """, "Keyboard transfer history lost recorded actor attribution or the selected event")
     _ = try await evaluate("document.getElementById('trace-recipient').focus()")
     try pressKeyInViewer("\r", code: 36)
     try await require("""
         document.querySelector('[data-office-agent=orphan]').getAttribute('aria-pressed') === 'true' &&
         document.getElementById('context-incoming-text').textContent.startsWith('Last activity')
-        """, "A newer blank handoff used the previous text for its compact hint")
+        """, "Selecting the recipient did not show its last activity")
     _ = try await evaluate("""
         const replay = document.getElementById('timeline');
         replay.value = '15';
@@ -793,7 +791,7 @@ func testAgentVisibility() async throws {
         document.getElementById('context-incoming-label').textContent === 'Session → Coder' &&
         document.getElementById('context-incoming-text').textContent.startsWith('Last activity') &&
         !document.querySelector('[data-agent^="hidden-"], [data-office-agent^="hidden-"]') &&
-        document.getElementById('inspect-text').textContent === ''
+        document.getElementById('inspect-values').textContent === ''
         """, "Rewind retained a hidden selection or future task details")
 }
 
@@ -807,9 +805,7 @@ func testRecordedEventLanguage() async throws {
         document.getElementById('previous').getAttribute('aria-label') === 'Previous recorded event' &&
         document.getElementById('next').getAttribute('aria-label') === 'Next recorded event' &&
         document.getElementById('board-position').textContent === 'Architect handed off to Reviewer B' &&
-        document.getElementById('timeline').getAttribute('aria-valuetext').includes('Architect handed off to Reviewer B') &&
-        document.getElementById('board-request').textContent.includes('Review the saved changes. <img') &&
-        document.querySelector('#office-board img, #office-board script') === null
+        document.getElementById('timeline').getAttribute('aria-valuetext').includes('Architect handed off to Reviewer B')
         """, "Replay controls and the office screen did not describe the actual recorded event")
     try await captureViewport("wall-board-1440")
     for width in [815, 768, 662] {
@@ -819,41 +815,23 @@ func testRecordedEventLanguage() async throws {
                 const board = document.getElementById('office-board');
                 const screen = board.getBoundingClientRect();
                 const scene = document.getElementById('office-scene').getBoundingClientRect();
-                const request = document.getElementById('board-request');
                 const latest = document.getElementById('board-position');
+                const style = getComputedStyle(latest);
+                const bounds = latest.getBoundingClientRect();
                 return innerWidth === \(width) &&
                     screen.left >= scene.left + scene.width * .478 &&
                     screen.right <= scene.left + scene.width * .696 &&
                     screen.top >= scene.top + scene.height * .067 &&
                     screen.bottom <= scene.top + scene.height * .28 &&
-                    request.textContent.startsWith('Review the saved changes.') &&
                     latest.textContent === 'Architect handed off to Reviewer B' &&
-                    [request, latest].every(value => {
-                        const style = getComputedStyle(value);
-                        const bounds = value.getBoundingClientRect();
-                        return parseFloat(style.fontSize) >= 12 &&
-                            bounds.height <= parseFloat(style.lineHeight) + 5 &&
-                            bounds.bottom <= screen.bottom && style.textOverflow === 'ellipsis';
-                    });
+                    parseFloat(style.fontSize) >= 12 && latest.scrollHeight <= latest.clientHeight + 1 &&
+                    bounds.top >= screen.top && bounds.bottom <= screen.bottom;
             })()
-            """, "The painted glass at viewport \(width) did not show the request and event on legible single lines")
+            """, "The painted glass at viewport \(width) did not show the whole event in legible type")
         if width == 815 {
             try await captureViewport("wall-board-815")
         }
     }
-    resizeViewer(width: 815, height: 850)
-    try await require("document.getElementById('view-request')?.hidden === false",
-                      "The truncated tablet request had no accessible full-text action")
-    _ = try await evaluate("document.getElementById('view-request').focus()")
-    try pressKeyInViewer("\r", code: 36)
-    try await require("""
-        document.getElementById('position').textContent === 'Recorded event 83 of 83' &&
-        !document.getElementById('request-inspector').hidden &&
-        document.getElementById('inspect-values').textContent.includes('#18') &&
-        document.getElementById('inspect-text').textContent === 'Review the saved changes. <img src=x onerror=alert(9)> & </script>' &&
-        document.activeElement.id === 'inspect-excerpt-label' &&
-        document.querySelector('#inspect-text img') === null
-        """, "Native View request changed replay, omitted text, or opened a different request")
     resizeViewer(width: 1440, height: 850)
     try await require("""
         (() => {
@@ -874,19 +852,13 @@ func testRecordedEventLanguage() async throws {
                 const board = document.getElementById('office-board');
                 const screen = board.getBoundingClientRect();
                 if (innerWidth !== \(width) || Math.abs(scene.width - (\(width) - 42)) > .5) return false;
-                const lines = scene.width < 840 ? 1 : 2;
+                const latest = document.getElementById('board-position');
                 return screen.top >= scene.top + scene.height * .067 &&
                     screen.bottom <= scene.top + scene.height * .28 &&
-                    [...board.querySelectorAll('span')].every(value => {
-                        const bounds = value.getBoundingClientRect();
-                        const row = value.parentElement.getBoundingClientRect();
-                        const lineHeight = parseFloat(getComputedStyle(value).lineHeight);
-                        return bounds.height >= lines * lineHeight - .5 &&
-                            bounds.height <= lines * lineHeight + 5 &&
-                            bounds.bottom <= row.bottom + .1 && bounds.bottom <= screen.bottom + .1;
-                    });
+                    latest.scrollHeight <= latest.clientHeight + 1 &&
+                    latest.getBoundingClientRect().bottom <= screen.bottom + .1;
             })()
-            """, "Wrapped request and event did not fit the wall readout at viewport \(width)")
+            """, "The wrapped event did not fit the wall readout at viewport \(width)")
         if width == 881 || width == 882 {
             try await captureViewport("wall-transition-\(width)")
         }
@@ -907,28 +879,17 @@ func testRecordedEventLanguage() async throws {
         """, "Trusted rewind retained a later event description or lost button focus")
     _ = try await evaluate("""
         const slider = document.getElementById('timeline');
-        slider.value = '17';
+        slider.value = '15';
         slider.dispatchEvent(new Event('change'));
         """)
     try await require("""
-        document.getElementById('position').textContent === 'Recorded event 17 of 83' &&
-        document.getElementById('board-request-row').hidden && document.getElementById('board-request').textContent === '' &&
-        document.getElementById('view-request').hidden &&
-        document.getElementById('request-inspector').hidden &&
-        document.getElementById('board-position').textContent === 'User request'
-        """, "A metadata-only request substituted earlier or later request text")
-    _ = try await evaluate("slider.value = '15'; slider.dispatchEvent(new Event('change'))")
-    try await require("""
         document.getElementById('position').textContent === 'Recorded event 15 of 83' &&
-        document.getElementById('board-request-row').hidden && document.getElementById('board-request').textContent === '' &&
         document.getElementById('board-position').textContent === 'Verifier handed off to Reviewer A'
-        """, "Rewind retained future wall request or event text")
+        """, "Rewind retained future wall text")
     resizeViewer(width: 815, height: 850)
     _ = try await evaluate("slider.value = '10'; slider.dispatchEvent(new Event('change'))")
     try await require("""
         document.getElementById('position').textContent.startsWith('Recorded event 10 of 83') &&
-        document.getElementById('board-request-row').hidden && document.getElementById('board-request').textContent === '' &&
-        document.getElementById('view-request').hidden &&
         document.getElementById('board-position').textContent === 'Session handoff to Context Explorer' &&
         document.getElementById('board-position').getBoundingClientRect().bottom <
             document.getElementById('office-scene').getBoundingClientRect().bottom
@@ -946,7 +907,6 @@ func testRecordedEventLanguage() async throws {
                 bounds.right <= scene.left + scene.width * .696 &&
                 bounds.top >= scene.top + scene.height * .067 &&
                 bounds.bottom <= scene.top + scene.height * .28 &&
-                document.querySelectorAll('#board-request').length === 1 &&
                 document.querySelectorAll('#board-position').length === 1 &&
                 document.getElementById('board-position').textContent === 'Session handoff to Context Explorer';
         })()
@@ -1002,7 +962,7 @@ func testOfficeMessages() async throws {
     try pressKeyInViewer("\r", code: 36)
     try await require("""
         document.getElementById('context-incoming-label').textContent === 'Architect → Reviewer B' &&
-        document.getElementById('context-incoming-text').textContent === 'Review the updated rollout.' &&
+        document.getElementById('context-incoming-text').dataset.event === '83' &&
         document.getElementById('context-message-sender').hidden &&
         document.querySelector('[data-office-observation="83"]').getAttribute('aria-expanded') === 'true'
         """, "An identified handoff did not open its own message from transfer history")
@@ -1016,23 +976,6 @@ func testOfficeMessages() async throws {
         document.getElementById('context-incoming-label').textContent === 'Session → Architect' &&
         document.getElementById('context-incoming-text').textContent.startsWith('Last activity')
         """, "Selecting the sender desk again retained the named handoff instead of the session instruction")
-    _ = try await evaluate("""
-        document.getElementById('office-next').click();
-        document.querySelector('[data-office-agent=hidden-role]').focus();
-        """)
-    try pressKeyInViewer("\r", code: 36)
-    try await require("""
-        document.getElementById('context-incoming-text').textContent.includes('<img') &&
-        document.getElementById('context-incoming-text').querySelector('img') === null &&
-        !document.getElementById('context-more').hidden
-        """, "The clipped real message was unavailable or interpreted as markup")
-    _ = try await evaluate("document.getElementById('context-more').focus()")
-    try pressKeyInViewer("\r", code: 36)
-    try await require("""
-        document.getElementById('context-more').getAttribute('aria-expanded') === 'true' &&
-        document.getElementById('context-incoming-text').hasAttribute('data-expanded') &&
-        document.getElementById('context-incoming-text').textContent.endsWith('End of recorded message.')
-        """, "Read full message lost recorded text or keyboard control")
     _ = try await evaluate("document.getElementById('replay-toggle').focus()")
     try pressKeyInViewer("\r", code: 36)
     try await require("""
@@ -1050,15 +993,14 @@ func testOfficeMessages() async throws {
         document.getElementById('game-handoffs').textContent === '1' &&
         document.getElementById('game-tokens').textContent === '0' &&
         !document.getElementById('recorded-token-stat').hidden &&
-        !document.getElementById('context-incoming-text').textContent.includes('updated rollout')
+        !document.querySelector('[data-office-observation="83"]')
         """, "Rewind retained future messages or totals")
     _ = try await evaluate("document.querySelector('[data-office-agent=orphan]').focus()")
     try pressKeyInViewer("\r", code: 36)
     try await require("""
-        document.getElementById('context-incoming-text').textContent === 'Confirm viewport layouts.' &&
-        document.getElementById('context-incoming-label').textContent === 'Session → Context Explorer' &&
-        document.querySelector('[data-office-agent=orphan] .seat-message').textContent.includes('Confirm viewport')
-        """, "The earlier replay position did not restore its recorded session message")
+        document.getElementById('context-incoming-text').dataset.event === '10' &&
+        document.getElementById('context-incoming-label').textContent === 'Session → Context Explorer'
+        """, "The earlier replay position did not restore its recorded session handoff")
     _ = try await evaluate("range.value = '11'; range.dispatchEvent(new Event('change'))")
     try await require("""
         document.getElementById('position').textContent.startsWith('Recorded event 11 of 83') &&
@@ -1262,11 +1204,10 @@ func testMetadataOffice() async throws {
         !document.getElementById('game-history').open
         """, "The default metadata view must show its page-one recipient instead of the newer off-page assignment")
     try await require("""
-        document.getElementById('board-request').closest('div').hidden &&
         document.getElementById('board-position').textContent.includes('Reviewer A') &&
         document.getElementById('board-position').textContent === 'Reviewer A · Got file results' &&
         document.getElementById('board-time').dateTime.startsWith('1970-01-01T00:01:26')
-        """, "The metadata wall should show the factual latest action and its time with no empty request row")
+        """, "The metadata wall should show the factual latest action and its time")
     try await captureViewport("metadata-office-1280")
     _ = try await evaluate("document.querySelector('[data-office-agent=coder]').focus()")
     try pressKeyInViewer("\r", code: 36)
@@ -1409,8 +1350,7 @@ func testMetadataOffice() async throws {
     try await require("""
         document.getElementById('connection-heading').textContent === 'No recorded sessions' &&
         document.getElementById('notice').textContent.includes('within 10 minutes') &&
-        document.getElementById('notice').textContent.includes('Earlier sessions are not imported') &&
-        document.getElementById('notice').textContent.includes('updates automatically') &&
+        document.getElementById('notice').textContent.includes('Activity appears here automatically') &&
         document.getElementById('session-workspace').hidden
         """, "The empty recorder needs setup guidance distinct from a disconnect")
     for width in [1280, 320] {
@@ -1515,7 +1455,7 @@ func testNativeOfficeSessionPages() async throws {
     try await require("""
         app('position')?.textContent === 'Recorded event 86 of 86' &&
         app('session-picker').value === 'a'.repeat(64) && app('session-picker').options.length === 3 &&
-        app('coordinator-plan').querySelector('.plan-empty-text')?.textContent === 'No plan reported' &&
+        app('coordinator-plan').querySelector('.plan-progress-text')?.textContent === '1 of 5 completed' &&
         app('older-sessions') && !app('older-sessions').disabled && app('newer-sessions').disabled &&
         JSON.stringify(calls.find(({name}) => name === 'office_sessions').arguments) === '{}'
         """, "The recent recording page did not load or offer older sessions")
@@ -1620,8 +1560,8 @@ func testNativeOfficeBoundedViews() async throws {
     try await require("""
         app('activity-window') && !app('activity-window').hidden && app('activity-window').textContent.includes('Use Replay') &&
         app('game-handoff-label').textContent === 'Handoffs shown' && app('activity-count').textContent === '75 in view' &&
-        app('assignment-text').textContent.includes('metadata mode') && !app('assignment-text').textContent.includes('detailed capture')
-        """, "The clipped view still labels partial activity as complete or suggests enabling detailed capture")
+        app('assignment-text').textContent.includes('metadata mode')
+        """, "The clipped view still labels partial activity as complete or does not say that text is excluded")
     try await captureViewport("native-office-bounded")
     _ = try await evaluate("""
         app('replay-toggle').click();
@@ -1699,7 +1639,7 @@ func testNativeOfficeBridge() async throws {
         app('coordinator-plan').querySelector('.plan-current .plan-glance-title')?.textContent === 'Inspect <draft> 猫' &&
         app('coordinator-plan').querySelector('.plan-next .plan-glance-title')?.textContent === 'Check small viewport' &&
         app('coordinator-plan').querySelector('details')?.open === false
-        """, "An authorized Coordinator plan did not show the real progress, current and next steps")
+        """, "The Coordinator plan did not show the real progress, current and next steps")
     try await captureViewport("native-office-metadata")
     resizeViewer(width: 320, height: 720)
     try await require("""
@@ -2116,7 +2056,7 @@ Task { @MainActor in
             finishBackgroundScenario()
         case "trace":
             try await testTransferTrace()
-            print("Recorded transfer order, historical excerpts, native endpoint jumps, cross-page, and replay passed")
+            print("Recorded transfer order, historical selection, native endpoint jumps, cross-page, and replay passed")
             finishBackgroundScenario()
         default: break
         }
@@ -2125,7 +2065,7 @@ Task { @MainActor in
         try await require("""
             document.querySelector('#team [data-agent="reviewer-b"]') !== null &&
             document.getElementById('assignment-text')?.textContent ===
-              'No assignment text was recorded here. Message excerpts require detailed capture.'
+              'Assignment and request text are excluded by metadata mode.'
             """, "Team navigator and metadata-only assignment state were not available")
         try await require("""
             (() => {
@@ -2182,16 +2122,15 @@ Task { @MainActor in
         try await require("""
             document.querySelector('[data-office-agent=orphan]').hasAttribute('data-endpoint') &&
             document.getElementById('context-incoming-text').dataset.event === '10' &&
-            document.getElementById('inspect-text').textContent === 'Confirm viewport layouts.' &&
+            document.getElementById('inspect-values').textContent.includes('#10') &&
             document.getElementById('inspect-values').textContent.includes('Actor not recorded') &&
             !document.getElementById('inspect-values').textContent.includes('Coordinator')
-            """, "The actorless handoff did not reveal excerpt and recorded target without coordinator attribution")
+            """, "The actorless handoff did not reveal its recorded target without coordinator attribution")
         _ = try await evaluate("document.querySelector('[data-office-observation=\"11\"]').click()")
         try await require("""
             !document.querySelector('[data-office-agent][data-endpoint]') &&
-            !document.getElementById('inspect-missing').hidden
-            """,
-            "A targetless dispatch highlighted an invented recipient or concealed missing text")
+            document.getElementById('inspect-values').textContent.includes('#11')
+            """, "A targetless dispatch highlighted an invented recipient")
         _ = try await evaluate("document.getElementById('office-next').click()")
         try await require("""
             document.querySelectorAll('[data-office-agent]').length === 1 &&
@@ -2208,10 +2147,8 @@ Task { @MainActor in
         try await require("""
             window.viewerTestTrustedSeatClick === true &&
             document.getElementById('context-title').textContent.startsWith('Reviewer') &&
-            document.getElementById('assignment-source').textContent.includes('Coder') &&
-            document.getElementById('assignment-text').textContent.includes('<img') &&
-            document.querySelector('#assignment-text img, #office-board img') === null
-            """, "The seat did not expose the latest recorded assignment safely")
+            document.getElementById('assignment-source').textContent.includes('Coder')
+            """, "The seat did not expose the latest recorded assignment")
         _ = try await evaluate("""
             document.addEventListener('securitypolicyviolation', event => {
                 if (event.blockedURI === 'inline' && event.effectiveDirective.startsWith('script-src')) window.viewerTestCSP = true;
@@ -2223,7 +2160,6 @@ Task { @MainActor in
             """)
         try await require("window.viewerTestCSP === true && window.viewerTestInlineExecuted !== true",
                           "The viewer permitted an inline script")
-        try await require("location.hash === ''", "Launch fragment was retained")
         for width in [320, 375, 768, 1440] {
             resizeViewer(width: width, height: 850)
             do {
@@ -2306,10 +2242,9 @@ Task { @MainActor in
             """, "Desktop agent activation moved focus as if the layout were still mobile")
         _ = try await evaluate("document.querySelector('[data-observation=\"4\"]').click()")
         try await require("""
-            document.getElementById('assignment-text').textContent.includes('<img') &&
-            document.getElementById('inspect-text').textContent.includes('<img') &&
-            document.querySelector('#inspector img, #assignment-text img') === null
-            """, "The agent filter and observation did not show inert assignment and observation excerpts")
+            document.getElementById('assignment-source').textContent.includes('Coder') &&
+            document.getElementById('inspect-values').textContent.includes('#4')
+            """, "The agent filter and observation did not show their own events")
         _ = try await evaluate("""
             (() => {
                 const agent = document.querySelector('#team [data-agent="reviewer-b"]');
@@ -2341,7 +2276,7 @@ Task { @MainActor in
             """)
         try await require("""
             document.querySelector('[data-map-observation="83"]').getAttribute('aria-expanded') === 'true' &&
-            document.getElementById('inspect-text').textContent === 'Review the updated rollout.' &&
+            document.getElementById('inspect-values').textContent.includes('#83') &&
             document.getElementById('context-incoming-text').dataset.event === '83' &&
             document.querySelector('[data-office-agent=lead-hidden-identifier]').hasAttribute('data-endpoint') &&
             document.querySelector('[data-office-agent=reviewer-b]').hasAttribute('data-endpoint') &&
@@ -2352,7 +2287,7 @@ Task { @MainActor in
             """)
         try await require("""
             document.querySelector('[data-observation="83"]').getAttribute('aria-expanded') === 'true' &&
-            document.getElementById('inspect-text').textContent === 'Review the updated rollout.'
+            document.getElementById('inspect-values').textContent.includes('#83')
             """, "Switching back to Activity lost the selected observation")
         _ = try await evaluate("""
             (() => {
@@ -2362,9 +2297,8 @@ Task { @MainActor in
             })()
             """)
         try await require("""
-            document.getElementById('handoff-text').textContent === 'Review the updated rollout.' &&
-            document.getElementById('assignment-source').textContent.includes('Architect') &&
-            document.getElementById('assignment-text').textContent.startsWith('No assignment text') &&
+            document.getElementById('handoff-source').textContent.startsWith('Handoff from Architect') &&
+            document.getElementById('assignment-source').textContent.startsWith('Dispatch from Architect') &&
             document.querySelector('[data-observation="83"]').textContent.includes('Reviewer') &&
             document.querySelector('[data-observation="9"]').textContent.includes('Target not observed')
             """, "Incoming and outgoing activity did not retain their distinct targets")
@@ -2391,7 +2325,7 @@ Task { @MainActor in
         try await require("""
             document.getElementById('position').textContent.startsWith('Recorded event 82 of 84') &&
             document.querySelector('#team [data-agent="reviewer-b"]')?.dataset.state === 'started' &&
-            document.getElementById('assignment-text').textContent.startsWith('No assignment text') &&
+            document.getElementById('assignment-source').textContent.startsWith('Dispatch from Architect') &&
             document.getElementById('handoff').hidden &&
             document.getElementById('inspector').hidden &&
             !document.getElementById('next').disabled
@@ -2401,14 +2335,13 @@ Task { @MainActor in
         try await require("""
             document.getElementById('position').textContent.startsWith('Recorded event 82 of 85') &&
             document.querySelector('#team [data-agent="reviewer-b"]')?.dataset.state === 'started' &&
-            document.getElementById('assignment-text').textContent.startsWith('No assignment text') &&
             document.getElementById('handoff').hidden
             """, "Live update changed the replay cursor")
         _ = try await evaluate("document.getElementById('return-live').click()")
         try await require("""
             document.getElementById('position').textContent.startsWith('Recorded event 85 of 85') &&
             document.querySelector('#team [data-agent="reviewer-b"]')?.dataset.state === 'completed' &&
-            document.getElementById('handoff-text').textContent === 'Review the updated rollout.'
+            !document.getElementById('handoff').hidden
             """, "Return to live did not show new data")
         _ = try await evaluate("""
             (() => {
@@ -2438,16 +2371,15 @@ Task { @MainActor in
         print("Disconnect viewer")
         fflush(stdout)
         try await require("""
-            document.getElementById('connection-heading').textContent === 'Viewer disconnected' &&
-            document.getElementById('empty-office-art').hidden &&
-            !document.getElementById('connection').hidden &&
-            document.getElementById('session-workspace').hidden &&
-            document.getElementById('session-bar').hidden
-            """, "Request failure did not show the disconnected state")
+            !document.getElementById('session-page-notice').hidden &&
+            !document.getElementById('retry-sessions').hidden &&
+            !document.getElementById('session-workspace').hidden
+            """, "A failed recording list cleared the open recording or offered no retry")
         print("Reconnect viewer")
         fflush(stdout)
+        _ = try await evaluate("document.getElementById('retry-sessions').click()")
         try await require("""
-            document.getElementById('connection').hidden &&
+            document.getElementById('retry-sessions').hidden && document.getElementById('connection').hidden &&
             document.getElementById('position').textContent.startsWith('Recorded event 1 of 85') &&
             document.querySelector('[data-observation="1"]') !== null
             """, "Viewer did not recover at the same replay position")
@@ -2457,22 +2389,15 @@ Task { @MainActor in
             document.getElementById('connection-heading').textContent === 'No recorded sessions' &&
             !document.getElementById('connection').hidden &&
             document.getElementById('session-workspace').hidden
-            """, "The empty recording state depended on the disconnected state")
+            """, "The empty recording state did not replace the open recording")
         browser.load(URLRequest(url: URL(string: address.components(separatedBy: "#")[0] + "#token=invalid")!))
         browser.reload()
         try await require("""
-            document.getElementById('connection-heading')?.textContent === 'Viewer link expired' &&
-            !document.getElementById('connection').hidden &&
-            sessionStorage.getItem('agent-crew.viewer') === null
-            """, "Invalid link did not clear authorization and show recovery")
-        browser.reload()
-        try await require("""
-            document.getElementById('connection-heading')?.textContent === 'Open the local viewer' &&
-            !document.getElementById('connection').hidden &&
+            document.getElementById('connection-heading')?.textContent === 'Office disconnected' &&
             document.getElementById('session-workspace').hidden
-            """, "Missing link did not show recovery")
+            """, "A refused connection did not show the disconnected state")
         print("Office, recorded transfers, CSP, trusted keyboard, team, activity, and replay passed at four viewport widths")
-        print("Viewer recovered from disconnect and gave distinct empty and link recovery states")
+        print("Viewer recovered from a failed recording list and gave distinct empty and disconnected states")
         finishBackgroundScenario()
     } catch {
         window.orderOut(nil)

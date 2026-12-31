@@ -13,7 +13,6 @@ func TestRepliesMatchTheContractAndCannotPassForReceipts(t *testing.T) {
 		PlanNotRunning:          "Recording is not running. The plan was not saved. Continue the workflow.",
 		PlanRevisionTooLow(0):   "The plan was not saved. Last accepted plan revision: 0. Send the complete plan again with a higher revision.",
 		PlanNotRecorded:         "This session is not being recorded. The plan was not saved. Continue the workflow.",
-		PlanTitlesNotAllowed:    "Plan titles are not saved for this recording. Continue the workflow.",
 	} {
 		if got != want {
 			t.Errorf("reply = %q, want %q", got, want)

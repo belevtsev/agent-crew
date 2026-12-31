@@ -13,7 +13,7 @@ func readActivity(ctx context.Context, tx *sql.Tx, id string, cursor uint64) ([]
 	if err != nil {
 		return nil, nil, nil, err
 	}
-	rows, err := tx.QueryContext(ctx, `SELECT sequence, at, kind, actor, parent, target, role, tool, tool_phase, text, source
+	rows, err := tx.QueryContext(ctx, `SELECT sequence, at, kind, actor, parent, target, role, tool, tool_phase, source
 FROM activity WHERE session_id=? AND sequence<=? ORDER BY sequence`, id, cursor)
 	if err != nil {
 		return nil, nil, nil, databaseError(ctx, "cannot load recording activity")
@@ -25,7 +25,7 @@ FROM activity WHERE session_id=? AND sequence<=? ORDER BY sequence`, id, cursor)
 		var a Activity
 		var at int64
 		var source string
-		if err := rows.Scan(&a.Sequence, &at, &a.Kind, &a.Actor, &a.Parent, &a.Target, &a.Role, &a.Tool, &a.ToolPhase, &a.Text, &source); err != nil {
+		if err := rows.Scan(&a.Sequence, &at, &a.Kind, &a.Actor, &a.Parent, &a.Target, &a.Role, &a.Tool, &a.ToolPhase, &source); err != nil {
 			return nil, nil, nil, databaseError(ctx, "cannot read recording activity")
 		}
 		a.At = time.Unix(0, at).UTC()
@@ -95,15 +95,12 @@ func projectView(summary Summary, cursor uint64, activity []Activity, events []r
 		snapshot.Issues[i].From = positions[snapshot.Issues[i].From]
 		snapshot.Issues[i].Through = positions[snapshot.Issues[i].Through]
 	}
-	// Earlier databases could close a recording without a sequenced resume.
-	// Retain that read behavior for their final cursor.
-	legacyClosedAtCursor := cursor == summary.Through && summary.Ended
 	summary.Through = cursor
 	summary.LastActivity = time.Time{}
 	summary.Ended = false
 	if len(activity) > 0 {
 		last := activity[len(activity)-1]
-		summary.Ended = legacyClosedAtCursor || last.Kind == string(SessionEnd) || last.Kind == string(Resume)
+		summary.Ended = last.Kind == string(SessionEnd) || last.Kind == string(Resume)
 		if last.Kind == string(Resume) && len(activity) > 1 {
 			last = activity[len(activity)-2]
 		}

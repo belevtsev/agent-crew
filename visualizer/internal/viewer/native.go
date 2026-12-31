@@ -33,7 +33,6 @@ var appHTML = sync.OnceValue(func() string {
 		`<link rel="stylesheet" href="/app.css">`, policy+"\n<style>\n"+string(officeAsset("app.css"))+"\n</style>",
 		`<link rel="stylesheet" href="/plan.css">`, "<style>\n"+string(officeAsset("plan.css"))+"\n</style>",
 		`<script src="/characters.js" defer></script>`, "",
-		`<script src="/local.js" defer></script>`, "",
 		`<script src="/plan.js" defer></script>`, "",
 		`<script src="/app.js" defer></script>`, "",
 		` src="/office.png"`, "",

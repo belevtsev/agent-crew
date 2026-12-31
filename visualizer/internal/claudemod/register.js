@@ -3,7 +3,6 @@ const direct = "Run /agent-crew-office directly to open recording controls."
 const unavailable = "Recording status is unavailable."
 const privacy = "Short Coordinator plan titles can contain private details."
 const compactPrivacy = "Records metadata and short, potentially private Coordinator plan titles."
-const legacyPlanNotice = "To save plan titles, turn recording off and on again. Turning it off deletes saved recordings."
 const deleteQuestion = "Delete all saved Claude Code recordings on this Mac account? This cannot be undone."
 const cleanupFailed = "The hourly cleanup job is not running, so recordings may stay longer than 30 days. Allow it in System Settings > General > Login Items, or turn recording off."
 // The sentences are the ones in internal/office/status.go.
@@ -79,7 +78,7 @@ function accept(pane, status) {
 
 function shown(pane) {
   const { status, frame, token, notice, confirming } = pane
-  return JSON.stringify([status?.recording, status?.reason, status?.plan_titles_authorized, frame && token, notice, confirming])
+  return JSON.stringify([status?.recording, status?.reason, frame && token, notice, confirming])
 }
 
 async function refresh($, pane) {
@@ -253,7 +252,7 @@ export function register(on) {
       )
       return drawn()
     }
-    const plan = isOn && status.plan_titles_authorized === true ? frame?.plan : null
+    const plan = isOn ? frame?.plan : null
     const hasPlan = plan?.steps?.length > 0
     const planIdentity = planKey(pane)
     const planButton = (key, label, step) => addButton(key, label, () => showPlanStep($, pane, planIdentity, step))
@@ -295,7 +294,6 @@ export function register(on) {
     if (pane.cleanupFailed && (isOn || recording === "paused")) addLine(cleanupFailed)
     if (isOn) {
       if (frame?.notice) addLine(frame.notice)
-      if (status.plan_titles_authorized === false) addLine(legacyPlanNotice)
       if (hasPlan) {
         const step = pane.planStep
         if (step === null) {

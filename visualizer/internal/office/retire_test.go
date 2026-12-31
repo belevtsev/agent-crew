@@ -178,7 +178,7 @@ func TestEmptyUnconfirmedInstallRetires(t *testing.T) {
 		retires bool
 	}{
 		{"same install", func(*testing.T, *officeFixture, string) {}, false},
-		{"never confirmed", func(t *testing.T, _ *officeFixture, root string) { earlierBuild(t, root) }, true},
+		{"never confirmed", func(t *testing.T, _ *officeFixture, root string) { removeBinding(t, root) }, true},
 		{"reinstalled", func(t *testing.T, f *officeFixture, _ string) {
 			claudeRecord(t, config(f), claudeInstall{"user", secondInstall})
 		}, true},
@@ -401,7 +401,7 @@ func TestFailedFinalBootoutIsRepairedByTheNextEnable(t *testing.T) {
 		t.Fatal(err)
 	}
 	job := manager.jobs[len(manager.jobs)-1]
-	earlierBuild(t, root)
+	removeBinding(t, root)
 	manager.failBootout = true
 	if err := svc.cleanup(f.ctx, job.Generation); err == nil || !manager.loaded[job.Label] {
 		t.Fatalf("cleanup hid the failed bootout: %v", err)
@@ -510,7 +510,7 @@ func TestCheckCleanupReportsTheJob(t *testing.T) {
 		}
 	}
 	f.job.verify = nil
-	earlierBuild(t, root)
+	removeBinding(t, root)
 	if got := svc.CheckCleanup(f.ctx); got != CheckOK {
 		t.Errorf("check while paused = %q", got)
 	}

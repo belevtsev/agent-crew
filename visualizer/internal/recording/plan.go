@@ -146,36 +146,6 @@ func (plan Plan) Valid() bool {
 	return true
 }
 
-const officePlanTable = `
-CREATE TABLE IF NOT EXISTS office_plans (
-    session_id TEXT NOT NULL,
-    sequence INTEGER NOT NULL,
-    revision INTEGER NOT NULL,
-    body TEXT NOT NULL,
-    PRIMARY KEY (session_id, sequence),
-    UNIQUE (session_id, revision),
-    FOREIGN KEY (session_id, sequence) REFERENCES activity(session_id, sequence) ON DELETE CASCADE
-) WITHOUT ROWID`
-
-const officePlanReceiptsTable = `
-CREATE TABLE IF NOT EXISTS office_plan_receipts (
-    token TEXT PRIMARY KEY,
-    session_id TEXT NOT NULL REFERENCES sessions(id) ON DELETE CASCADE,
-    turn_id TEXT NOT NULL,
-    call_id TEXT NOT NULL,
-    digest TEXT NOT NULL,
-    expires_at INTEGER NOT NULL,
-    UNIQUE (session_id, turn_id, call_id)
-) WITHOUT ROWID`
-
-func hasTable(ctx context.Context, tx *sql.Tx, name string) (bool, error) {
-	var present bool
-	if err := tx.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM sqlite_schema WHERE type='table' AND name=?)`, name).Scan(&present); err != nil {
-		return false, databaseError(ctx, "cannot inspect optional recording storage")
-	}
-	return present, nil
-}
-
 func canonicalPlanTurn(client Client, session, turn, call string) (string, bool) {
 	if session == "" || call == "" || len(session) > maxIdentityInput || len(call) > maxIdentityInput || len(turn) > maxIdentityInput {
 		return "", false
@@ -192,10 +162,6 @@ func canonicalPlanTurn(client Client, session, turn, call string) (string, bool)
 }
 
 func latestPlanRevision(ctx context.Context, tx *sql.Tx, session string) (uint64, error) {
-	present, err := hasTable(ctx, tx, "office_plans")
-	if err != nil || !present {
-		return 0, err
-	}
 	var revision uint64
 	if err := tx.QueryRowContext(ctx, "SELECT COALESCE(MAX(revision),0) FROM office_plans WHERE session_id=?", session).Scan(&revision); err != nil {
 		return 0, databaseError(ctx, "cannot read the latest office plan revision")
@@ -250,9 +216,6 @@ func (s *Store) IssuePlanReceipt(ctx context.Context, client Client, session, tu
 			}
 			if usedCall {
 				return ErrNotEligible
-			}
-			if err := execute(ctx, tx, officePlanReceiptsTable); err != nil {
-				return err
 			}
 			var total, perSession int
 			if err := tx.QueryRowContext(ctx, `SELECT count(*), count(CASE WHEN session_id=? THEN 1 END) FROM office_plan_receipts`, id).Scan(&total, &perSession); err != nil {
@@ -328,13 +291,6 @@ func (s *Store) confirmPlan(ctx context.Context, input Input) error {
 			if err != nil {
 				return err
 			}
-			present, err := hasTable(ctx, tx, "office_plan_receipts")
-			if err != nil {
-				return err
-			}
-			if !present {
-				return ErrNotEligible
-			}
 			revision, err := latestPlanRevision(ctx, tx, id)
 			if err != nil {
 				return err
@@ -361,9 +317,6 @@ WHERE token=? AND session_id=? AND turn_id=? AND call_id=? AND digest=? AND expi
 			if !inserted {
 				return ErrNotEligible
 			}
-			if err := execute(ctx, tx, officePlanTable); err != nil {
-				return err
-			}
 			return execute(ctx, tx, "INSERT INTO office_plans VALUES (?, ?, ?, ?)", id, seq, input.Plan.Revision, string(body))
 		})
 	})
@@ -374,12 +327,8 @@ WHERE token=? AND session_id=? AND turn_id=? AND call_id=? AND digest=? AND expi
 }
 
 func readPlan(ctx context.Context, tx *sql.Tx, session string, cursor uint64) (*Plan, error) {
-	present, err := hasTable(ctx, tx, "office_plans")
-	if err != nil || !present {
-		return nil, err
-	}
 	var raw []byte
-	err = tx.QueryRowContext(ctx, `SELECT body FROM office_plans
+	err := tx.QueryRowContext(ctx, `SELECT body FROM office_plans
 WHERE session_id=? AND sequence<=? ORDER BY sequence DESC LIMIT 1`, session, cursor).Scan(&raw)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil

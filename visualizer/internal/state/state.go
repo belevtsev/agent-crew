@@ -10,9 +10,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
-	"strings"
 	"time"
-	"unicode"
 
 	"golang.org/x/sys/unix"
 )
@@ -37,22 +35,18 @@ var (
 type Config struct {
 	Root          string
 	Generation    string
-	Detailed      bool
 	RetentionDays int
 }
 
 type activation struct {
 	Generation    string `json:"generation"`
-	Detailed      bool   `json:"detailed"`
 	Key           string `json:"key,omitempty"`
 	ActivatedAtMS int64  `json:"activated_at_ms,omitempty"`
 	Revoked       bool   `json:"revoked,omitempty"`
-	SetupManaged  bool   `json:"setup_managed,omitempty"`
-	LegacyBinding string `json:"legacy_binding,omitempty"`
 }
 
 func (a activation) config(root string) Config {
-	return Config{Root: root, Generation: a.Generation, Detailed: a.Detailed, RetentionDays: DefaultRetentionDays}
+	return Config{Root: root, Generation: a.Generation, RetentionDays: DefaultRetentionDays}
 }
 
 // Load returns the currently active configuration.
@@ -84,8 +78,8 @@ func WithActive(ctx context.Context, config Config, operation func([32]byte) err
 	})
 }
 
-// ActivatedAt returns the generation's immutable admission boundary. A legacy
-// activation without recorded publication time has a zero boundary.
+// ActivatedAt returns the generation's immutable admission boundary. It is
+// zero if the activation holds no publication time.
 func ActivatedAt(ctx context.Context, config Config) (time.Time, error) {
 	var at time.Time
 	err := withActivation(ctx, config, func(current activation) error {
@@ -210,8 +204,8 @@ func hasManagedState(dir int) (bool, error) {
 			return false, errors.New("cannot inspect visualizer state while opening lifecycle lock")
 		}
 	}
-	mode, reserve, err := lifecycleScratchAt(dir)
-	return mode != "" || reserve != "", err
+	reserve, err := lifecycleScratchAt(dir)
+	return reserve != "", err
 }
 
 func privateFileAt(dir int, path string, flags int, writable bool) (*os.File, error) {
@@ -232,12 +226,12 @@ func privateFileAt(dir int, path string, flags int, writable bool) (*os.File, er
 	return file, nil
 }
 
-func newActivation(generation string, detailed bool) (activation, error) {
+func newActivation(generation string) (activation, error) {
 	var key [32]byte
 	if _, err := rand.Read(key[:]); err != nil {
 		return activation{}, errors.New("cannot generate visualizer activation")
 	}
-	return activation{Generation: generation, Key: hex.EncodeToString(key[:]), Detailed: detailed}, nil
+	return activation{Generation: generation, Key: hex.EncodeToString(key[:])}, nil
 }
 
 func readActivation(root, name string) (activation, error) {
@@ -245,24 +239,6 @@ func readActivation(root, name string) (activation, error) {
 }
 
 func readRecordingActivationAt(dir int) (activation, error) {
-	current, err := readSetupActivationAt(dir)
-	if err == nil && current.Detailed {
-		// The old slot also covered mode updates. Even an empty or partial
-		// write can be an interrupted opt-out, so deny detailed capture
-		// without treating its contents as a new consent decision.
-		var info unix.Stat_t
-		if err := unix.Fstatat(dir, pendingName, &info, unix.AT_SYMLINK_NOFOLLOW); !errors.Is(err, os.ErrNotExist) {
-			return activation{}, ErrInactive
-		}
-		mode, _, err := lifecycleScratchAt(dir)
-		if err != nil || mode != "" {
-			return activation{}, ErrInactive
-		}
-	}
-	return current, err
-}
-
-func readSetupActivationAt(dir int) (activation, error) {
 	err := requireNoDeferredRevocationAt(dir)
 	if errors.Is(err, ErrRevocationPending) {
 		return activation{}, ErrInactive
@@ -277,77 +253,12 @@ func readSetupActivationAt(dir int) (activation, error) {
 	return current, err
 }
 
-// The setup authority wire format is published by setup. Read it directly
-// under the lifecycle lock so cached recording clients obey cleanup phases
-// without taking the setup lock in the opposite order.
-type recordingSetupAuthority struct {
-	Generation       string `json:"generation"`
-	Phase            string `json:"phase"`
-	Binding          string `json:"binding"`
-	RegistrationRoot string `json:"registration_root"`
-	Legacy           bool   `json:"legacy"`
-	Epoch            string `json:"epoch"`
-	Observations     string `json:"observations_sha256"`
-}
-
-const setupAuthorityName = "setup.authority.json"
-
+// recordingAllowedAt requires the reserve that Commit writes before it
+// publishes the activation. Revocation consumes the reserve, so a restored
+// activation stays unusable.
 func recordingAllowedAt(dir int, active activation) bool {
-	for _, name := range []string{"setup.authority-claimed.json", "setup.incoming-pending", "setup.incoming-observations.json", "setup.incoming-callers.json", "setup.incoming-uncertain", "setup.disable-transition.json"} {
-		var info unix.Stat_t
-		if err := unix.Fstatat(dir, name, &info, unix.AT_SYMLINK_NOFOLLOW); !errors.Is(err, os.ErrNotExist) {
-			return false
-		}
-	}
-	reserved, reserveErr := readActivationDocumentAt(dir, revocationPendingName)
-	if reserveErr == nil && (!reserved.Revoked || reserved.Generation != active.Generation) {
-		return false
-	}
-	authority, err := readRecordingAuthorityAt(dir)
-	if errors.Is(err, os.ErrNotExist) {
-		// Standalone and pre-authority legacy activations are still readable.
-		return !active.SetupManaged && (reserveErr != nil || !reserved.SetupManaged)
-	}
-	if err != nil || !authority.admits(active.Generation) {
-		return false
-	}
-	// Consuming the reserve leaves the earlier activation unusable.
-	return reserveErr == nil
-}
-
-func readRecordingAuthorityAt(dir int) (recordingSetupAuthority, error) {
-	file, err := privateFileAt(dir, setupAuthorityName, 0, false)
-	if err != nil {
-		return recordingSetupAuthority{}, err
-	}
-	defer file.Close()
-	var info unix.Stat_t
-	const limit = 16 << 10
-	if err := unix.Fstat(int(file.Fd()), &info); err != nil || int(info.Uid) != os.Geteuid() ||
-		info.Mode&0o7777 != 0o600 || info.Size > limit {
-		return recordingSetupAuthority{}, ErrPreparationMismatch
-	}
-	data, err := io.ReadAll(io.LimitReader(file, limit+1))
-	var authority recordingSetupAuthority
-	if err != nil || len(data) > limit || json.Unmarshal(data, &authority) != nil {
-		return recordingSetupAuthority{}, ErrPreparationMismatch
-	}
-	return authority, nil
-}
-
-func (a recordingSetupAuthority) admits(generation string) bool {
-	if !validStagedGeneration(a.Generation) || a.Generation != generation ||
-		a.Phase != "registered" || a.Epoch != "" || a.Observations != "" ||
-		(a.Binding == "") != (a.RegistrationRoot == "") {
-		return false
-	}
-	if a.Binding == "" {
-		return true
-	}
-	path := a.RegistrationRoot
-	return isHex(a.Binding, 32) && a.Binding == strings.ToLower(a.Binding) &&
-		filepath.IsAbs(path) && path != "/" && filepath.Clean(path) == path &&
-		strings.IndexFunc(path, unicode.IsControl) < 0
+	reserved, err := readActivationDocumentAt(dir, revocationPendingName)
+	return err == nil && reserved.Revoked && reserved.Generation == active.Generation
 }
 
 func readActivationAt(dir int, name string) (activation, error) {
@@ -382,10 +293,8 @@ func readActivationDocument(file *os.File) (activation, error) {
 	data, err := io.ReadAll(io.LimitReader(file, limit+1))
 	var current activation
 	if err != nil || len(data) > limit || json.Unmarshal(data, &current) != nil || !isHex(current.Generation, 16) ||
-		(current.Revoked && (current.Key != "" || current.Detailed || current.ActivatedAtMS != 0)) ||
-		(!current.Revoked && !isHex(current.Key, 32)) ||
-		(current.LegacyBinding != "" && (!current.Revoked || current.SetupManaged ||
-			!isHex(current.LegacyBinding, 32) || strings.ToLower(current.LegacyBinding) != current.LegacyBinding)) {
+		(current.Revoked && (current.Key != "" || current.ActivatedAtMS != 0)) ||
+		(!current.Revoked && !isHex(current.Key, 32)) {
 		return activation{}, errors.New("invalid visualizer activation")
 	}
 	return current, nil
@@ -470,7 +379,7 @@ func syncRoot(root string) error {
 // durably journals it. An exact retry keeps the original preparation and key.
 // Commit publishes it after the client integrations and cleanup schedule are
 // ready.
-func PrepareWithGeneration(ctx context.Context, root string, detailed bool, generation string) (Config, error) {
+func PrepareWithGeneration(ctx context.Context, root, generation string) (Config, error) {
 	if !validStagedGeneration(generation) {
 		return Config{}, errors.New("invalid visualizer activation generation")
 	}
@@ -492,7 +401,7 @@ func PrepareWithGeneration(ctx context.Context, root string, detailed bool, gene
 			return err
 		}
 		if prepared, err := readActivation(root, preparedName); err == nil {
-			if prepared.Generation != generation || prepared.Detailed != detailed {
+			if prepared.Generation != generation {
 				return ErrPreparationPending
 			}
 			config = prepared.config(root)
@@ -503,7 +412,7 @@ func PrepareWithGeneration(ctx context.Context, root string, detailed bool, gene
 		if err := resetInactiveData(root); err != nil {
 			return err
 		}
-		current, err := newActivation(generation, detailed)
+		current, err := newActivation(generation)
 		if err != nil {
 			return err
 		}
@@ -538,7 +447,7 @@ func Commit(ctx context.Context, config Config) error {
 		current, err := readActivationAt(dir, activationName)
 		if err == nil {
 			if current.config(root) == config {
-				if current.SetupManaged && !recordingAllowedAt(dir, current) {
+				if !recordingAllowedAt(dir, current) {
 					return ErrInactive
 				}
 				if err := reserveSetupRevocationAt(dir, current.Generation); err != nil {
@@ -563,14 +472,6 @@ func Commit(ctx context.Context, config Config) error {
 		}
 		if err := reserveSetupRevocationAt(dir, prepared.Generation); err != nil {
 			return err
-		}
-		reserved, err := readActivationDocumentAt(dir, revocationPendingName)
-		if err != nil {
-			return err
-		}
-		prepared.SetupManaged = prepared.SetupManaged || reserved.SetupManaged
-		if prepared.SetupManaged && !recordingAllowedAt(dir, prepared) {
-			return ErrInactive
 		}
 		prepared.ActivatedAtMS = time.Now().UnixMilli()
 		if err := writeActivation(root, preparedName, prepared); err != nil {

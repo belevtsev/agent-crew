@@ -110,7 +110,7 @@ func TestWireRejectionAndRecovery(t *testing.T) {
 func TestWireRejectsUnboundedAndTruncatedFrames(t *testing.T) {
 	for _, input := range []string{strings.Repeat("x", 128*1024) + "\n", initialize} {
 		var output bytes.Buffer
-		if err := Serve(strings.NewReader(input), &output); err == nil || output.Len() != 0 {
+		if err := ServeConfigured(strings.NewReader(input), &output, Options{}); err == nil || output.Len() != 0 {
 			t.Fatalf("want connection failure with no response, got error %v and %d output bytes", err, output.Len())
 		}
 	}

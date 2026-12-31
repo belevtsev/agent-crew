@@ -197,6 +197,9 @@ func TestAppViewBoundedPreservesSnapshotAndLargestSuffix(t *testing.T) {
 		bounded.Agents[1].Ordinal != 1 || len(bounded.Issues) != 1 {
 		t.Fatalf("truncation changed the full snapshot, recorded token total or cursor: %+v %+v", bounded.Session, bounded.Agents)
 	}
+	if encoded, err := json.Marshal(bounded.Activity); err != nil || bytes.Contains(encoded, []byte(`"text":`)) {
+		t.Errorf("activity carries message text: %v", err)
+	}
 	first := len(full.Activity) - len(bounded.Activity)
 	if first < 1 || bounded.Activity[0] != full.Activity[first] || bounded.Activity[len(bounded.Activity)-1].Sequence != "12000" {
 		t.Fatal("truncation did not preserve the original contiguous visible suffix")
@@ -263,7 +266,7 @@ func (sizeFixtureReader) Read(_ context.Context, id string, through *uint64) (re
 	}
 	if id == "session-too-large" {
 		for i := 0; i < 12000; i++ {
-			view.Snapshot.Issues = append(view.Snapshot.Issues, replay.Issue{Kind: replay.ConflictingStatus, AgentID: strings.Repeat("q", 64), From: uint64(i + 1), Through: uint64(i + 1)})
+			view.Snapshot.Issues = append(view.Snapshot.Issues, replay.Issue{Kind: replay.ConflictingRole, AgentID: strings.Repeat("q", 64), From: uint64(i + 1), Through: uint64(i + 1)})
 		}
 		return view, nil
 	}
@@ -277,7 +280,7 @@ func (sizeFixtureReader) Read(_ context.Context, id string, through *uint64) (re
 		case 12000:
 			item.Kind, item.Target = "handoff", "agent-b"
 		default:
-			item.Text = strings.Repeat("<&>", int(seq%83))
+			item.Parent = strings.Repeat("<&>", int(seq%83))
 		}
 		view.Activity = append(view.Activity, item)
 	}
@@ -314,16 +317,9 @@ func nativeHostFile(t *testing.T, reader *workflowReader, scenario string) strin
 		latest := viewFrom(latestRaw)
 		latest.Activity = latest.Activity[len(latest.Activity)-75:]
 		latest.ActivityTruncated = true
-		// Keep the rendered case metadata-only even though the Go sizing test uses escaped text.
-		for i := range latest.Activity {
-			latest.Activity[i].Text = ""
-		}
 		earlierCursor := uint64(12)
 		earlierRaw, _ := largeReader.Read(context.Background(), "session-A", &earlierCursor)
 		earlier := viewFrom(earlierRaw)
-		for i := range earlier.Activity {
-			earlier.Activity[i].Text = ""
-		}
 		small := views["10"]
 		small.Session.ID, small.Session.Through = "session-B", "10"
 		payload["bounded"] = map[string]any{"latest": latest, "earlier": earlier, "small": small}

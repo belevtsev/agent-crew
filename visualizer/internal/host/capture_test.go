@@ -61,7 +61,7 @@ func openCapture(t *testing.T, client recording.Client, name string, edits ...st
 // activate uses the calls of the Office switch.
 func activate(t *testing.T, root string) state.Config {
 	t.Helper()
-	config, err := state.PrepareWithGeneration(t.Context(), root, false, strings.Repeat("a1", 16))
+	config, err := state.PrepareWithGeneration(t.Context(), root, strings.Repeat("a1", 16))
 	if err == nil {
 		err = state.Commit(t.Context(), config)
 	}
@@ -157,7 +157,7 @@ func (c *capture) send(event map[string]any) {
 	if err != nil {
 		c.t.Fatal(err)
 	}
-	in, candidate, err := decodeObservation(c.client, strings.NewReader(string(raw)), PluginClaudeBeginTool, pluginClaudeBeginServer, c.transcript)
+	in, candidate, err := decodeObservation(c.client, strings.NewReader(string(raw)), c.transcript)
 	if errors.Is(err, ErrIgnored) {
 		return
 	}

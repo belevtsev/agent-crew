@@ -38,7 +38,7 @@ The script verifies the SHA-256 digest of its versioned `agent-crew.tar.gz` befo
 
 An older installer can downgrade a newer installation without warning. Before applying it to an existing profile, compare its `--version` with the version you previously installed.
 
-To update a standalone installation, run the install command above with the v2.3.0 installer and the same targets and options. One [rollback](#backups-and-recovery) then returns you to the version you had. If the installer reports an installation from before v2.0.0, run the [v2.2.2 installer](https://github.com/belevtsev/agent-crew/releases/tag/v2.2.2) first and follow its instructions. For a Codex plugin, see [Codex release marketplace](#codex-release-marketplace).
+To update a standalone installation, run the install command above with the v2.3.0 installer and the same targets and options. One [rollback](#backups-and-recovery) then returns you to the version you had. For a Codex plugin, see [Codex release marketplace](#codex-release-marketplace).
 
 ### Diagnose a local setup
 
@@ -238,7 +238,7 @@ sh "$roles_dir/install.sh" --target codex --roles-only --bundle "$roles_dir/agen
 
 ### Replace or remove the plugin
 
-If the installed plugin includes an office, decide whether to keep its recordings. To delete them, [turn visualization off and confirm cleanup](visualizer.md#turn-off-visualization) before replacing, disabling, or uninstalling the plugin. Do this before going back to an earlier build too, because an earlier build can record without pausing. Repeat for each client you are changing. Keep the old marketplace folder or its original source, and save any installer and bundle that supplied its native Codex roles.
+If the installed plugin includes an office, decide whether to keep its recordings. To delete them, [turn visualization off and confirm cleanup](visualizer.md#turn-off-visualization) before replacing, disabling, or uninstalling the plugin. Repeat for each client you are changing. Keep the old marketplace folder or its original source, and save any installer and bundle that supplied its native Codex roles.
 
 If you updated native Codex roles and want to return to the previous plugin, restore the previous role setup before removing the current plugin or marketplace. Use the role installer from the build you are undoing. Set `roles_dir` to that build's role installer directory and use the same Codex profile and installer state directory as the upgrade.
 
@@ -276,7 +276,7 @@ If you already uninstalled with recording on, saved recordings expire after 30 d
 "$HOME/.local/state/agent-crew-office/<client>/crew" disable --client <client> --delete-recordings
 ```
 
-A copy left by an earlier build does not know this command. Install the current plugin again, then turn recording off. If the job stays loaded after its files are gone, stop it with `launchctl bootout gui/$(id -u)/com.belevtsev.agent-crew.office.<client>`. See [After uninstalling the plugin](visualizer.md#after-uninstalling-the-plugin).
+If the job stays loaded after its files are gone, stop it with `launchctl bootout gui/$(id -u)/com.belevtsev.agent-crew.office.<client>`. See [After uninstalling the plugin](visualizer.md#after-uninstalling-the-plugin).
 
 ## Install from a local marketplace
 

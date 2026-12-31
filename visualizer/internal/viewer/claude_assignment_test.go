@@ -22,10 +22,10 @@ func TestViewerRecordsForegroundClaudeAssignmentAndCompletion(t *testing.T) {
 		child   = "a71d28542588ac6bf"
 	)
 	for _, tc := range []struct {
-		name, caller, tool string
+		name, caller string
 	}{
-		{"session", "", "Agent"},
-		{"named", caller, "Task"},
+		{"session", ""},
+		{"named", caller},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			ctx := context.Background()
@@ -54,7 +54,7 @@ func TestViewerRecordsForegroundClaudeAssignmentAndCompletion(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
-				input, receipt, err := host.DecodeObservation(recording.Claude, strings.NewReader(string(raw)))
+				input, receipt, err := host.DecodePluginObservation(recording.Claude, strings.NewReader(string(raw)))
 				if err != nil || receipt != nil {
 					t.Fatalf("could not decode %s: %v", event, err)
 				}
@@ -80,7 +80,7 @@ func TestViewerRecordsForegroundClaudeAssignmentAndCompletion(t *testing.T) {
 
 			fields := func() map[string]any {
 				return map[string]any{
-					"tool_name": tc.tool, "tool_use_id": "toolu_foreground", "prompt_id": "foreground-prompt",
+					"tool_name": "Agent", "tool_use_id": "toolu_foreground", "prompt_id": "foreground-prompt",
 					"tool_input": map[string]any{"prompt": "Inspect viewport. /tmp/PRIVATE_ASSIGNMENT_PATH", "subagent_type": "lookup"},
 				}
 			}
@@ -112,7 +112,7 @@ func TestViewerRecordsForegroundClaudeAssignmentAndCompletion(t *testing.T) {
 
 			initial, _ := read("")
 			for _, a := range initial.Activity {
-				if a.Kind == string(recording.Dispatch) || a.Kind == string(recording.Complete) || a.Text != "" {
+				if a.Kind == string(recording.Dispatch) || a.Kind == string(recording.Complete) {
 					t.Fatalf("unidentified recipient produced an assignment or result: %+v", a)
 				}
 			}
@@ -167,10 +167,7 @@ WHEN NEW.kind = 'complete' BEGIN SELECT RAISE(ABORT, 'fixture failure'); END`); 
 				completion.Sequence != view.Through || !assignment.At.Equal(completion.At) {
 				t.Fatalf("observations did not retain a single delivery's order and timestamp: %+v, %+v", assignment, completion)
 			}
-			if assignment.Text != "" || completion.Text != "" {
-				t.Fatalf("assignment text = %q, completion text = %q", assignment.Text, completion.Text)
-			}
-			for _, hidden := range []string{"Inspect viewport", "Viewport passed", "PRIVATE_ASSIGNMENT_PATH", "PRIVATE_RESULT_VALUE", child, caller, "toolu_foreground"} {
+			for _, hidden := range []string{`"text"`, "Inspect viewport", "Viewport passed", "PRIVATE_ASSIGNMENT_PATH", "PRIVATE_RESULT_VALUE", child, caller, "toolu_foreground"} {
 				if strings.Contains(raw, hidden) {
 					t.Fatalf("private hook data reached the viewer: %q", hidden)
 				}

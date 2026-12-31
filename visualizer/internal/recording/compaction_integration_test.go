@@ -18,7 +18,7 @@ import (
 // activate uses the calls of the Office switch.
 func activate(t *testing.T, root string) state.Config {
 	t.Helper()
-	config, err := state.PrepareWithGeneration(t.Context(), root, false, strings.Repeat("a1", 16))
+	config, err := state.PrepareWithGeneration(t.Context(), root, strings.Repeat("a1", 16))
 	if err == nil {
 		err = state.Commit(t.Context(), config)
 	}
@@ -47,7 +47,7 @@ func TestNativeCompactionPreservesRecordingWithoutAuthorizingEnrollment(t *testi
 		if err != nil {
 			t.Fatal(err)
 		}
-		input, err := host.Decode(recording.Claude, strings.NewReader(string(payload)))
+		input, _, err := host.DecodePluginObservation(recording.Claude, strings.NewReader(string(payload)))
 		if err != nil {
 			t.Fatalf("decode %s: %v", event, err)
 		}
@@ -123,7 +123,7 @@ func TestNativeCompactionAloneDoesNotCreateAdmissionStorage(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer store.Close()
-	input, err := host.Decode(recording.Claude, strings.NewReader(`{"hook_event_name":"SessionStart","source":"compact","session_id":"never-recorded"}`))
+	input, _, err := host.DecodePluginObservation(recording.Claude, strings.NewReader(`{"hook_event_name":"SessionStart","source":"compact","session_id":"never-recorded"}`))
 	if err != nil {
 		t.Fatal(err)
 	}

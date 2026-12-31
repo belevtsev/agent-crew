@@ -6,32 +6,11 @@ import (
 	"math/big"
 )
 
-// The table is added only when the first report is recorded. Its parent
-// supplies replay ordering and cascades session expiry to the token count.
-const modelUsageTable = `
-CREATE TABLE IF NOT EXISTS model_usage (
-    session_id TEXT NOT NULL,
-    sequence INTEGER NOT NULL,
-    tokens INTEGER NOT NULL CHECK (tokens >= 0),
-    PRIMARY KEY (session_id, sequence),
-    FOREIGN KEY (session_id, sequence) REFERENCES activity(session_id, sequence) ON DELETE CASCADE
-) WITHOUT ROWID`
-
 func appendModelUsage(ctx context.Context, tx *sql.Tx, session string, sequence uint64, tokens int64) error {
-	if err := execute(ctx, tx, modelUsageTable); err != nil {
-		return err
-	}
 	return execute(ctx, tx, "INSERT INTO model_usage (session_id, sequence, tokens) VALUES (?, ?, ?)", session, sequence, tokens)
 }
 
 func readModelUsage(ctx context.Context, tx *sql.Tx, session string, cursor uint64) (string, error) {
-	var present bool
-	if err := tx.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM sqlite_schema WHERE type='table' AND name='model_usage')`).Scan(&present); err != nil {
-		return "", databaseError(ctx, "cannot check model usage storage")
-	}
-	if !present {
-		return "", nil
-	}
 	rows, err := tx.QueryContext(ctx, "SELECT tokens FROM model_usage WHERE session_id=? AND sequence<=?", session, cursor)
 	if err != nil {
 		return "", databaseError(ctx, "cannot load recorded model usage")

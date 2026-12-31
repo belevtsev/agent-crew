@@ -15,9 +15,8 @@ import (
 // Status reports whether the client accepts new observations. When recording
 // is off, CleanupConfirmed also reports whether teardown has finished.
 type Status struct {
-	Enabled              bool `json:"enabled"`
-	CleanupConfirmed     bool `json:"cleanup_confirmed"`
-	PlanTitlesAuthorized bool `json:"plan_titles_authorized"`
+	Enabled          bool `json:"enabled"`
+	CleanupConfirmed bool `json:"cleanup_confirmed"`
 
 	Recording Recording `json:"recording"`
 	Reason    Reason    `json:"reason"`
@@ -137,17 +136,21 @@ func (s *Service) Status(ctx context.Context) (Status, error) {
 	if journal.Generation == "" {
 		return unknownStatus(state.CheckRecoverableOfficeActivation(ctx, cfg))
 	}
-	if journal.Generation != cfg.Generation || cfg.Detailed {
+	if journal.Generation != cfg.Generation {
 		return unknownStatus(errors.New("could not confirm the Agent Crew recording generation"))
 	}
 	if journal.Stopping {
 		return Status{Recording: Stopping}, nil
 	}
+	ahead, err := recording.ClockAhead(ctx, s.root, cfg.Generation, s.now())
+	if errors.Is(err, recording.ErrUnsupportedDatabase) {
+		return unknownStatus(err)
+	}
 	if reason := s.consent(cfg.Generation); reason != "" {
 		return Status{Recording: Paused, Reason: reason}, nil
 	}
-	status := Status{Enabled: true, CleanupConfirmed: true, PlanTitlesAuthorized: journal.PlanTitles, Recording: On}
-	if ahead, err := recording.ClockAhead(ctx, s.root, cfg.Generation, s.now()); err == nil && ahead > clockTolerance {
+	status := Status{Enabled: true, CleanupConfirmed: true, Recording: On}
+	if err == nil && ahead > clockTolerance {
 		status.Reason = ReasonClock
 	}
 	return status, nil

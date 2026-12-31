@@ -35,9 +35,9 @@ func fixture(t *testing.T, event string, fields map[string]any) string {
 
 func checkInput(t *testing.T, client recording.Client, raw string, want recording.Input) {
 	t.Helper()
-	got, err := Decode(client, strings.NewReader(raw))
-	if err != nil {
-		t.Fatal(err)
+	got, candidate, err := DecodePluginObservation(client, strings.NewReader(raw))
+	if err != nil || candidate != nil {
+		t.Fatalf("candidate present = %t, error = %v, want recording input", candidate != nil, err)
 	}
 	want.Client, want.Session = client, session
 	if want.Kind == recording.Enroll {
@@ -50,8 +50,8 @@ func checkInput(t *testing.T, client recording.Client, raw string, want recordin
 
 func checkIgnored(t *testing.T, client recording.Client, raw string) {
 	t.Helper()
-	got, err := Decode(client, strings.NewReader(raw))
-	if !errors.Is(err, ErrIgnored) || !reflect.DeepEqual(got, recording.Input{}) {
+	got, candidate, err := DecodePluginObservation(client, strings.NewReader(raw))
+	if !errors.Is(err, ErrIgnored) || candidate != nil || !reflect.DeepEqual(got, recording.Input{}) {
 		t.Fatalf("input = %+v, error = %v, want empty input and ignored event", got, err)
 	}
 }
@@ -107,8 +107,8 @@ func TestDecodeCodexEnrollment(t *testing.T) {
 			raw := fixture(t, tc.event, fields)
 			switch tc.want {
 			case recording.Enroll:
-				got, err := Decode(recording.Codex, strings.NewReader(raw))
-				if !errors.Is(err, ErrUnverifiedEnrollment) || !reflect.DeepEqual(got, recording.Input{}) {
+				got, candidate, err := DecodePluginObservation(recording.Codex, strings.NewReader(raw))
+				if err != nil || candidate == nil || !reflect.DeepEqual(got, recording.Input{}) {
 					t.Fatalf("input = %+v, error = %v, want empty input and unverified Codex enrollment candidate", got, err)
 				}
 			case recording.Tool:
@@ -141,7 +141,7 @@ func TestDecodeSessionStartSources(t *testing.T) {
 					fields["source"] = tc.source
 				}
 				raw := fixture(t, "SessionStart", fields)
-				got, candidate, err := DecodeObservation(client, strings.NewReader(raw))
+				got, candidate, err := DecodePluginObservation(client, strings.NewReader(raw))
 				want := recording.Input{Client: client, Session: session, Kind: tc.want}
 				if client == recording.Claude && tc.source == "clear" {
 					want.Kind = recording.Startup
@@ -229,7 +229,7 @@ func TestDecodeEnvelopeBounds(t *testing.T) {
 		{"reader failure", failingReader{}, ErrMalformed},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			got, err := Decode(recording.Codex, tc.input)
+			got, _, err := DecodePluginObservation(recording.Codex, tc.input)
 			if !errors.Is(err, tc.want) || !reflect.DeepEqual(got, recording.Input{}) {
 				t.Fatalf("input = %+v, error = %v, want empty input and %v", got, err, tc.want)
 			}
@@ -264,7 +264,7 @@ func TestDecodeKeepsNoVisibleText(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			tc.fields["tool_use_id"], tc.fields["reasoning"], tc.fields["private_instructions"] = "call", "hidden details", "hidden details"
-			got, err := Decode(tc.client, strings.NewReader(fixture(t, tc.event, tc.fields)))
+			got, _, err := DecodePluginObservation(tc.client, strings.NewReader(fixture(t, tc.event, tc.fields)))
 			if tc.ignored != errors.Is(err, ErrIgnored) || !tc.ignored && err != nil {
 				t.Fatalf("decode error = %v, want ignored %t", err, tc.ignored)
 			}
@@ -305,7 +305,7 @@ func TestDecodeCodexEnrollmentCandidate(t *testing.T) {
 				fields[key] = value
 			}
 			raw := fixture(t, "PostToolUse", fields)
-			in, candidate, err := DecodeObservation(recording.Codex, strings.NewReader(raw))
+			in, candidate, err := DecodePluginObservation(recording.Codex, strings.NewReader(raw))
 			wantError := error(ErrIgnored)
 			if tc.want != nil {
 				wantError = nil

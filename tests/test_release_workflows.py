@@ -451,20 +451,12 @@ gh() {
         writes = [call for call in calls if call.startswith(("--method ", "upload"))]
         return result, calls, writes
 
-    def test_new_release_notes_tell_users_how_to_replace_retired_skills(self):
+    def test_new_release_notes_have_no_sections_and_name_the_predecessor(self):
         result, _, writes = self.publish(self.previous, new=True)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertEqual(len(writes), 2)
         notes = (self.root / "created").read_text()
-        _, heading, upgrade = notes.partition("\n## Upgrading from v2.3.0 or earlier\n")
-        self.assertTrue(heading, notes)
-        for name in ("coding-team", "coding-teams", "team-audit", "archify", "test-first", "clarify"):
-            self.assertIn(f"`{name}`", upgrade)
-        # Keep this equal to the line under "Use the team by default" in the installation guide.
-        self.assertIn("\n```markdown\nIn the main session, use the Agent Crew skill for any change to behavior. "
-                      "Specialists follow their assignment and do not start it again.\n```\n", upgrade)
-        self.assertIn("\nAgent Crew can now start by itself for an audit or a requirements interview. "
-                      "Before, `team-audit` and `clarify` ran only when you asked for them.\n", upgrade)
+        self.assertNotRegex(notes, r"(?m)^## ")
         # A later attempt reads the predecessor from exactly this line.
         self.assertEqual([line for line in notes.splitlines() if line.startswith("Previous release ")],
                          [self.candidate["body"]])

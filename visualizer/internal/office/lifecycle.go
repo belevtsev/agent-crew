@@ -20,8 +20,10 @@ import (
 )
 
 const (
-	journalName     = "cleanup.generation"
-	workerName      = "crew"
+	journalName = "cleanup.generation"
+	workerName  = "crew"
+	// Every journal ends with the evidence that the user agreed to save plan
+	// titles. A journal without it is refused.
 	planTitleSuffix = "\nplan-titles-v1"
 )
 
@@ -30,7 +32,6 @@ var errUnexpectedFile = errors.New("Agent Crew cleanup path occupied by an unexp
 type lifecycleJournal struct {
 	Generation string
 	Stopping   bool
-	PlanTitles bool
 }
 
 func newNativeJob(cfg schedule.Config) (cleanupJob, error) { return schedule.New(cfg) }
@@ -179,9 +180,6 @@ func (s *Service) enable(ctx context.Context, journal lifecycleJournal, current 
 			return errors.New("could not create an Agent Crew recording generation")
 		}
 		journal.Generation = hex.EncodeToString(generation[:])
-		// Only a newly allocated generation opts into saving confirmed
-		// coordinator plan titles. Repeating enable keeps the old consent.
-		journal.PlanTitles = true
 		if err := s.saveJournal(journal); err != nil {
 			return err
 		}
@@ -191,12 +189,12 @@ func (s *Service) enable(ctx context.Context, journal lifecycleJournal, current 
 		if err := state.ReconcileOfficePreparation(ctx, s.root, journal.Generation, false); err != nil {
 			return err
 		}
-		cfg, err = state.PrepareWithGeneration(ctx, s.root, false, journal.Generation)
+		cfg, err = state.PrepareWithGeneration(ctx, s.root, journal.Generation)
 	}
 	if err != nil {
 		return err
 	}
-	if cfg.Generation != journal.Generation || cfg.Detailed {
+	if cfg.Generation != journal.Generation {
 		return errors.New("could not confirm the Agent Crew recording generation")
 	}
 	if err := s.installWorker(); err != nil {
@@ -366,7 +364,7 @@ func (s *Service) cleanupEvidence(ctx context.Context, generation string, repair
 	}
 	for _, slot := range []state.LifecycleEvidence{
 		observed.Active, observed.Prepared, observed.Provisional, observed.RevocationReserve,
-		observed.DeferredRevocation, observed.CaptureStage, observed.ReservationStage,
+		observed.DeferredRevocation, observed.ReservationStage,
 	} {
 		if slot.Present() && (slot.Generation != generation || slot.Err != nil) {
 			return observed, errors.Join(errors.New("could not confirm the Agent Crew recording generation to remove"), slot.Err)
@@ -505,12 +503,12 @@ func (s *Service) journal() (lifecycleJournal, error) {
 		return lifecycleJournal{}, errors.New("Agent Crew cleanup record is not private to this user")
 	}
 	raw, err := io.ReadAll(io.LimitReader(file, 42+int64(len(planTitleSuffix))))
-	record, planTitles := strings.CutSuffix(string(raw), planTitleSuffix)
+	record, consented := strings.CutSuffix(string(raw), planTitleSuffix)
 	intent, generation, ok := strings.Cut(record, "\n")
-	if err != nil || !ok || (intent != "active" && intent != "stopping") || !validGeneration(generation) {
+	if err != nil || !consented || !ok || (intent != "active" && intent != "stopping") || !validGeneration(generation) {
 		return lifecycleJournal{}, errors.New("could not verify the Agent Crew cleanup record")
 	}
-	return lifecycleJournal{Generation: generation, Stopping: intent == "stopping", PlanTitles: planTitles}, nil
+	return lifecycleJournal{Generation: generation, Stopping: intent == "stopping"}, nil
 }
 
 func (s *Service) saveJournal(journal lifecycleJournal) error {
@@ -518,10 +516,7 @@ func (s *Service) saveJournal(journal lifecycleJournal) error {
 	if journal.Stopping {
 		intent = "stopping"
 	}
-	record := intent + "\n" + journal.Generation
-	if journal.PlanTitles {
-		record += planTitleSuffix
-	}
+	record := intent + "\n" + journal.Generation + planTitleSuffix
 	if err := s.publishPrivateFile(journalName, 0o600, strings.NewReader(record)); err != nil {
 		return fmt.Errorf("could not save the Agent Crew cleanup record: %w", err)
 	}

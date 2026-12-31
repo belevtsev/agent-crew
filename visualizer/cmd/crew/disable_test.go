@@ -34,7 +34,7 @@ func TestDisableFromTheLeftoverWorker(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			writeOfficeFixture(t, root, "cleanup.generation", "active\n"+cfg.Generation)
+			writeActiveJournal(t, root, cfg.Generation)
 			// The plugin is gone. Only the hourly job's program is left.
 			program, err := os.ReadFile(crew)
 			if err != nil {

@@ -1,18 +1,14 @@
 package recording
 
 import (
+	"bytes"
 	"context"
 	"database/sql"
 	"errors"
-	"net/url"
-	"os"
-	"path/filepath"
+	"fmt"
 	"reflect"
-	"strings"
 	"testing"
 	"time"
-
-	"github.com/belevtsev/agent-crew/visualizer/internal/state"
 )
 
 func TestClaudeStartupRetriesDoNotExtendEligibilityAndResumeRevokesReceipt(t *testing.T) {
@@ -54,53 +50,63 @@ func TestClaudeStartupRetriesDoNotExtendEligibilityAndResumeRevokesReceipt(t *te
 	}
 }
 
-func TestV1MigrationPreservesRecordingsAndDiscardsLegacyAdmissionIdentities(t *testing.T) {
-	const legacySchema = `
-CREATE TABLE admissions (id TEXT PRIMARY KEY, pending_until INTEGER NOT NULL) WITHOUT ROWID;
-CREATE TABLE receipts (token TEXT PRIMARY KEY, session_id TEXT NOT NULL REFERENCES admissions(id), turn_id TEXT NOT NULL, call_id TEXT NOT NULL, expires_at INTEGER NOT NULL) WITHOUT ROWID;
-CREATE INDEX receipts_by_session ON receipts(session_id);
-CREATE TABLE sessions (id TEXT PRIMARY KEY REFERENCES admissions(id), project TEXT NOT NULL, client TEXT NOT NULL, started_at INTEGER NOT NULL, last_activity INTEGER NOT NULL, through INTEGER NOT NULL, ended INTEGER NOT NULL) WITHOUT ROWID;
-CREATE INDEX sessions_by_activity ON sessions(last_activity, id);
-CREATE TABLE activity (session_id TEXT NOT NULL REFERENCES sessions(id) ON DELETE CASCADE, sequence INTEGER NOT NULL, source TEXT NOT NULL, at INTEGER NOT NULL, kind TEXT NOT NULL, actor TEXT NOT NULL, parent TEXT NOT NULL, target TEXT NOT NULL, role TEXT NOT NULL, tool TEXT NOT NULL, tool_phase TEXT NOT NULL, text TEXT NOT NULL, PRIMARY KEY(session_id, sequence), UNIQUE(session_id, source)) WITHOUT ROWID;
-PRAGMA user_version=1;
-`
-	s, config := setup(t)
-	ctx := context.Background()
-	path := filepath.Join(config.Root, state.DatabaseName)
-	if err := os.WriteFile(path, nil, 0o600); err != nil {
-		t.Fatal(err)
+func TestOtherDatabaseVersionsAreRefusedUnchanged(t *testing.T) {
+	// Version 0 with tables is not a new database.
+	for _, version := range []int{0, 1, 2, 99} {
+		t.Run(fmt.Sprint("version ", version), func(t *testing.T) {
+			s, config := setup(t)
+			ctx := context.Background()
+			id := enroll(t, s, privateSession)
+			if err := s.operation(ctx, false, func(ctx context.Context, db *sql.DB, _ [32]byte) error {
+				_, err := db.ExecContext(ctx, fmt.Sprint("PRAGMA user_version=", version))
+				return err
+			}); err != nil {
+				t.Fatal(err)
+			}
+			before := databaseBytes(t, config)
+			for _, operation := range []struct {
+				name string
+				run  func() error
+			}{
+				{"startup", func() error { return observeErr(s, Input{Client: Claude, Session: "claude"}, Startup) }},
+				{"list", func() error { _, err := s.List(ctx); return err }},
+				{"read", func() error { _, err := s.Read(ctx, id, nil); return err }},
+				{"count", func() error { _, err := SessionCount(ctx, config.Root, config.Generation); return err }},
+				{"clock", func() error { _, err := ClockAhead(ctx, config.Root, config.Generation, syntheticTime); return err }},
+				{"maintain", func() error {
+					return MaintainGenerationWithClock(ctx, config.Root, config.Generation, func() time.Time { return syntheticTime.Add(31 * 24 * time.Hour) })
+				}},
+			} {
+				if err := operation.run(); !errors.Is(err, ErrUnsupportedDatabase) {
+					t.Errorf("%s = %v, want %v", operation.name, err, ErrUnsupportedDatabase)
+				}
+				if !bytes.Equal(before, databaseBytes(t, config)) {
+					t.Fatalf("%s changed the database", operation.name)
+				}
+			}
+		})
 	}
-	dsn := url.URL{Scheme: "file", Path: path, RawQuery: "mode=rw&_pragma=foreign_keys(ON)"}
-	db, err := sql.Open("sqlite", dsn.String())
+}
+
+func TestStartupCreatesTheWholeDatabaseWithoutText(t *testing.T) {
+	s, _ := setup(t)
+	observe(t, s, Input{Client: Claude, Session: "claude"}, Startup)
+	var tables, columns string
+	err := s.operation(context.Background(), false, func(ctx context.Context, db *sql.DB, _ [32]byte) error {
+		return errors.Join(
+			db.QueryRowContext(ctx, "SELECT group_concat(name, ' ') FROM (SELECT name FROM sqlite_schema WHERE type='table' ORDER BY name)").Scan(&tables),
+			db.QueryRowContext(ctx, "SELECT group_concat(name, ' ') FROM pragma_table_info('activity')").Scan(&columns),
+		)
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { _ = db.Close() })
-	exec := func(statement string, parameters ...any) {
-		t.Helper()
-		if _, err := db.ExecContext(ctx, statement, parameters...); err != nil {
-			t.Fatal(err)
-		}
+	if want := "activity admissions agent_settings model_usage office_agent_links office_calls office_plan_receipts office_plans receipts recording_clock sessions"; tables != want {
+		t.Errorf("tables = %s, want %s", tables, want)
 	}
-	exec(legacySchema)
-	const retiredAdmission = "LEGACY_UNENROLLED_CANARY_8764"
-	const retiredReceipt = "LEGACY_RECEIPT_CANARY_4035"
-	id := strings.Repeat("1", identityLength)
-	at := s.now().UnixNano()
-	exec("INSERT INTO admissions VALUES (?,0),(?,?)", id, retiredAdmission, at+int64(time.Hour))
-	exec("INSERT INTO receipts VALUES (?,?,'one','two',?)", retiredReceipt, retiredAdmission, at+int64(time.Minute))
-	exec("INSERT INTO sessions VALUES (?,'old_project','codex',?,?,1,0)", id, at, at)
-	exec("INSERT INTO activity VALUES (?,1,'enroll',?,'enroll','','','','','','','')", id, at)
-	if err := db.Close(); err != nil {
-		t.Fatal(err)
+	if want := "session_id sequence source at kind actor parent target role tool tool_phase"; columns != want {
+		t.Errorf("activity columns = %s, want %s", columns, want)
 	}
-	if got := read(t, s, id, nil); got.Through != 1 || len(got.Activity) != 1 {
-		t.Fatalf("legacy recording disappeared or lost activity after migration: %+v", got)
-	}
-	if got := admissionCount(t, s); got != 0 {
-		t.Fatalf("migration kept %d legacy admission markers", got)
-	}
-	assertFilesExclude(t, config.Root, retiredAdmission, retiredReceipt)
 }
 
 func TestMalformedProjectClaimCannotConsumeEnrollment(t *testing.T) {
@@ -151,7 +157,7 @@ func TestResumeClosureAdvancesCursorWithoutChangingHistoricalView(t *testing.T) 
 		t.Fatalf("latest after resume = through %d, ended %t, activity count %d", latest.Through, latest.Session.Ended, len(latest.Activity))
 	}
 	closure := latest.Activity[cursor]
-	if closure.Kind != string(Resume) || closure.Sequence != cursor+1 || !closure.At.Equal(closureTime) || closure.Tool != "" || closure.Text != "" {
+	if closure.Kind != string(Resume) || closure.Sequence != cursor+1 || !closure.At.Equal(closureTime) || closure.Tool != "" {
 		t.Fatalf("sequenced native resume closure = %+v", closure)
 	}
 	if rows := list(t, s); len(rows) != 1 || rows[0] != latest.Session || !latest.Session.LastActivity.Equal(lastAccepted) {

@@ -11,8 +11,8 @@ import (
 
 func TestDecodeClaudeEnrollment(t *testing.T) {
 	const (
-		pluginTool   = "mcp__plugin_agent-crew-visualizer_agent_crew__begin"
-		pluginServer = "plugin:agent-crew-visualizer:agent_crew"
+		pluginTool   = "mcp__plugin_agent-crew_agent_crew__begin"
+		pluginServer = "plugin:agent-crew:agent_crew"
 		receiptToken = codexFixtureToken
 		callID       = "toolu_synthetic"
 	)
@@ -34,7 +34,7 @@ func TestDecodeClaudeEnrollment(t *testing.T) {
 		{name: "same-name plugin static marker", fields: map[string]any{"tool_response": textResult(BeginReceipt)}},
 		{name: "malformed receipt", fields: map[string]any{"tool_response": textResult(BeginReceipt + ":malformed")}},
 		{name: "unrecognized receipt shape", fields: map[string]any{"tool_response": receipt}},
-		{name: "legacy user server", fields: map[string]any{"tool_name": "mcp__agent_crew__begin", "mcp_server": provenance("agent_crew", "user"), "tool_response": textResult(BeginReceipt)}},
+		{name: "user server", fields: map[string]any{"tool_name": "mcp__agent_crew__begin", "mcp_server": provenance("agent_crew", "user"), "tool_response": textResult(BeginReceipt)}},
 		{name: "project server with claimed namespace", fields: map[string]any{"mcp_server": provenance(pluginServer, "project")}},
 		{name: "local server with claimed namespace", fields: map[string]any{"mcp_server": provenance(pluginServer, "local")}},
 		{name: "user server with claimed namespace", fields: map[string]any{"mcp_server": provenance(pluginServer, "user")}},
@@ -72,13 +72,9 @@ func TestDecodeClaudeEnrollment(t *testing.T) {
 			}
 			turn, _ := fields["prompt_id"].(string)
 			want := &EnrollmentCandidate{Session: session, Project: project, Turn: turn, Call: callID, Receipt: receiptToken}
-			in, candidate, err := DecodeObservation(recording.Claude, strings.NewReader(raw))
+			in, candidate, err := DecodePluginObservation(recording.Claude, strings.NewReader(raw))
 			if !reflect.DeepEqual(in, recording.Input{}) || !reflect.DeepEqual(candidate, want) || err != nil {
 				t.Fatalf("input = %+v, candidate present = %t, error = %v, want empty input and a candidate", in, candidate != nil, err)
-			}
-			in, err = Decode(recording.Claude, strings.NewReader(raw))
-			if !reflect.DeepEqual(in, recording.Input{}) || !errors.Is(err, ErrUnverifiedEnrollment) {
-				t.Fatalf("input = %+v, error = %v, want empty input and unverified enrollment", in, err)
 			}
 		})
 	}

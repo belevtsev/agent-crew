@@ -51,7 +51,6 @@ CREATE TABLE activity (
     role TEXT NOT NULL,
     tool TEXT NOT NULL,
     tool_phase TEXT NOT NULL,
-    text TEXT NOT NULL,
     PRIMARY KEY (session_id, sequence),
     UNIQUE (session_id, source)
 ) WITHOUT ROWID;
@@ -60,7 +59,63 @@ CREATE TABLE recording_clock (
     latest INTEGER NOT NULL
 );
 INSERT INTO recording_clock VALUES (1, 0);
-PRAGMA user_version = 2;
+CREATE TABLE office_plans (
+    session_id TEXT NOT NULL,
+    sequence INTEGER NOT NULL,
+    revision INTEGER NOT NULL,
+    body TEXT NOT NULL,
+    PRIMARY KEY (session_id, sequence),
+    UNIQUE (session_id, revision),
+    FOREIGN KEY (session_id, sequence) REFERENCES activity(session_id, sequence) ON DELETE CASCADE
+) WITHOUT ROWID;
+CREATE TABLE office_plan_receipts (
+    token TEXT PRIMARY KEY,
+    session_id TEXT NOT NULL REFERENCES sessions(id) ON DELETE CASCADE,
+    turn_id TEXT NOT NULL,
+    call_id TEXT NOT NULL,
+    digest TEXT NOT NULL,
+    expires_at INTEGER NOT NULL,
+    UNIQUE (session_id, turn_id, call_id)
+) WITHOUT ROWID;
+-- Current Codex models report a spawned child's task path instead of its
+-- thread ID. This table joins both sides by a keyed hash of that path.
+CREATE TABLE office_agent_links (
+    session_id TEXT NOT NULL,
+    sequence INTEGER NOT NULL,
+    side TEXT NOT NULL CHECK (side IN ('dispatch', 'start')),
+    alias TEXT NOT NULL,
+    fallback INTEGER NOT NULL,
+    PRIMARY KEY (session_id, sequence),
+    FOREIGN KEY (session_id, sequence) REFERENCES activity(session_id, sequence) ON DELETE CASCADE
+) WITHOUT ROWID;
+-- A Claude MCP server keeps the session ID it started with, while /clear and
+-- --continue give its calls another one. The hook that runs before each call
+-- knows the current session. This table keeps keyed identities only.
+CREATE TABLE office_calls (
+    call_id TEXT PRIMARY KEY,
+    session_id TEXT NOT NULL,
+    expires_at INTEGER NOT NULL
+) WITHOUT ROWID;
+-- Activity supplies the replay position. The pseudonymous actor is kept here
+-- because model usage activity has no actor.
+CREATE TABLE agent_settings (
+    session_id TEXT NOT NULL,
+    sequence INTEGER NOT NULL,
+    actor TEXT NOT NULL,
+    model TEXT NOT NULL,
+    effort TEXT NOT NULL,
+    model_reported INTEGER NOT NULL,
+    PRIMARY KEY (session_id, sequence),
+    FOREIGN KEY (session_id, sequence) REFERENCES activity(session_id, sequence) ON DELETE CASCADE
+) WITHOUT ROWID;
+CREATE TABLE model_usage (
+    session_id TEXT NOT NULL,
+    sequence INTEGER NOT NULL,
+    tokens INTEGER NOT NULL CHECK (tokens >= 0),
+    PRIMARY KEY (session_id, sequence),
+    FOREIGN KEY (session_id, sequence) REFERENCES activity(session_id, sequence) ON DELETE CASCADE
+) WITHOUT ROWID;
+PRAGMA user_version = 3;
 `
 
 var errStoreClosed = errors.New("recording store is closed")
@@ -158,26 +213,34 @@ func openDatabase(ctx context.Context, root string, create bool) (*sql.DB, error
 }
 
 func initialize(ctx context.Context, db *sql.DB) error {
-	var version int
-	if err := db.QueryRowContext(ctx, "PRAGMA user_version").Scan(&version); err != nil {
-		return databaseError(ctx, "cannot read recording database version")
+	created, err := databaseCreated(ctx, db)
+	if err != nil || created {
+		return err
 	}
-	switch version {
-	case 0:
-		return transact(ctx, db, func(tx *sql.Tx) error {
-			_, err := tx.ExecContext(ctx, schema)
-			if err != nil {
-				return databaseError(ctx, "cannot initialize recording database schema")
-			}
-			return nil
-		})
-	case 1:
-		return upgradeV1(ctx, db)
-	case 2:
+	return transact(ctx, db, func(tx *sql.Tx) error {
+		if _, err := tx.ExecContext(ctx, schema); err != nil {
+			return databaseError(ctx, "cannot initialize recording database schema")
+		}
 		return nil
-	default:
-		return errors.New("unsupported recording database version")
+	})
+}
+
+// databaseCreated reports whether the database holds the current schema. Only
+// an empty database counts as new. Any other content is refused, so it is
+// never taken for a store without recordings.
+func databaseCreated(ctx context.Context, db *sql.DB) (bool, error) {
+	var version int
+	var empty bool
+	if err := db.QueryRowContext(ctx, "SELECT user_version, NOT EXISTS (SELECT 1 FROM sqlite_schema) FROM pragma_user_version").Scan(&version, &empty); err != nil {
+		return false, databaseError(ctx, "cannot read recording database version")
 	}
+	if version == 3 {
+		return true, nil
+	}
+	if version == 0 && empty {
+		return false, nil
+	}
+	return false, ErrUnsupportedDatabase
 }
 
 func transact(ctx context.Context, db *sql.DB, operation func(*sql.Tx) error) error {
@@ -414,8 +477,8 @@ func enrollSession(ctx context.Context, tx *sql.Tx, summary Summary, session, pr
 
 func appendActivity(ctx context.Context, tx *sql.Tx, session, source string, a Activity, usage *TokenUsage) (bool, error) {
 	result, err := tx.ExecContext(ctx, `INSERT INTO activity
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-ON CONFLICT(session_id, source) DO NOTHING`, session, a.Sequence, source, a.At.UnixNano(), a.Kind, a.Actor, a.Parent, a.Target, a.Role, a.Tool, a.ToolPhase, a.Text)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+ON CONFLICT(session_id, source) DO NOTHING`, session, a.Sequence, source, a.At.UnixNano(), a.Kind, a.Actor, a.Parent, a.Target, a.Role, a.Tool, a.ToolPhase)
 	if err != nil {
 		return false, databaseError(ctx, "cannot append recording activity")
 	}

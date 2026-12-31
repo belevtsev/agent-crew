@@ -25,7 +25,7 @@ func TestModelUsageReplayAndRetention(t *testing.T) {
 	}
 	id := enroll(t, s, privateSession)
 	if got := read(t, s, id, nil); got.RecordedTokens != "" || got.Through != 1 {
-		t.Fatalf("legacy-shaped recording at enrollment = %+v", got)
+		t.Fatalf("recording at enrollment = %+v", got)
 	}
 	s.now = func() time.Time { return syntheticTime.Add(time.Hour) }
 	unreported := usage

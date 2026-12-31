@@ -7,24 +7,7 @@ import (
 	"strings"
 )
 
-// Current Codex models report a spawned child's task path instead of its
-// thread ID. The table joins both sides by a keyed hash of that path. The
-// parent row supplies replay ordering and cascades session expiry.
-const agentLinksTable = `
-CREATE TABLE IF NOT EXISTS office_agent_links (
-    session_id TEXT NOT NULL,
-    sequence INTEGER NOT NULL,
-    side TEXT NOT NULL CHECK (side IN ('dispatch', 'start')),
-    alias TEXT NOT NULL,
-    fallback INTEGER NOT NULL,
-    PRIMARY KEY (session_id, sequence),
-    FOREIGN KEY (session_id, sequence) REFERENCES activity(session_id, sequence) ON DELETE CASCADE
-) WITHOUT ROWID`
-
 func appendAgentLink(ctx context.Context, tx *sql.Tx, session string, sequence uint64, side, alias string, fallback bool) error {
-	if err := execute(ctx, tx, agentLinksTable); err != nil {
-		return err
-	}
 	return execute(ctx, tx, "INSERT INTO office_agent_links VALUES (?, ?, ?, ?, ?)", session, sequence, side, alias, fallback)
 }
 
@@ -61,12 +44,8 @@ WHERE l.session_id=? AND l.side='start' AND l.alias=? ORDER BY l.sequence DESC L
 }
 
 func linkValue(ctx context.Context, tx *sql.Tx, query string, args ...any) (string, error) {
-	present, err := hasTable(ctx, tx, "office_agent_links")
-	if err != nil || !present {
-		return "", err
-	}
 	var value string
-	err = tx.QueryRowContext(ctx, query, args...).Scan(&value)
+	err := tx.QueryRowContext(ctx, query, args...).Scan(&value)
 	if errors.Is(err, sql.ErrNoRows) {
 		return "", nil
 	}
@@ -82,10 +61,6 @@ func linkValue(ctx context.Context, tx *sql.Tx, query string, args ...any) (stri
 // that a hook is missing or still pending, and then none of them is linked.
 func readAgentLinks(ctx context.Context, tx *sql.Tx, session string, cursor uint64) (map[uint64]string, map[string]bool, error) {
 	recipients, fallback := make(map[uint64]string), make(map[string]bool)
-	present, err := hasTable(ctx, tx, "office_agent_links")
-	if err != nil || !present {
-		return recipients, fallback, err
-	}
 	rows, err := tx.QueryContext(ctx, `SELECT l.sequence, l.side, l.alias, l.fallback, a.actor
 FROM office_agent_links l JOIN activity a USING (session_id, sequence)
 WHERE l.session_id=? AND l.sequence<=? ORDER BY l.sequence`, session, cursor)

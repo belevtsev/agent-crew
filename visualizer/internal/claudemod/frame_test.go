@@ -41,20 +41,20 @@ func TestBuildFrameUsesClaudeMetadata(t *testing.T) {
 	claude := recording.Summary{ID: "private-claude-id", Client: recording.Claude}
 	view := recording.View{Session: claude, Snapshot: replay.Snapshot{Agents: []replay.Agent{
 		{ID: "private-architect-id", Role: "architect", Status: replay.Completed, StartObserved: true},
-		{ID: "private-unrecognized-id", Role: "private-role", Status: replay.Conflicting, StartObserved: true},
+		{ID: "private-unrecognized-id", Role: "private-role", StartObserved: true},
 		{ID: "private-no-status-id", Role: "debugger"},
-		{ID: "private-disputed-status-id", Role: "jira", Status: replay.Conflicting},
+		{ID: "private-disputed-status-id", Role: "jira"},
 		{ID: "private-coder-id", Role: "coder_pro", Status: replay.Started, StartObserved: true},
 		{ID: "private-verifier-id", Role: "verifier", Status: replay.Completed, StartObserved: true},
 		{ID: "private-reviewer-id", Role: "reviewer", ParentID: "private-coder-id", Status: replay.Started, StartObserved: true},
 		{ID: "private-risk-id", Role: "risk_reviewer", Status: replay.Stopped, StartObserved: true},
 	}}, Activity: []recording.Activity{
 		{Kind: string(recording.Dispatch), Target: "private-architect-id"},
-		{Kind: string(recording.Dispatch), Target: "private-coder-id", Text: "private instruction"},
-		{Kind: string(recording.Dispatch), Target: "private-unrecognized-id", Text: "private instruction"},
+		{Kind: string(recording.Dispatch), Target: "private-coder-id"},
+		{Kind: string(recording.Dispatch), Target: "private-unrecognized-id"},
 		{Kind: string(recording.Complete), Actor: "private-verifier-id"},
-		{Kind: string(recording.Handoff), Actor: "private-coder-id", Target: "private-reviewer-id", Text: "private message"},
-		{Kind: string(recording.Tool), Tool: "file", ToolPhase: "after", Text: "private output"},
+		{Kind: string(recording.Handoff), Actor: "private-coder-id", Target: "private-reviewer-id"},
+		{Kind: string(recording.Tool), Tool: "file", ToolPhase: "after"},
 		{Kind: string(recording.ModelUsage)},
 	}}
 	r := &frameReader{sessions: []recording.Summary{
@@ -180,7 +180,7 @@ func TestBuildFramePrioritizesActiveAndRecentWorkersOnOverflow(t *testing.T) {
 		{ID: "writer", Role: "docs_writer", Status: replay.Completed},
 		{ID: "lookup", Role: "lookup", Status: replay.Started},
 		{ID: "arbitrary-role", Role: "unrecognized", Status: replay.Started},
-		{ID: "unknown-status", Role: "debugger", Status: replay.Conflicting},
+		{ID: "unknown-status", Role: "debugger"},
 	})
 	reader.view.Activity = append(reader.view.Activity,
 		recording.Activity{Kind: string(recording.Handoff), Actor: "verifier", Target: "writer"},
@@ -552,7 +552,7 @@ func TestBuildFrameOmitsUnavailableAndHiddenSettings(t *testing.T) {
 		{ID: "effort-only", Role: "architect", Status: replay.Completed},
 		{ID: "not-reported", Role: "verifier", Status: replay.Started},
 		{ID: "hidden-role", Role: "unrecognized", Status: replay.Started},
-		{ID: "hidden-status", Role: "lookup", Status: replay.Conflicting},
+		{ID: "hidden-status", Role: "lookup"},
 	})
 	reader.view.Observed = map[string]recording.ModelObservation{
 		"model-only":    {Model: "claude-haiku-4-5-20251001"},

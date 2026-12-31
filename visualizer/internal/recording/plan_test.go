@@ -94,7 +94,7 @@ func TestOfficePlanReceiptRequiresActiveEnrollmentAndExactRootBinding(t *testing
 		t.Fatal(err)
 	}
 	if view := read(t, s, id, nil); view.Through != 2 || view.Plan == nil || view.Plan.Revision != 1 ||
-		len(view.Plan.Steps) != 2 || view.Plan.Steps[0] != plan.Steps[0] || view.Activity[1].Text != "" {
+		len(view.Plan.Steps) != 2 || view.Plan.Steps[0] != plan.Steps[0] {
 		t.Errorf("valid confirmation did not capture only title metadata: %+v", view)
 	}
 	if err := s.Observe(ctx, input); !errors.Is(err, ErrNotEligible) {

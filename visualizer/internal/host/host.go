@@ -18,18 +18,15 @@ import (
 const (
 	MaxEnvelopeBytes        = 1 << 20
 	BeginTool               = "mcp__agent_crew__begin"
-	ClaudeBeginTool         = "mcp__plugin_agent-crew-visualizer_agent_crew__begin"
 	PluginClaudeBeginTool   = "mcp__plugin_agent-crew_agent_crew__begin"
 	BeginReceipt            = contract.BeginReceipt
-	claudeBeginServer       = "plugin:agent-crew-visualizer:agent_crew"
 	pluginClaudeBeginServer = "plugin:agent-crew:agent_crew"
 )
 
 var (
-	ErrIgnored              = errors.New("hook event ignored")
-	ErrTooLarge             = errors.New("hook envelope exceeds size limit")
-	ErrMalformed            = errors.New("invalid hook envelope")
-	ErrUnverifiedEnrollment = errors.New("hook enrollment provenance unavailable")
+	ErrIgnored   = errors.New("hook event ignored")
+	ErrTooLarge  = errors.New("hook envelope exceeds size limit")
+	ErrMalformed = errors.New("invalid hook envelope")
 )
 
 // EnrollmentCandidate is an unverified begin result. Its Receipt is for atomic
@@ -42,28 +39,14 @@ type EnrollmentCandidate struct {
 	Receipt string
 }
 
-// Decode reads one hook envelope and projects workflow metadata only.
-func Decode(client recording.Client, stream io.Reader) (recording.Input, error) {
-	in, candidate, err := DecodeObservation(client, stream)
-	if candidate != nil {
-		return recording.Input{}, ErrUnverifiedEnrollment
-	}
-	return in, err
-}
-
-// DecodeObservation exposes an unverified enrollment candidate separately from
-// recording input. When a candidate is present, the returned input is empty.
-func DecodeObservation(client recording.Client, stream io.Reader) (recording.Input, *EnrollmentCandidate, error) {
-	return decodeObservation(client, stream, ClaudeBeginTool, claudeBeginServer, readTranscriptHead)
-}
-
-// DecodePluginObservation accepts the native Agent Crew plugin registration
-// and projects only workflow metadata.
+// DecodePluginObservation reads one hook envelope from the Agent Crew plugin and
+// projects only workflow metadata. It returns an unverified enrollment candidate
+// apart from the recording input, which is then empty.
 func DecodePluginObservation(client recording.Client, stream io.Reader) (recording.Input, *EnrollmentCandidate, error) {
-	return decodeObservation(client, stream, PluginClaudeBeginTool, pluginClaudeBeginServer, readTranscriptHead)
+	return decodeObservation(client, stream, readTranscriptHead)
 }
 
-func decodeObservation(client recording.Client, stream io.Reader, claudeToolName, claudeServer string, transcript headReader) (recording.Input, *EnrollmentCandidate, error) {
+func decodeObservation(client recording.Client, stream io.Reader, transcript headReader) (recording.Input, *EnrollmentCandidate, error) {
 	if client != recording.Codex && client != recording.Claude {
 		return recording.Input{}, nil, ErrIgnored
 	}
@@ -168,11 +151,11 @@ func decodeObservation(client recording.Client, stream io.Reader, claudeToolName
 		if in.Call == "" || in.Tool == "" || (in.Actor == "" && !noActorID(envelope)) {
 			return recording.Input{}, nil, ErrIgnored
 		}
-		if in.Tool == BeginTool || in.Tool == claudeToolName {
-			return enrollment(envelope, event, in, claudeToolName, claudeServer)
+		if in.Tool == BeginTool || in.Tool == PluginClaudeBeginTool {
+			return enrollment(envelope, event, in)
 		}
 		if in.Tool == PlanTool || in.Tool == PluginClaudePlanTool {
-			return nativePlan(envelope, event, in, claudeServer)
+			return nativePlan(envelope, event, in)
 		}
 		// An Agent tool's result can identify a distinct child. Its
 		// top-level settings still belong to the original actor.
@@ -253,21 +236,21 @@ func toolObservation(envelope object, event string, in *recording.Input) {
 
 // toolBinding reports which session the main agent's call belongs to. The
 // server that answers the call can hold an older session ID.
-func toolBinding(envelope object, in recording.Input, claudeServer string) (recording.Input, *EnrollmentCandidate, error) {
-	if !rootContext(in.Client, envelope) || !pluginServer(envelope, claudeServer) {
+func toolBinding(envelope object, in recording.Input) (recording.Input, *EnrollmentCandidate, error) {
+	if !rootContext(in.Client, envelope) || !pluginServer(envelope) {
 		return recording.Input{}, nil, ErrIgnored
 	}
 	return recording.Input{Client: in.Client, Kind: recording.ToolBinding, Session: in.Session, Call: in.Call}, nil, nil
 }
 
-func pluginServer(envelope object, name string) bool {
+func pluginServer(envelope object) bool {
 	provenance := readObject(envelope["mcp_server"])
-	return provenance.string("name") == name && provenance.string("source") == "plugin"
+	return provenance.string("name") == pluginClaudeBeginServer && provenance.string("source") == "plugin"
 }
 
-func enrollment(envelope object, event string, in recording.Input, claudeToolName, claudeServer string) (recording.Input, *EnrollmentCandidate, error) {
-	if event == "PreToolUse" && in.Client == recording.Claude && in.Tool == claudeToolName {
-		return toolBinding(envelope, in, claudeServer)
+func enrollment(envelope object, event string, in recording.Input) (recording.Input, *EnrollmentCandidate, error) {
+	if event == "PreToolUse" && in.Client == recording.Claude && in.Tool == PluginClaudeBeginTool {
+		return toolBinding(envelope, in)
 	}
 	args := readObject(envelope["tool_input"])
 	if event != "PostToolUse" || !rootContext(in.Client, envelope) || args == nil || len(args) != 0 || envelope["error"] != nil {
@@ -286,7 +269,7 @@ func enrollment(envelope object, event string, in recording.Input, claudeToolNam
 		}
 		result = response["content"]
 	} else {
-		if in.Tool != claudeToolName || !pluginServer(envelope, claudeServer) {
+		if in.Tool != PluginClaudeBeginTool || !pluginServer(envelope) {
 			return recording.Input{}, nil, ErrIgnored
 		}
 	}

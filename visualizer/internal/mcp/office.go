@@ -187,7 +187,6 @@ func (c *connection) callOffice(reply *response, name string, input map[string]j
 	case "office_status":
 		status, _ := backend.Status(ctx)
 		data := officeStatusData(status)
-		data["planTitlesAuthorized"] = status.PlanTitlesAuthorized && status.Recording == office.On
 		data["cleanupCheck"] = office.CheckUnknown
 		if status.Recording == office.On || status.Recording == office.Paused {
 			data["cleanupCheck"] = c.cleanup.last()

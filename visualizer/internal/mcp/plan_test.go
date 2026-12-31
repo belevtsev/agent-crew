@@ -37,7 +37,7 @@ func TestWirePlanBindsIntegratedNativeCallsAndPublishesSchema(t *testing.T) {
 	want := recording.Plan{Revision: 1, Steps: []recording.PlanStep{{Title: planTitle, Status: "in_progress"}}}
 	var codexCalls []CodexCall
 	var claudeCalls []ClaudeCall
-	fixture := officeFixture{status: office.Status{Enabled: true, PlanTitlesAuthorized: true}}
+	fixture := officeFixture{status: office.Status{Enabled: true}}
 	codex := fixture.options()
 	codex.IssueCodexPlanReceipt = func(call CodexCall, plan recording.Plan) (string, error) {
 		codexCalls = append(codexCalls, call)
@@ -99,7 +99,7 @@ func TestWirePlanBindsIntegratedNativeCallsAndPublishesSchema(t *testing.T) {
 
 func TestWirePlanRejectsUnknownOffAndUntrustedCodexCalls(t *testing.T) {
 	issued := 0
-	fixture := officeFixture{status: office.Status{Enabled: true, PlanTitlesAuthorized: true}}
+	fixture := officeFixture{status: office.Status{Enabled: true}}
 	opts := fixture.options()
 	opts.IssueCodexPlanReceipt = func(CodexCall, recording.Plan) (string, error) {
 		issued++
@@ -123,17 +123,14 @@ func TestWirePlanRejectsUnknownOffAndUntrustedCodexCalls(t *testing.T) {
 		name, init string
 		options    Options
 		enabled    bool
-		authorized bool
 		toolCount  int
 	}{
-		{"unknown client", initialize, opts, true, true, 1},
-		{"legacy options", codexInitialize, Options{CodexPluginID: fixturePlugin}, true, true, 1},
-		{"disabled", codexInitialize, opts, false, false, -1},
-		{"legacy activation", codexInitialize, opts, true, false, -1},
+		{"unknown client", initialize, opts, true, 1},
+		{"no plan issuer", codexInitialize, Options{CodexPluginID: fixturePlugin}, true, 1},
+		{"disabled", codexInitialize, opts, false, -1},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			fixture.status.Enabled = test.enabled
-			fixture.status.PlanTitlesAuthorized = test.authorized
 			replies := officeWire(t, test.options, test.init,
 				officeRequest("tools/list", ""), officeTool("plan", planInput, planCodexRoot))
 			tools, _ := officeField(replies[1], "result", "tools").([]any)
@@ -156,7 +153,7 @@ func TestWirePlanRejectsUnknownOffAndUntrustedCodexCalls(t *testing.T) {
 
 func TestWirePlanRejectsInvalidInputAndPreservesBounds(t *testing.T) {
 	issued := 0
-	fixture := officeFixture{status: office.Status{Enabled: true, PlanTitlesAuthorized: true}}
+	fixture := officeFixture{status: office.Status{Enabled: true}}
 	opts := fixture.options()
 	opts.IssueCodexPlanReceipt = func(_ CodexCall, plan recording.Plan) (string, error) {
 		issued++
@@ -261,30 +258,6 @@ func TestWireVisualizationSettingDisclosesPlanTitles(t *testing.T) {
 	}
 	if strings.Contains(fmt.Sprint(reply), planTitle) || officeField(data, "values", "visualization") != false {
 		t.Fatal("reading settings must not enable visualization or expose plan data")
-	}
-}
-
-func TestWireOfficeStatusShowsExplicitPlanTitleConsent(t *testing.T) {
-	for _, test := range []struct {
-		name   string
-		status office.Status
-		want   bool
-	}{
-		{"disabled", office.Status{CleanupConfirmed: true}, false},
-		{"legacy active", office.Status{Enabled: true}, false},
-		{"authorized active", office.Status{Enabled: true, PlanTitlesAuthorized: true}, true},
-	} {
-		t.Run(test.name, func(t *testing.T) {
-			fixture := officeFixture{status: test.status}
-			replies := officeWire(t, fixture.options(), codexInitialize,
-				officeTool("office_status", "{}", fixtureUI), officeTool("status", "{}", fixtureModel))
-			if got := officeField(replies[1], "result", "structuredContent", "planTitlesAuthorized"); got != test.want {
-				t.Errorf("office status plan-title consent = %#v, want %v", got, test.want)
-			}
-			if got := officeField(replies[2], "result", "structuredContent", "planTitlesAuthorized"); got != nil {
-				t.Error("compact model status acquired app-only consent details")
-			}
-		})
 	}
 }
 

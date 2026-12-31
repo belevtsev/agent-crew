@@ -6,7 +6,6 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
-	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -39,7 +38,7 @@ func TestPurgeResidualProtectsNewerGenerationAndUnsafeFiles(t *testing.T) {
 	ctx := context.Background()
 	t.Run("new preparation", func(t *testing.T) {
 		root := disabledRoot(t)
-		if _, err := prepare(ctx, root, false); err != nil {
+		if _, err := prepare(ctx, root); err != nil {
 			t.Fatal(err)
 		}
 		writeFixture(t, root, DatabaseName)
@@ -50,7 +49,7 @@ func TestPurgeResidualProtectsNewerGenerationAndUnsafeFiles(t *testing.T) {
 	})
 	t.Run("new activation", func(t *testing.T) {
 		root := disabledRoot(t)
-		if _, err := activate(ctx, root, false); err != nil {
+		if _, err := activate(ctx, root); err != nil {
 			t.Fatal(err)
 		}
 		writeFixture(t, root, DatabaseName)
@@ -152,7 +151,7 @@ func TestDiscardUnpublishedRequiresExactGenerationAndRetainsProofOnFailure(t *te
 	ctx := context.Background()
 	t.Run("matches and retries", func(t *testing.T) {
 		root := disabledRoot(t)
-		config, err := prepare(ctx, root, false)
+		config, err := prepare(ctx, root)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -184,14 +183,14 @@ func TestDiscardUnpublishedRequiresExactGenerationAndRetainsProofOnFailure(t *te
 	})
 	t.Run("another preparation", func(t *testing.T) {
 		root := disabledRoot(t)
-		old, err := prepare(ctx, root, false)
+		old, err := prepare(ctx, root)
 		if err != nil {
 			t.Fatal(err)
 		}
 		if err := DiscardUnpublished(ctx, root, old.Generation); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := prepare(ctx, root, true); err != nil {
+		if _, err := prepare(ctx, root); err != nil {
 			t.Fatal(err)
 		}
 		writeFixture(t, root, DatabaseName+"-wal")
@@ -202,7 +201,7 @@ func TestDiscardUnpublishedRequiresExactGenerationAndRetainsProofOnFailure(t *te
 	})
 	t.Run("published generation", func(t *testing.T) {
 		root := disabledRoot(t)
-		config, err := activate(ctx, root, false)
+		config, err := activate(ctx, root)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -226,7 +225,7 @@ func TestPrepareWithGenerationReservesCallerStagedIdentity(t *testing.T) {
 	ctx := context.Background()
 	root := filepath.Join(t.TempDir(), "state")
 	for _, invalid := range []string{"", "xyz", strings.Repeat("0", 32), strings.Repeat("A", 32)} {
-		if _, err := PrepareWithGeneration(ctx, root, false, invalid); err == nil {
+		if _, err := PrepareWithGeneration(ctx, root, invalid); err == nil {
 			t.Errorf("accepted invalid staged generation length %d", len(invalid))
 		}
 	}
@@ -234,7 +233,7 @@ func TestPrepareWithGenerationReservesCallerStagedIdentity(t *testing.T) {
 		t.Fatalf("invalid staged generation created state: %v", err)
 	}
 	generation := strings.Repeat("1", 32)
-	config, err := PrepareWithGeneration(ctx, root, false, generation)
+	config, err := PrepareWithGeneration(ctx, root, generation)
 	if err != nil || config.Generation != generation {
 		t.Fatalf("reserve exact staged generation = %+v, %v", config, err)
 	}
@@ -242,13 +241,10 @@ func TestPrepareWithGenerationReservesCallerStagedIdentity(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if again, err := PrepareWithGeneration(ctx, root, false, generation); err != nil || again != config {
+	if again, err := PrepareWithGeneration(ctx, root, generation); err != nil || again != config {
 		t.Fatalf("retry exact staging operation = %+v, %v", again, err)
 	}
-	if _, err := PrepareWithGeneration(ctx, root, true, generation); !errors.Is(err, ErrPreparationPending) {
-		t.Fatalf("generation collision with a different capture mode = %v", err)
-	}
-	if _, err := PrepareWithGeneration(ctx, root, false, strings.Repeat("2", 32)); !errors.Is(err, ErrPreparationPending) {
+	if _, err := PrepareWithGeneration(ctx, root, strings.Repeat("2", 32)); !errors.Is(err, ErrPreparationPending) {
 		t.Fatalf("different staged generation overwrote preparation: %v", err)
 	}
 	if got, err := readActivation(root, preparedName); err != nil || got != first {
@@ -257,7 +253,7 @@ func TestPrepareWithGenerationReservesCallerStagedIdentity(t *testing.T) {
 	if err := Commit(ctx, config); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := PrepareWithGeneration(ctx, root, false, generation); !errors.Is(err, ErrAlreadyActive) {
+	if _, err := PrepareWithGeneration(ctx, root, generation); !errors.Is(err, ErrAlreadyActive) {
 		t.Fatalf("staged generation took over published activation: %v", err)
 	}
 }
@@ -266,7 +262,7 @@ func disabledRoot(t *testing.T) string {
 	t.Helper()
 	ctx := context.Background()
 	root := filepath.Join(t.TempDir(), "state")
-	config, err := activate(ctx, root, false)
+	config, err := activate(ctx, root)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -317,7 +313,7 @@ func TestDiscardUnpublishedRecoversExactUnpublishedTemporaryState(t *testing.T) 
 	} {
 		t.Run(example.name, func(t *testing.T) {
 			root := disabledRoot(t)
-			config, err := PrepareWithGeneration(ctx, root, false, strings.Repeat("1", 32))
+			config, err := PrepareWithGeneration(ctx, root, strings.Repeat("1", 32))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -397,7 +393,7 @@ func TestPurgeResidualProtectsProvisionalWithoutPrepared(t *testing.T) {
 				if err := PurgeResidualIfInactive(ctx, root); err == nil {
 					t.Error("purged recording data with independent provisional evidence")
 				}
-				if _, err := PrepareWithGeneration(ctx, root, false, strings.Repeat("1", 32)); err == nil {
+				if _, err := PrepareWithGeneration(ctx, root, strings.Repeat("1", 32)); err == nil {
 					t.Error("preparation replaced independent provisional evidence")
 				}
 				if err := CheckRecordingsPurged(ctx, root); err == nil {
@@ -449,7 +445,7 @@ func TestRevokeForSetupPreservesIndependentEvidence(t *testing.T) {
 	for _, alongside := range []string{"provisional only", "prepared and provisional"} {
 		t.Run(alongside, func(t *testing.T) {
 			root := disabledRoot(t)
-			active, err := activate(ctx, root, false)
+			active, err := activate(ctx, root)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -529,7 +525,7 @@ func TestInspectLifecycleDistinguishesMissingEmptyAndInvalidEvidence(t *testing.
 func TestSetupRevocationRetainsProofAfterPurgeFailure(t *testing.T) {
 	ctx := context.Background()
 	root := disabledRoot(t)
-	config, err := activate(ctx, root, false)
+	config, err := activate(ctx, root)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -549,7 +545,7 @@ func TestSetupRevocationRetainsProofAfterPurgeFailure(t *testing.T) {
 	if raw, err := os.ReadFile(filepath.Join(root, activationName)); err != nil || strings.Contains(string(raw), active.Key) {
 		t.Errorf("revocation left the activation key: %v", err)
 	}
-	if _, err := activate(ctx, root, false); err == nil {
+	if _, err := activate(ctx, root); err == nil {
 		t.Error("enable overwrote a revocation before cleanup")
 	}
 	if err := Commit(ctx, config); err == nil {
@@ -586,7 +582,7 @@ func TestSetupRevocationRetainsProofAfterPurgeFailure(t *testing.T) {
 		}
 	}
 	assertFiles(t, root, lockName)
-	fresh, err := activate(ctx, root, false)
+	fresh, err := activate(ctx, root)
 	if err != nil || fresh.Generation == config.Generation {
 		t.Fatalf("admit a fresh generation after exact cleanup: %+v, %v", fresh, err)
 	}
@@ -595,7 +591,7 @@ func TestSetupRevocationRetainsProofAfterPurgeFailure(t *testing.T) {
 func TestSetupRevocationWaitsForRecordingLifecycleLock(t *testing.T) {
 	ctx := context.Background()
 	root := disabledRoot(t)
-	active, err := activate(ctx, root, false)
+	active, err := activate(ctx, root)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -640,7 +636,7 @@ type preparedFixture struct {
 
 func preparationFixture(t *testing.T, root string) preparedFixture {
 	t.Helper()
-	config, err := prepare(context.Background(), root, false)
+	config, err := prepare(context.Background(), root)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -654,7 +650,7 @@ func preparationFixture(t *testing.T, root string) preparedFixture {
 func TestCheckRevokedRecordingsPurgedRequiresExactCleanTombstone(t *testing.T) {
 	ctx := context.Background()
 	root := disabledRoot(t)
-	active, err := activate(ctx, root, false)
+	active, err := activate(ctx, root)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -710,7 +706,7 @@ func TestCheckRevokedRecordingsPurgedRequiresExactCleanTombstone(t *testing.T) {
 func TestSetupRevocationReusesReservedGenerationProof(t *testing.T) {
 	ctx := context.Background()
 	root := disabledRoot(t)
-	config, err := activate(ctx, root, false)
+	config, err := activate(ctx, root)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -741,10 +737,10 @@ func TestSetupRevocationReusesReservedGenerationProof(t *testing.T) {
 	}
 }
 
-func TestSetupRevocationRecoversLegacyActivationWithoutReservedProof(t *testing.T) {
+func TestSetupRevocationRecoversActivationWithoutReservedProof(t *testing.T) {
 	ctx := context.Background()
 	root := disabledRoot(t)
-	config, err := activate(ctx, root, false)
+	config, err := activate(ctx, root)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -753,14 +749,14 @@ func TestSetupRevocationRecoversLegacyActivationWithoutReservedProof(t *testing.
 	}
 	after, err := RevokeForSetup(ctx, root)
 	if err != nil || !after.RevocationDurable || after.RevokedGeneration != config.Generation {
-		t.Fatalf("revoke legacy activation without a reservation: %+v, %v", after, err)
+		t.Fatalf("revoke activation without a reservation: %+v, %v", after, err)
 	}
 }
 
 func TestInspectLifecycleDistinguishesMissingAndInvalidRevocationReserve(t *testing.T) {
 	ctx := context.Background()
 	root := disabledRoot(t)
-	config, err := activate(ctx, root, false)
+	config, err := activate(ctx, root)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -772,18 +768,18 @@ func TestInspectLifecycleDistinguishesMissingAndInvalidRevocationReserve(t *test
 		t.Fatal(err)
 	}
 	if got, err := InspectLifecycle(ctx, root); err != nil || got.RevocationReserve.Present() {
-		t.Errorf("legacy generation reported a reservation: %+v, %v", got, err)
+		t.Errorf("missing reservation was reported: %+v, %v", got, err)
 	}
 	writeFixture(t, root, revocationPendingName)
 	if got, err := InspectLifecycle(ctx, root); err != nil || got.RevocationReserve.Err == nil {
-		t.Errorf("damaged reservation was indistinguishable from a legacy layout: %+v, %v", got, err)
+		t.Errorf("damaged reservation was indistinguishable from a missing one: %+v, %v", got, err)
 	}
 }
 
-func TestSetupLegacyRevocationStopsCaptureWhenReserveCannotBeWritten(t *testing.T) {
+func TestSetupRevocationStopsCaptureWhenReserveCannotBeWritten(t *testing.T) {
 	ctx := context.Background()
 	root := disabledRoot(t)
-	config, err := activate(ctx, root, false)
+	config, err := activate(ctx, root)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -807,38 +803,38 @@ func TestSetupLegacyRevocationStopsCaptureWhenReserveCannotBeWritten(t *testing.
 	after, err := RevokeForSetup(ctx, root)
 	if !errors.Is(err, ErrDeferredRevocation) || !strings.Contains(err.Error(), "recording is stopped") ||
 		after.Active.Present() || after.RevocationDurable || after.DeferredRevocation.Generation != config.Generation {
-		t.Errorf("legacy revoke with blocked reservation: %+v, %v", after, err)
+		t.Errorf("revoke with blocked reservation: %+v, %v", after, err)
 	}
 	if strings.Contains(ErrDeferredRevocation.Error(), "recording is stopped") {
 		t.Error("read-only key cleanup diagnostic cannot attest to a directory sync")
 	}
 	if _, err := os.Stat(activePath); !errors.Is(err, os.ErrNotExist) {
-		t.Errorf("legacy activation path remained visible after fallback: %v", err)
+		t.Errorf("activation path remained visible after fallback: %v", err)
 	}
 	heldInfo, err := os.Lstat(filepath.Join(root, deferredRevocationName))
 	if err != nil || !os.SameFile(liveInfo, heldInfo) || !heldInfo.Mode().IsRegular() || heldInfo.Mode().Perm() != 0o600 {
-		t.Errorf("legacy fallback did not retain the original private inode: %v", err)
+		t.Errorf("fallback did not retain the original private inode: %v", err)
 	}
 	if _, err := os.Stat(filepath.Join(root, DatabaseName)); !errors.Is(err, os.ErrNotExist) {
-		t.Errorf("legacy fallback left SQLite data: %v", err)
+		t.Errorf("fallback left SQLite data: %v", err)
 	}
 	if _, err := Load(ctx, root); !errors.Is(err, ErrInactive) {
-		t.Errorf("recording can still load the legacy activation: %v", err)
+		t.Errorf("recording can still load the revoked activation: %v", err)
 	}
 	if err := WithActive(ctx, config, func([32]byte) error {
-		t.Error("recording callback ran after legacy revocation")
+		t.Error("recording callback ran after revocation")
 		return nil
 	}); !errors.Is(err, ErrInactive) {
-		t.Errorf("legacy configuration stayed usable by a running recorder: %v", err)
+		t.Errorf("revoked configuration stayed usable by a running recorder: %v", err)
 	}
 	if err := CheckRevokedRecordingsPurged(ctx, root, config.Generation); err == nil {
-		t.Error("legacy evidence was accepted as completed state cleanup")
+		t.Error("deferred evidence was accepted as completed state cleanup")
 	}
 	if err := RetireSetupRevocation(ctx, root, config.Generation); err == nil {
-		t.Error("retired unsanitized legacy revocation evidence")
+		t.Error("retired unsanitized revocation evidence")
 	}
-	if _, err := activate(ctx, root, false); !errors.Is(err, ErrRevocationPending) {
-		t.Errorf("legacy hold did not prevent a new publication: %v", err)
+	if _, err := activate(ctx, root); !errors.Is(err, ErrRevocationPending) {
+		t.Errorf("deferred revocation did not prevent a new publication: %v", err)
 	}
 	if err := os.Remove(path); err != nil {
 		t.Fatal(err)
@@ -846,7 +842,7 @@ func TestSetupLegacyRevocationStopsCaptureWhenReserveCannotBeWritten(t *testing.
 	after, err = RevokeForSetup(ctx, root)
 	if err != nil || after.DeferredRevocation.Present() || !after.RevocationDurable ||
 		after.RevokedGeneration != config.Generation {
-		t.Errorf("retry did not sanitize exact legacy proof: %+v, %v", after, err)
+		t.Errorf("retry did not sanitize the exact proof: %+v, %v", after, err)
 	}
 	if got, err := os.ReadFile(activePath); err != nil || string(got) == string(oldActivation) || strings.Contains(string(got), "\"key\"") {
 		t.Errorf("retry retained the activation key: %v", err)
@@ -860,7 +856,7 @@ func TestSetupLegacyRevocationStopsCaptureWhenReserveCannotBeWritten(t *testing.
 func TestRetireSetupRevocationClearsOnlyExactUnusedReservation(t *testing.T) {
 	ctx := context.Background()
 	root := disabledRoot(t)
-	prepared, err := prepare(ctx, root, false)
+	prepared, err := prepare(ctx, root)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -888,12 +884,21 @@ func TestRetireSetupRevocationClearsOnlyExactUnusedReservation(t *testing.T) {
 	}
 }
 
-func TestRecordingAdmissionRejectsRestoredActivationDuringCleanup(t *testing.T) {
+func TestRecordingRequiresTheMatchingRevocationReserve(t *testing.T) {
 	ctx := context.Background()
-	for _, phase := range []string{"staged", "observing", "pending", "complete", "claimed", "incoming pending", "incoming observation", "wrong generation", "invalid"} {
-		t.Run(phase, func(t *testing.T) {
+	for name, reserve := range map[string]string{
+		"missing":            "",
+		"damaged":            "synthetic state",
+		"another generation": `{"generation":"` + strings.Repeat("c", 32) + `","revoked":true}`,
+		"not revoked":        `{"generation":"` + strings.Repeat("1", 32) + `","key":"` + strings.Repeat("2", 64) + `"}`,
+		"restored":           "",
+	} {
+		t.Run(name, func(t *testing.T) {
 			root := disabledRoot(t)
-			config, err := activate(ctx, root, false)
+			config, err := PrepareWithGeneration(ctx, root, strings.Repeat("1", 32))
+			if err == nil {
+				err = Commit(ctx, config)
+			}
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -902,110 +907,52 @@ func TestRecordingAdmissionRejectsRestoredActivationDuringCleanup(t *testing.T) 
 			if err != nil {
 				t.Fatal(err)
 			}
-			if _, err := RevokeForSetup(ctx, root); err != nil {
+			switch {
+			case name == "restored":
+				if _, err := RevokeForSetup(ctx, root); err != nil {
+					t.Fatal(err)
+				}
+				err = os.WriteFile(path, content, 0o600)
+			case reserve == "":
+				err = os.Remove(filepath.Join(root, revocationPendingName))
+			default:
+				err = os.WriteFile(filepath.Join(root, revocationPendingName), []byte(reserve), 0o600)
+			}
+			if err != nil {
 				t.Fatal(err)
-			}
-			if err := os.WriteFile(path, content, 0o600); err != nil {
-				t.Fatal(err)
-			}
-			generation, wirePhase := config.Generation, phase
-			switch phase {
-			case "wrong generation":
-				generation, wirePhase = strings.Repeat("1", 32), "registered"
-			case "claimed":
-				wirePhase = "registered"
-				writeFixture(t, root, "setup.authority-claimed.json")
-			case "incoming pending":
-				wirePhase = "registered"
-				writeFixture(t, root, "setup.incoming-pending")
-			case "incoming observation":
-				wirePhase = "registered"
-				writeFixture(t, root, "setup.incoming-observations.json")
-			}
-			writeRecordingAuthorityFixture(t, root, generation, wirePhase)
-			if phase == "invalid" {
-				writeFixture(t, root, "setup.authority.json")
-			}
-			lifecycle, err := InspectLifecycle(ctx, root)
-			if err != nil || lifecycle.Active.Generation != config.Generation {
-				t.Fatalf("disable lost raw activation inspection: %+v, %v", lifecycle, err)
 			}
 			if _, err := Load(ctx, root); !errors.Is(err, ErrInactive) {
-				t.Errorf("restored active was readable: %v", err)
+				t.Errorf("load = %v", err)
 			}
 			if _, err := ActivatedAt(ctx, config); !errors.Is(err, ErrInactive) {
-				t.Errorf("restored active still allowed opening a recording store: %v", err)
+				t.Errorf("opening a recording store = %v", err)
 			}
-			if err := WithActive(ctx, config, func([32]byte) error {
-				t.Error("existing recording store callback ran")
-				return nil
-			}); !errors.Is(err, ErrInactive) {
-				t.Errorf("existing store activation was not rejected: %v", err)
+			assertInactive(t, config)
+			if err := Commit(ctx, config); !errors.Is(err, ErrInactive) {
+				t.Errorf("repeated commit = %v", err)
 			}
+			assertInactive(t, config)
+			if got, err := InspectLifecycle(ctx, root); err != nil || got.Active.Generation != config.Generation {
+				t.Errorf("deletion lost the activation: %+v, %v", got, err)
+			}
+			if reserve != "" {
+				return
+			}
+			writeFixture(t, root, DatabaseName)
+			if err := deactivate(ctx, config); err != nil {
+				t.Errorf("delete = %v", err)
+			}
+			assertFiles(t, root, lockName)
 		})
 	}
 }
 
-func TestCommitPublishesManagedActivationAndRequiresExactAdmission(t *testing.T) {
+func TestUnpublishedVerdictChecksKeyAndReservation(t *testing.T) {
 	ctx := context.Background()
-	root := disabledRoot(t)
-	config, err := prepare(ctx, root, false)
-	if err != nil {
-		t.Fatal(err)
-	}
-	writeRecordingAuthorityFixture(t, root, config.Generation, "registered")
-	// An earlier version marked the reservation of a managed setup.
-	writeActivationTestDocument(t, root, revocationPendingName, activation{Generation: config.Generation, Revoked: true, SetupManaged: true})
-	before, err := InspectLifecycle(ctx, root)
-	if err != nil || before.RevocationReserve.Generation != config.Generation || before.UnpublishedGeneration != config.Generation {
-		t.Errorf("did not recognize an exact unpublished setup: %+v, %v", before, err)
-	}
-	authority := filepath.Join(root, "setup.authority.json")
-	if err := os.Remove(authority); err != nil {
-		t.Fatal(err)
-	}
-	if err := Commit(ctx, config); !errors.Is(err, ErrInactive) {
-		t.Fatalf("managed publication succeeded without admission authority: %v", err)
-	}
-	writeRecordingAuthorityFixture(t, root, config.Generation, "registered")
-	if err := Commit(ctx, config); err != nil {
-		t.Fatal(err)
-	}
-	path := filepath.Join(root, activationName)
-	original, err := os.ReadFile(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if loaded, err := Load(ctx, root); err != nil || loaded != config {
-		t.Fatalf("registered generation with exact reserve could not record: %+v, %v", loaded, err)
-	}
-	if err := os.Remove(authority); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := Load(ctx, root); !errors.Is(err, ErrInactive) {
-		t.Errorf("missing managed authority permitted recording: %v", err)
-	}
-	if observed, err := InspectLifecycle(ctx, root); err != nil || !observed.Active.SetupManaged || !observed.RevocationReserve.SetupManaged {
-		t.Errorf("legacy migration could not distinguish managed evidence: %+v, %v", observed, err)
-	}
-	writeRecordingAuthorityFixture(t, root, config.Generation, "registered")
-	if _, err := RevokeForSetup(ctx, root); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(path, original, 0o600); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := Load(ctx, root); !errors.Is(err, ErrInactive) {
-		t.Errorf("same-generation restore after consuming its reserve could record: %v", err)
-	}
-}
-
-func TestUnpublishedVerdictChecksKeyModeAndReservation(t *testing.T) {
-	ctx := context.Background()
-	for _, variant := range []string{"exact", "different key", "different mode", "different reserve"} {
+	for _, variant := range []string{"exact", "different key", "different reserve"} {
 		t.Run(variant, func(t *testing.T) {
 			root := disabledRoot(t)
-			config, err := prepare(ctx, root, false)
+			config, err := prepare(ctx, root)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -1016,8 +963,6 @@ func TestUnpublishedVerdictChecksKeyModeAndReservation(t *testing.T) {
 			switch variant {
 			case "different key":
 				prepared.Key = strings.Repeat("b", 64)
-			case "different mode":
-				prepared.Detailed = true
 			case "different reserve":
 				if err := withLockedDirectory(ctx, root, false, func(dir int) error {
 					return reserveSetupRevocationAt(dir, strings.Repeat("c", 32))
@@ -1038,44 +983,10 @@ func TestUnpublishedVerdictChecksKeyModeAndReservation(t *testing.T) {
 	}
 }
 
-func TestRevokeForSetupDiscardsOnlyAnExactInterruptedModeUpdate(t *testing.T) {
-	ctx := context.Background()
-	for _, variant := range []string{"exact", "different key", "different boundary", "staged evidence present"} {
-		t.Run(variant, func(t *testing.T) {
-			root := disabledRoot(t)
-			if _, err := activate(ctx, root, false); err != nil {
-				t.Fatal(err)
-			}
-			pending, err := readActivation(root, activationName)
-			if err != nil {
-				t.Fatal(err)
-			}
-			pending.Detailed = true
-			switch variant {
-			case "different key":
-				pending.Key = strings.Repeat("b", 64)
-			case "different boundary":
-				pending.ActivatedAtMS++
-			case "staged evidence present":
-				writeFixture(t, root, preparedName)
-			}
-			writeActivationTestDocument(t, root, pendingName, pending)
-			got, err := RevokeForSetup(ctx, root)
-			if err != nil || !got.RevocationDurable || got.Provisional.Present() != (variant != "exact") {
-				t.Errorf("revoke returned wrong evidence: %+v, %v", got, err)
-			}
-			_, err = os.Lstat(filepath.Join(root, pendingName))
-			if variant == "exact" && !errors.Is(err, os.ErrNotExist) || variant != "exact" && err != nil {
-				t.Errorf("wrong mode update file outcome: %v", err)
-			}
-		})
-	}
-}
-
 func TestRevokeForSetupPreservesForeignReservation(t *testing.T) {
 	ctx := context.Background()
 	root := disabledRoot(t)
-	config, err := activate(ctx, root, false)
+	config, err := activate(ctx, root)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1106,7 +1017,7 @@ func TestRevokeForSetupReportsUnconfirmedIsolationAfterRename(t *testing.T) {
 	ctx := context.Background()
 	for _, fallback := range []bool{false, true} {
 		root := disabledRoot(t)
-		if _, err := activate(ctx, root, false); err != nil {
+		if _, err := activate(ctx, root); err != nil {
 			t.Fatal(err)
 		}
 		if fallback {
@@ -1135,22 +1046,6 @@ func TestRevokeForSetupReportsUnconfirmedIsolationAfterRename(t *testing.T) {
 	}
 }
 
-func writeRecordingAuthorityFixture(t *testing.T, root, generation, phase string) {
-	t.Helper()
-	record := map[string]string{"generation": generation, "phase": phase}
-	if phase == "observing" || phase == "pending" {
-		record["epoch"] = strings.Repeat("d", 32)
-	}
-	if phase == "pending" || phase == "complete" {
-		record["observations_sha256"] = strings.Repeat("b", 64)
-	}
-	if phase == "registered" || phase == "complete" {
-		record["binding"] = strings.Repeat("a", 64)
-		record["registration_root"] = root
-	}
-	writeActivationTestDocument(t, root, "setup.authority.json", record)
-}
-
 func writeActivationTestDocument(t *testing.T, root, name string, value any) {
 	t.Helper()
 	data, err := json.Marshal(value)
@@ -1162,108 +1057,12 @@ func writeActivationTestDocument(t *testing.T, root, name string, value any) {
 	}
 }
 
-func TestRecordingAdmissionLegacyBeforeAuthorityAndAfterRevocation(t *testing.T) {
-	ctx := context.Background()
-	root := disabledRoot(t)
-	config, err := activate(ctx, root, false)
-	if err != nil {
-		t.Fatal(err)
-	}
-	reserve := filepath.Join(root, revocationPendingName)
-	if err := os.Remove(reserve); err != nil {
-		t.Fatal(err)
-	}
-	if got, err := Load(ctx, root); err != nil || got != config {
-		t.Fatalf("genuine pre-authority legacy activation could not record: %+v, %v", got, err)
-	}
-	// A legacy registration may be adopted before an observation write
-	// fails. A restored activation cannot rely on that surviving phase.
-	writeActivationTestDocument(t, root, "setup.authority.json", map[string]any{
-		"generation": config.Generation, "phase": "registered", "legacy": true,
-	})
-	path := filepath.Join(root, activationName)
-	before, err := os.ReadFile(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := RevokeForSetup(ctx, root); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(path, before, 0o600); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := Load(ctx, root); !errors.Is(err, ErrInactive) {
-		t.Errorf("surviving legacy registered authority admitted a restored activation: %v", err)
-	}
-}
-
-// An earlier version staged a change of the capture mode in a scoped file.
-func TestCaptureStageStopsRecordingAndRevocationRemovesOnlyItsOwn(t *testing.T) {
-	for _, scenario := range []string{"created", "partial", "synced", "foreign-generation", "foreign-key", "malformed", "extra-link"} {
-		t.Run(scenario, func(t *testing.T) {
-			ctx := context.Background()
-			root := disabledRoot(t)
-			before, err := activate(ctx, root, true)
-			if err != nil {
-				t.Fatal(err)
-			}
-			original, err := readActivation(root, activationName)
-			if err != nil {
-				t.Fatal(err)
-			}
-			update := original
-			update.Detailed = false
-			name := captureStagePrefix + original.Generation + "-" + strconv.FormatInt(original.ActivatedAtMS, 10)
-			if scenario == "foreign-generation" {
-				name = captureStagePrefix + strings.Repeat("1", 32) + "-" + strconv.FormatInt(original.ActivatedAtMS, 10)
-			}
-			if scenario == "foreign-key" {
-				update.Key = strings.Repeat("1", 64)
-			}
-			data := activationBytes(update)
-			switch scenario {
-			case "created":
-				data = nil
-			case "partial":
-				data = data[:len(data)/2]
-			case "malformed":
-				data = []byte("not a staged activation")
-			}
-			stage := filepath.Join(root, name)
-			if err := os.WriteFile(stage, data, 0600); err != nil {
-				t.Fatal(err)
-			}
-			if scenario == "extra-link" {
-				if err := os.Link(stage, filepath.Join(root, "unrelated-link")); err != nil {
-					t.Fatal(err)
-				}
-			}
-			assertInactive(t, before)
-			after, err := RevokeForSetup(ctx, root)
-			if err != nil || !after.RevocationDurable || after.RevokedGeneration != before.Generation {
-				t.Fatalf("revocation with a staged capture update: %+v, %v", after, err)
-			}
-			actual, err := os.ReadFile(stage)
-			switch scenario {
-			case "foreign-generation", "foreign-key", "malformed", "extra-link":
-				if err != nil || string(actual) != string(data) || !after.CaptureStage.Present() {
-					t.Errorf("unrelated staging was changed: %+v, %v", after, err)
-				}
-			default:
-				if !errors.Is(err, os.ErrNotExist) || after.CaptureStage.Present() {
-					t.Errorf("staging file left behind: %+v, %v", after, err)
-				}
-			}
-		})
-	}
-}
-
 func TestScopedKeylessReservePublicationAndAliasRecovery(t *testing.T) {
 	for _, scenario := range []string{"created", "partial", "synced", "linked", "copied", "malformed", "foreign"} {
 		t.Run(scenario, func(t *testing.T) {
 			ctx := context.Background()
 			root := disabledRoot(t)
-			config, err := prepare(ctx, root, false)
+			config, err := prepare(ctx, root)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -1324,155 +1123,42 @@ func TestScopedKeylessReservePublicationAndAliasRecovery(t *testing.T) {
 	}
 }
 
-func TestRevocationKeepsCaptureStageUntilIsolationIsDurable(t *testing.T) {
-	for _, scenario := range []string{"scoped", "legacy-complete", "both-complete"} {
-		t.Run(scenario, func(t *testing.T) {
-			ctx := context.Background()
-			root := disabledRoot(t)
-			config, err := activate(ctx, root, true)
-			if err != nil {
-				t.Fatal(err)
-			}
-			current, err := readActivation(root, activationName)
-			if err != nil {
-				t.Fatal(err)
-			}
-			current.Detailed = false
-			name := captureStagePrefix + current.Generation + "-" + strconv.FormatInt(current.ActivatedAtMS, 10)
-			if scenario != "legacy-complete" {
-				data := activationBytes(current)
-				if err := os.WriteFile(filepath.Join(root, name), data[:len(data)/2], 0600); err != nil {
-					t.Fatal(err)
-				}
-			}
-			switch scenario {
-			case "legacy-complete", "both-complete":
-				// Use a different JSON field order to model a verified older
-				// payload rather than assuming the new writer's encoding.
-				writeActivationTestDocument(t, root, pendingName, map[string]any{
-					"generation": current.Generation, "key": current.Key, "detailed": false, "activated_at_ms": current.ActivatedAtMS,
-				})
-			}
-			writeFixture(t, root, DatabaseName)
-			state, err := revokeForSetup(ctx, root, func(int) error { return unix.ENOSPC })
-			if !errors.Is(err, ErrCaptureRevocationUncertain) || state.CaptureStopDurable {
-				t.Fatalf("failed directory sync acknowledged revocation: %#v, %v", state, err)
-			}
-			if _, err := os.Stat(filepath.Join(root, DatabaseName)); err != nil {
-				t.Fatalf("failed sync discarded recordings: %v", err)
-			}
-			if _, stageErr := os.Stat(filepath.Join(root, name)); stageErr != nil {
-				if _, legacyErr := os.Stat(filepath.Join(root, pendingName)); legacyErr != nil {
-					t.Fatal("failed sync discarded both capture vetoes")
-				}
-			}
-			prunes := 0
-			prune := func(string) error { prunes++; return nil }
-			if err := MaintainGeneration(ctx, root, strings.Repeat("4", 32), prune); err != nil || prunes != 0 {
-				t.Fatalf("stale job touched durably isolated stage: %v, prunes=%d", err, prunes)
-			}
-			if err := MaintainGeneration(ctx, root, config.Generation, prune); err != nil || prunes != 1 {
-				t.Fatalf("hourly maintenance could not expire behind the real interrupted isolation: %v, prunes=%d", err, prunes)
-			}
-			state, err = RevokeForSetup(ctx, root)
-			if err != nil || !state.RevocationDurable {
-				t.Fatalf("retry after sync failure did not complete the revocation: %#v, %v", state, err)
-			}
-			for _, path := range []string{name, pendingName, DatabaseName} {
-				if _, err := os.Stat(filepath.Join(root, path)); !errors.Is(err, os.ErrNotExist) {
-					t.Fatalf("completed revocation left %s: %v", path, err)
-				}
-			}
-		})
+func TestMaintenanceFinishesOnlyItsOwnRevocation(t *testing.T) {
+	ctx := context.Background()
+	root := disabledRoot(t)
+	config, err := activate(ctx, root)
+	if err != nil {
+		t.Fatal(err)
 	}
+	writeFixture(t, root, DatabaseName)
+	if _, err := revokeForSetup(ctx, root, func(int) error { return unix.ENOSPC }); !errors.Is(err, ErrCaptureRevocationUncertain) {
+		t.Fatalf("failed directory sync acknowledged revocation: %v", err)
+	}
+	prune := func(string) error {
+		t.Error("pruned a revoked generation instead of deleting it")
+		return nil
+	}
+	if err := MaintainGeneration(ctx, root, strings.Repeat("4", 32), prune); err != nil {
+		t.Errorf("stale job = %v", err)
+	}
+	assertFiles(t, root, lockName, activationName, DatabaseName)
+	if err := MaintainGeneration(ctx, root, config.Generation, prune); err != nil {
+		t.Errorf("job of the revoked generation = %v", err)
+	}
+	assertFiles(t, root, lockName, activationName)
 }
 
-func TestScopedScratchProtectsMissingLifecycleLock(t *testing.T) {
-	for _, name := range []string{
-		captureStagePrefix + strings.Repeat("1", 32) + "-1",
-		reserveStagePrefix + strings.Repeat("1", 32),
-	} {
-		t.Run(name, func(t *testing.T) {
-			root := filepath.Join(t.TempDir(), "state")
-			if err := os.Mkdir(root, 0700); err != nil {
-				t.Fatal(err)
-			}
-			if err := os.WriteFile(filepath.Join(root, name), nil, 0600); err != nil {
-				t.Fatal(err)
-			}
-			if _, err := activate(context.Background(), root, false); !errors.Is(err, ErrLifecycleLockMissing) {
-				t.Fatalf("scratch allowed replacing a missing lifecycle lock: %v", err)
-			}
-			if _, err := os.Stat(filepath.Join(root, lockName)); !errors.Is(err, os.ErrNotExist) {
-				t.Errorf("initialized a different lifecycle lock over surviving scratch: %v", err)
-			}
-		})
+func TestReserveStageProtectsMissingLifecycleLock(t *testing.T) {
+	root := filepath.Join(t.TempDir(), "state")
+	if err := os.Mkdir(root, 0700); err != nil {
+		t.Fatal(err)
 	}
-}
-
-func TestRetirementRevalidatesCaptureAfterIsolation(t *testing.T) {
-	for _, scenario := range []string{"changed-bytes", "replaced-inode", "replaced-name", "replaced-link"} {
-		t.Run(scenario, func(t *testing.T) {
-			ctx := context.Background()
-			root := disabledRoot(t)
-			if _, err := activate(ctx, root, true); err != nil {
-				t.Fatal(err)
-			}
-			current, err := readActivation(root, activationName)
-			if err != nil {
-				t.Fatal(err)
-			}
-			current.Detailed = false
-			path := filepath.Join(root, captureStagePrefix+current.Generation+"-"+strconv.FormatInt(current.ActivatedAtMS, 10))
-			data := activationBytes(current)
-			if err := os.WriteFile(path, data, 0600); err != nil {
-				t.Fatal(err)
-			}
-			lifecycle, err := revokeForSetup(ctx, root, func(dir int) error {
-				_, err := os.Stat(filepath.Join(root, deferredRevocationName))
-				if err != nil {
-					t.Errorf("verified scratch lost its live-key proof before isolation sync: %v", err)
-				}
-				switch scenario {
-				case "changed-bytes":
-					if current.Key[0] == '1' {
-						current.Key = strings.Repeat("2", 64)
-					} else {
-						current.Key = strings.Repeat("1", 64)
-					}
-					data = activationBytes(current)
-				case "replaced-inode", "replaced-name", "replaced-link":
-					other := filepath.Join(root, "unrelated-private-file")
-					if err := os.Rename(path, other); err != nil {
-						return err
-					}
-					if scenario == "replaced-name" {
-						path += "1"
-					}
-					if scenario == "replaced-link" {
-						if err := os.Symlink(other, path); err != nil {
-							return err
-						}
-						return syncCleanupDirectory(dir)
-					}
-				}
-				if err := os.WriteFile(path, data, 0600); err != nil {
-					return err
-				}
-				return syncCleanupDirectory(dir)
-			})
-			if err != nil || !lifecycle.RevocationDurable || lifecycle.DeferredRevocation.Present() ||
-				!lifecycle.CaptureStage.Present() {
-				t.Fatalf("revocation lost the contradictory stage or retained a key for it: %#v, %v", lifecycle, err)
-			}
-			for range 2 {
-				if _, err := RevokeForSetup(ctx, root); !errors.Is(err, ErrPreparationPending) {
-					t.Errorf("repeat revocation accepted replaced scratch: %v", err)
-				}
-				if got, err := os.ReadFile(path); err != nil || string(got) != string(data) {
-					t.Fatalf("repeat revocation removed or changed unverified evidence: %v", err)
-				}
-			}
-		})
+	stage := reserveStagePrefix + strings.Repeat("1", 32)
+	if err := os.WriteFile(filepath.Join(root, stage), nil, 0600); err != nil {
+		t.Fatal(err)
 	}
+	if _, err := activate(context.Background(), root); !errors.Is(err, ErrLifecycleLockMissing) {
+		t.Fatalf("scratch allowed replacing a missing lifecycle lock: %v", err)
+	}
+	assertFiles(t, root, stage)
 }

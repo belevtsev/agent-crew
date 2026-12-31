@@ -24,8 +24,6 @@ TOKEN = re.compile(r"^[a-zA-Z0-9_.:/-]{1,180}$")
 EFFORTS = {"minimal", "low", "medium", "high", "xhigh", "max", "ultra"}
 FAILED_STATES = ("failed", "error", "errored", "interrupted", "aborted", "stopped", "cancelled", "canceled")
 REVIEW_ROLES = {"reviewer", "risk_reviewer", "risk-reviewer"}
-_AGENT_CREW_SKILLS = {PUBLIC_SKILL, "coding-team", "coding-teams", "team-audit", "test-first", "clarify", "archify"}
-_AGENT_CREW_SKILL_IDS = _AGENT_CREW_SKILLS | {f"{PUBLIC_SKILL}:{name}" for name in _AGENT_CREW_SKILLS}
 _CLAUDE_TOOL_SUMMARY = re.compile(r"  <tools-used-before-summary>(\w+(?:, \w+)*)</tools-used-before-summary>")
 _CLAUDE_SUMMARY_TAG = re.compile(r"<\s*(?:/\s*)?tools-used-before-summary\b", re.I)
 _CLAUDE_READ_TOOLS = {"Read", "Glob", "Grep"}
@@ -396,7 +394,8 @@ class Trace:
         skills = event.get("skills")
         if isinstance(skills, list) and (self.skills is None or self.skills == [PUBLIC_SKILL]):
             # Preserve multiplicity within a root observation and keep its first conflict.
-            self.skills = [name for name in skills if isinstance(name, str) and name in _AGENT_CREW_SKILL_IDS]
+            self.skills = [name for name in skills if isinstance(name, str)
+                           and (name == PUBLIC_SKILL or name.startswith(PUBLIC_SKILL + ":"))]
 
     def _claude_fail(self, tool_id: str, *, conflict: bool = False) -> None:
         self.agents[tool_id].fail()
@@ -609,7 +608,7 @@ class Trace:
                 if self.strict_roles and (additional_agent_input(tool) or (
                         parent and tool in ("Bash", "Write", "Edit", "MultiEdit", "NotebookEdit"))):
                     self.assignment_violation = True
-                if tool in ("Agent", "Task"):
+                if tool == "Agent":
                     if tool_id and isinstance(details, dict):
                         self.claude_dispatch(tool_id, details, event.get("parent_tool_use_id") is None)
                     else:

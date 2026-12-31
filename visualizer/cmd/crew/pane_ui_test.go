@@ -341,14 +341,12 @@ func TestPaneShowsPlanSteps(t *testing.T) {
 	frame := map[string]any{"text": "Session desk", "png": "", "plan": map[string]any{
 		"revision": 1, "progress": "Coordinator plan · 1/2 completed", "current": "Current: Second", "steps": []string{"1. Completed · First", "2. In progress · Second"},
 	}}
-	reply := func(authorized bool) map[string]any {
-		return map[string]any{"status": paneAnswer(0, map[string]any{
-			"recording": "on", "reason": "", "plan_titles_authorized": authorized, "view_token": fmt.Sprint("plan ", authorized), "frame": frame,
-		})}
-	}
+	reply := map[string]any{"status": paneAnswer(0, map[string]any{
+		"recording": "on", "reason": "", "view_token": "plan", "frame": frame,
+	})}
 	for _, rows := range []int{16, 40} {
 		pane, _ := fixture.open(t, home, rows, 58)
-		pane.answer(reply(true))
+		pane.answer(reply)
 		drawn := pane.do("tick", nil)
 		if !strings.Contains(drawn.text(), "Coordinator plan · 1/2 completed") || len(drawn.Buttons) != 2 || drawn.Buttons[1].Key != "show-plan" {
 			t.Fatalf("%d rows: plan = %q %q", rows, drawn.Lines, drawn.labels())
@@ -359,10 +357,6 @@ func TestPaneShowsPlanSteps(t *testing.T) {
 		}
 		if drawn = pane.press("Hide plan steps"); !slices.Contains(drawn.labels(), disableLabel) || strings.Contains(drawn.text(), "2. In progress") {
 			t.Errorf("%d rows: hidden steps = %q %q", rows, drawn.Lines, drawn.labels())
-		}
-		pane.answer(reply(false))
-		if drawn = pane.do("tick", nil); strings.Contains(drawn.text(), "Second") {
-			t.Errorf("%d rows: plan titles without permission: %q", rows, drawn.Lines)
 		}
 	}
 }

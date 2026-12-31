@@ -1,6 +1,7 @@
 package viewer
 
 import (
+	"bytes"
 	"context"
 	"crypto/rand"
 	"crypto/subtle"
@@ -104,7 +105,10 @@ func (s *Server) handle(w http.ResponseWriter, r *http.Request) {
 
 	switch r.URL.Path {
 	case "/":
-		serveAsset(w, "index.html", "text/html; charset=utf-8")
+		// The page has no transport of its own. native.go adds the shipped one.
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		const next = `<script src="/plan.js" defer></script>`
+		_, _ = w.Write(bytes.Replace(officeAsset("index.html"), []byte(next), []byte(`<script src="/local.js" defer></script>`+next), 1))
 	case "/app.css":
 		serveAsset(w, "app.css", "text/css; charset=utf-8")
 	case "/app.js":

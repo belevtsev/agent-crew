@@ -8,11 +8,10 @@ const mapSize = 14;
 const dispatchPageSize = 4;
 const seatPositions = officeDesign.seats;
 const maximumSliderStops = 1000n;
-const noAssignment = "No assignment text was recorded here. Message excerpts require detailed capture.";
 const state = {
   sessions: [], session: null, cursor: null, view: null, model: null, viewError: null,
   sessionLabels: new Map(),
-  sessionPageCursors: [""], sessionPageRequest: null, nextSessionCursor: "", sessionPageError: null, pagedSessions: false,
+  sessionPageCursors: [""], sessionPageRequest: null, nextSessionCursor: "", sessionPageError: null,
   agent: null, desk: true, observation: null, observationOrigin: null, activityLimit: pageSize, initialized: false, stepping: 0n,
   officePage: 0, dispatchOffset: 0, traceReturn: null,
   panel: "list", replayOpen: false, mapEnd: null, collapsed: new Set(),
@@ -26,11 +25,10 @@ const sessionDate = new Intl.DateTimeFormat(undefined, { month: "short", day: "n
 const officeSeats = new Map();
 const dispatchNodes = new Map();
 const sessionLane = Symbol("Session");
-const userLane = Symbol("User");
 const unknownLane = Symbol("Unknown actor");
 const statusLabels = new Map([
   ["started", "Started"], ["stopped", "Stopped"], ["completed", "Completed"],
-  ["interrupted", "Interrupted"], ["end_not_observed", "End not observed"], ["conflicting", "Conflicting status"],
+  ["interrupted", "Interrupted"], ["end_not_observed", "End not observed"],
 ]);
 const roleLabels = new Map([
   ["coder_pro", "Coder Pro"], ["context_explorer", "Context Explorer"], ["diagram_writer", "Diagram Writer"],
@@ -73,7 +71,7 @@ let pending;
 let officeStatus;
 let shownRecording;
 let settingsBusy = false;
-const transport = createTransport({ refresh, setOfficeStatus, showConnection, clearOffice });
+const transport = createTransport({ setOfficeStatus, showConnection, clearOffice });
 
 function text(node, value) {
   if (node.textContent !== value) node.textContent = value;
@@ -122,7 +120,7 @@ function showConnection(heading, message, empty = false) {
   elements["retry-view"].hidden = state.viewError === null;
   elements.connection.hidden = !message;
   elements["session-workspace"].hidden = Boolean(message);
-  if (transport.native) renderSettings();
+  renderSettings();
 }
 
 function stopPolling() {
@@ -146,7 +144,6 @@ function clearOffice() {
   state.sessionPageRequest = null;
   state.nextSessionCursor = "";
   state.sessionPageError = null;
-  state.pagedSessions = false;
   renderSelection();
   renderWorkspace();
 }
@@ -163,7 +160,7 @@ function recordingState() {
 }
 
 function officeOpen() {
-  return !transport.native || (recordingState() === "on" && !settingsBusy);
+  return recordingState() === "on" && !settingsBusy;
 }
 
 function renderSettings() {
@@ -194,11 +191,8 @@ function renderSettings() {
 }
 
 function setOfficeStatus(value) {
-  const authorized = officeStatus?.planTitlesAuthorized;
   officeStatus = value;
-  if (settingsBusy) return;
-  showRecordingState();
-  if (value && value.planTitlesAuthorized !== authorized) renderCoordinatorPlan();
+  if (!settingsBusy) showRecordingState();
 }
 
 // Only off and stopping mean that the recordings are gone. Every other state
@@ -317,14 +311,10 @@ async function refresh() {
     if (!state.sessionPageError || state.sessionPageRequest) {
       const cursors = state.sessionPageRequest ?? state.sessionPageCursors;
       const cursor = cursors.at(-1);
-      // A legacy backend accepts only the empty session-list request.
-      const selected = state.pagedSessions && /^[a-f0-9]{64}$/.test(previous?.id ?? "") ? previous.id : "";
-      const value = await transport.sessions(controller.signal, cursor, selected);
+      const page = await transport.sessions(controller.signal, cursor, previous?.id);
       if (pending !== controller) return;
-      const page = Array.isArray(value) ? { sessions: value } : value;
-      state.pagedSessions = Object.hasOwn(page, "nextCursor");
-      state.sessionPageCursors = state.pagedSessions ? cursors : [""];
-      state.nextSessionCursor = page.nextCursor ?? "";
+      state.sessionPageCursors = cursors;
+      state.nextSessionCursor = page.nextCursor;
       state.sessionPageRequest = null;
       state.sessionPageError = null;
       state.sessions = page.sessions;
@@ -352,9 +342,8 @@ async function refresh() {
       resetSelection();
       followLatest();
       if (state.sessionPageError) showConnection("Recorded sessions unavailable", "Retry the recording list to continue.");
-      else if (!state.sessions.length) showConnection("No recorded sessions", transport.native
-        ? "Start a new Codex chat and run an Agent Crew skill within 10 minutes. Activity appears here automatically. If Codex requests hook approval, review the Agent Crew hooks in /hooks."
-        : "Start a fresh Codex or Claude session and ask the agent to enroll through the visualizer tool within 10 minutes. Earlier sessions are not imported. This page updates automatically.", true);
+      else if (!state.sessions.length) showConnection("No recorded sessions",
+        "Start a new Codex chat and run an Agent Crew skill within 10 minutes. Activity appears here automatically. If Codex requests hook approval, review the Agent Crew hooks in /hooks.", true);
       else if (previous) showConnection("Session unavailable", "The selected session is no longer available. Choose another recording.");
       else showConnection("Choose a session", "Select a recorded session from the menu.");
       renderWorkspace();
@@ -392,43 +381,26 @@ async function refresh() {
     }
   } catch (error) {
     if (pending !== controller || document.hidden) return;
-    if (transport.native) {
-      // The transport is already reading the status that explains these.
-      if (["disabled", "paused", "unavailable"].includes(error.code)) return;
-      if (!readingView && error.code === "sessions_unavailable" && transport.available()) {
-        state.sessionPageError = state.sessionPageRequest ?? state.sessionPageCursors;
-        state.sessionPageRequest = null;
-        renderSelection();
-        if (!state.sessions.length && !state.session) showConnection("Recorded sessions unavailable", "Retry the recording list to continue.");
-      } else if (readingView && ["view_too_large", "view_unavailable"].includes(error.code)) {
-        resetSelection();
-        state.viewError = error.code;
-        state.replayOpen = true;
-        const tooLarge = error.code === "view_too_large";
-        showConnection(tooLarge ? "Recording view too large" : "Recorded activity unavailable", tooLarge
-          ? "This position is too large to display. Choose an earlier replay position or another recorded session."
-          : "Retry this position, move Replay, or choose another recorded session.");
-        renderSelection();
-        renderWorkspace();
-      } else {
-        showConnection("Office disconnected", "Recorded activity is unavailable. Retrying…");
-      }
-      return;
+    // The transport is already reading the status that explains these.
+    if (["disabled", "paused", "unavailable"].includes(error.code)) return;
+    if (!readingView && error.code === "sessions_unavailable" && transport.available()) {
+      state.sessionPageError = state.sessionPageRequest ?? state.sessionPageCursors;
+      state.sessionPageRequest = null;
+      renderSelection();
+      if (!state.sessions.length && !state.session) showConnection("Recorded sessions unavailable", "Retry the recording list to continue.");
+    } else if (readingView && ["view_too_large", "view_unavailable"].includes(error.code)) {
+      resetSelection();
+      state.viewError = error.code;
+      state.replayOpen = true;
+      const tooLarge = error.code === "view_too_large";
+      showConnection(tooLarge ? "Recording view too large" : "Recorded activity unavailable", tooLarge
+        ? "This position is too large to display. Choose an earlier replay position or another recorded session."
+        : "Retry this position, move Replay, or choose another recorded session.");
+      renderSelection();
+      renderWorkspace();
+    } else {
+      showConnection("Office disconnected", "Recorded activity is unavailable. Retrying…");
     }
-    resetSelection();
-    state.sessions = [];
-    if (error.status === 401) {
-      transport.forget?.();
-      state.session = null;
-      followLatest();
-      showConnection("Viewer link expired", "Reopen the full link from the viewer command.");
-    } else if (error.status === 404) {
-      state.session = null;
-      followLatest();
-      showConnection("Session unavailable", "The selected session is no longer available.");
-    } else showConnection("Viewer disconnected", "The local viewer is unavailable. Retrying…");
-    renderSelection();
-    renderWorkspace();
   } finally {
     clearTimeout(timeout);
     if (pending === controller) {
@@ -492,7 +464,7 @@ function sessionPickerLabels(sessions) {
 
 function renderSelection() {
   const picker = elements["session-picker"];
-  const sessions = state.pagedSessions && state.session && !state.sessions.some((session) => session.id === state.session.id)
+  const sessions = state.session && !state.sessions.some((session) => session.id === state.session.id)
     ? [state.session, ...state.sessions] : state.sessions;
   state.sessionLabels = sessionPickerLabels(sessions);
   const options = sessions.map((session) => [session.id, state.sessionLabels.get(session.id)]);
@@ -527,7 +499,7 @@ function renderPlayback(session) {
   const ended = session?.ended && !replaying;
   elements.mode.dataset.mode = session && !state.viewError && !ended ? (replaying ? "replay" : "live") : "";
   text(elements.mode, session && state.viewError ? "Activity unavailable" :
-    session ? (replaying ? "Replay" : ended ? "Session ended" : "Following latest") : transport.native ? "Office" : "Local viewer");
+    session ? (replaying ? "Replay" : ended ? "Session ended" : "Following latest") : "Office");
   const latest = BigInt(session?.through ?? 0);
   const requested = BigInt(state.cursor ?? state.view?.through ?? latest);
   const current = requested > latest ? latest : requested;
@@ -602,7 +574,6 @@ function snapshotModel(view) {
   const relationshipNotes = new Map();
   const sessionTransfers = [];
   const agentTransfers = new Map();
-  let prompt;
   function remember(id) {
     if (id && !ordinal.has(id)) ordinal.set(id, ordinal.size + 1);
   }
@@ -611,7 +582,7 @@ function snapshotModel(view) {
     // Encounter order remains stable when a previously ineligible agent becomes visible.
     for (const id of identities) remember(id);
     if (item.actor) latest.set(item.actor, item);
-    const sessionEvent = ["startup", "resume", "prompt", "enroll", "turn_end", "session_end"].includes(item.kind);
+    const sessionEvent = ["startup", "resume", "enroll", "turn_end", "session_end"].includes(item.kind);
     if ((!sessionEvent && item.actor && !agents.has(item.actor)) || excludedAgents.has(item.target)) continue;
     events.set(item.sequence, item);
     activity.push(item);
@@ -636,7 +607,6 @@ function snapshotModel(view) {
       }
     }
     if (item.kind === "handoff" && item.target) handoff.set(item.target, item);
-    if (item.kind === "prompt") prompt = item;
   }
   for (const agent of view.agents) {
     remember(agent.id);
@@ -657,7 +627,7 @@ function snapshotModel(view) {
     group.forEach((agent, index) => agentNames.set(agent.id, group.length > 1 ? role + " " + letterLabel(index) : role));
   }
   return { agents, events, activity, sessionMessages, finished, handoffs, issues, ordinal, latest, related, assignment, handoff,
-    relationshipNotes, rows, prompt, officeRoster, officeIndex, agentNames, sessionTransfers, agentTransfers };
+    relationshipNotes, rows, officeRoster, officeIndex, agentNames, sessionTransfers, agentTransfers };
 }
 
 function hierarchy(agents, ordinal, notes) {
@@ -755,7 +725,6 @@ function eventInfo(item) {
   switch (item.kind) {
     case "startup": return ["Session started", "started", "↳"];
     case "resume": return ["Session resumed", "resumed", "↻"];
-    case "prompt": return ["User request", "submitted a request", "“", "message"];
     case "plan_update": return ["Plan updated", "updated the plan", "≡"];
     case "enroll": return ["Recording enabled", "enabled recording", "◇"];
     case "start": return ["Agent started", "started", "▶"];
@@ -824,11 +793,6 @@ function activityDescription(item) {
   return state.model.agents.has(item.actor) ? agentName(item.actor) + " · " + action : action;
 }
 
-function compactExcerpt(value, limit) {
-  const characters = Array.from(value?.replace(/\s+/gu, " ").trim() ?? "");
-  return characters.slice(0, limit).join("") + (characters.length > limit ? "…" : "");
-}
-
 function recordedEventDescription(item) {
   if (!item) return "";
   if (isTransfer(item)) {
@@ -843,7 +807,6 @@ function recordedEventDescription(item) {
 }
 
 function actorName(item) {
-  if (item.kind === "prompt") return "User";
   if (state.model?.agents.has(item.actor)) return agentName(item.actor);
   if (isTransfer(item) || ["start", "stop", "complete"].includes(item.kind)) return "Actor not recorded";
   return "Session";
@@ -1039,7 +1002,6 @@ function renderContext(agent) {
   const hasView = Boolean(session);
   elements["session-meta"].hidden = !hasView || Boolean(agent);
   elements["agent-meta"].hidden = !agent;
-  elements.assignment.hidden = !hasView;
   elements.technical.hidden = !hasView;
   text(elements["session-id"], session?.id || "");
   elements["agent-id-label"].hidden = !agent;
@@ -1055,20 +1017,11 @@ function renderContext(agent) {
     state.view?.activityTruncated ? "No direct activity in this view" : "No direct activity observed");
   text(elements["agent-time"], formatTime(latest?.at));
 
-  const incoming = agent ? state.model.assignment.get(agent.id) : state.model?.prompt;
-  text(elements["assignment-heading"], agent ? "Recorded assignment" : "Latest recorded request");
-  text(elements["assignment-text"], incoming?.text || (transport.native
-    ? "Assignment and request text are excluded by metadata mode." : noAssignment));
-  elements.assignment.dataset.excerpt = String(Boolean(incoming?.text));
-  elements["assignment-source"].hidden = !incoming;
-  const source = incoming?.kind === "prompt" ? "User" : incoming ? transferLabel(incoming) + (incoming.actor ? " from " + actorName(incoming) : " · actor not recorded") : "";
-  text(elements["assignment-source"], incoming ? source + " · " + formatTime(incoming.at) : "");
-  const handoff = agent ? state.model.handoff.get(agent.id) : null;
-  elements.handoff.hidden = !handoff;
-  elements.handoff.dataset.excerpt = String(Boolean(handoff?.text));
-  text(elements["handoff-text"], handoff ? handoff.text || "No handoff text was recorded here." : "");
-  const handoffSource = handoff ? transferLabel(handoff) + (handoff.actor ? " from " + actorName(handoff) : " · actor not recorded") : "";
-  text(elements["handoff-source"], handoff ? handoffSource + " · " + formatTime(handoff.at) : "");
+  for (const kind of ["assignment", "handoff"]) {
+    const item = agent ? state.model[kind].get(agent.id) : null;
+    elements[kind].hidden = !item;
+    text(elements[kind + "-source"], item ? transferLabel(item) + (item.actor ? " from " + actorName(item) : " · actor not recorded") + " · " + formatTime(item.at) : "");
+  }
   renderDispatches(agent);
 }
 
@@ -1095,12 +1048,9 @@ function renderDialogue(message) {
   const settings = overview ? "" : agentSettingsLabel(subject);
   text(elements["context-settings"], settings);
   elements["context-settings"].hidden = !settings;
-  const excerpt = message?.text?.trim();
   const observed = subject ? model.latest.get(subject.id) : null;
   const activity = observed?.kind === "tool" ? toolActivity(observed) :
     subject ? observedAction(subject) : "";
-  elements["context-observed"].hidden = !excerpt || !activity;
-  text(elements["context-observed"], excerpt && activity ? "Last activity · " + activity : "");
   const fromSession = isSessionTransfer(message);
   const labels = [
     ["context-incoming-label", message ? (fromSession ? "Session" : actorName(message)) + " → " + transferTarget(message) : ""],
@@ -1115,15 +1065,9 @@ function renderDialogue(message) {
   elements["context-message-kind"].dataset.kind = message?.kind ?? "";
   elements["context-message-time"].dateTime = message?.at ?? "";
   const paragraph = elements["context-incoming-text"];
-  const key = message?.sequence ?? "";
-  if (paragraph.dataset.event !== key) {
-    paragraph.dataset.event = key;
-    paragraph.removeAttribute("data-expanded");
-    elements["context-more"].setAttribute("aria-expanded", "false");
-    text(elements["context-more"], "Read full message");
-  }
-  text(paragraph, excerpt || (activity ? "Last activity · " + activity :
-    message ? "" : model ? "Choose a desk to review its activity." : "Loading recorded messages…"));
+  paragraph.dataset.event = message?.sequence ?? "";
+  text(paragraph, activity ? "Last activity · " + activity :
+    message ? "" : model ? "Choose a desk to review its activity." : "Loading recorded messages…");
   paragraph.hidden = !paragraph.textContent;
   for (const [control, endpoint, label] of [
     ["context-recipient", message?.target, "Show recipient"],
@@ -1135,13 +1079,6 @@ function renderDialogue(message) {
     jump.dataset.endpoint = jump.hidden ? "" : endpoint;
     text(jump, jump.hidden ? "" : label + " · page " + (Math.floor(index / seatPositions.length) + 1));
   }
-  updateMessageDisclosure();
-}
-
-function updateMessageDisclosure() {
-  const paragraph = elements["context-incoming-text"];
-  elements["context-more"].hidden = !paragraph.hasAttribute("data-expanded") &&
-    paragraph.scrollHeight <= paragraph.clientHeight + 1;
 }
 
 function makeSVG(tag, attributes) {
@@ -1188,10 +1125,9 @@ function createSeat(id) {
   shortRole.setAttribute("aria-hidden", "true");
   const settings = element("span", undefined, "seat-settings");
   const status = element("span", undefined, "seat-status");
-  const message = element("span", undefined, "seat-message");
-  tag.append(roleLabel, shortRole, settings, status, message);
+  tag.append(roleLabel, shortRole, settings, status);
   control.append(portrait, tag);
-  return { root: control, portrait, badge, roleLabel, shortRole, settings, status, message, role: null };
+  return { root: control, portrait, badge, roleLabel, shortRole, settings, status, role: null };
 }
 
 function actionSprite(name, className = "activity-icon") {
@@ -1249,14 +1185,8 @@ function updateSeat(node, { agent, position }) {
   text(node.settings, settings);
   node.settings.hidden = !settings;
   text(node.status, action);
-  const incoming = state.model.sessionMessages.get(agent.id);
-  const excerpt = compactExcerpt(incoming?.text, 45);
-  root.toggleAttribute("data-message", Boolean(excerpt));
-  root.dataset.messageKind = incoming?.kind ?? "";
-  text(node.message, excerpt);
   const fullSettings = agentSettingsLabel(agent);
-  root.title = name + (fullSettings ? " · " + fullSettings : "") + " · Last observed: " + action + " · Lifecycle: " + status +
-    (excerpt ? " · Session " + (incoming.kind === "handoff" ? "handoff: " : "assignment: ") + excerpt : "");
+  root.title = name + (fullSettings ? " · " + fullSettings : "") + " · Last observed: " + action + " · Lifecycle: " + status;
   root.setAttribute("aria-label", root.title);
   root.setAttribute("aria-pressed", String(agent.id === state.agent));
 }
@@ -1299,10 +1229,6 @@ function renderOffice() {
   const hasTokens = typeof reported === "string" && /^\d+$/.test(reported);
   elements["recorded-token-stat"].hidden = !hasTokens;
   text(elements["game-tokens"], hasTokens ? BigInt(reported).toLocaleString() : "");
-  const request = compactExcerpt(model?.prompt?.text, 125);
-  elements["view-request"].hidden = !request;
-  elements["board-request-row"].hidden = !request;
-  text(elements["board-request"], request);
   const latestEvent = state.view?.activity.at(-1);
   const visibleEvent = model?.events.get(latestEvent?.sequence);
   text(elements["board-position"], visibleEvent ? activityDescription(visibleEvent) :
@@ -1537,7 +1463,6 @@ function updateObservation(node, item) {
   const context = [];
   if ((item.kind === "handoff" || item.kind === "dispatch") && !item.target) context.push("Target not recorded");
   if (state.model.agents.has(item.parent)) context.push("Parent · " + agentName(item.parent));
-  if (item.text) context.push("Excerpt available");
   node.context.hidden = !context.length;
   text(node.context, context.join(" · "));
   text(node.time, formatEventTime(item.at, state.view.session.lastActivity));
@@ -1563,29 +1488,13 @@ function openObservation(sequence, origin) {
   renderObservationSelection();
 }
 
-function openRecordedRequest() {
-  const request = state.model?.prompt;
-  if (!request?.text?.trim()) return;
-  const opening = state.observation !== request.sequence || state.observationOrigin !== "request";
-  state.observation = opening ? request.sequence : null;
-  state.observationOrigin = "request";
-  state.traceReturn = null;
-  renderObservationSelection();
-  (opening ? elements["inspect-excerpt-label"] : elements["view-request"]).focus();
-}
-
 function renderObservationSelection() {
-  const requestInspector = elements["request-inspector"];
-  const requestHadFocus = requestInspector.contains(document.activeElement);
   renderOffice();
   const item = state.model?.events.get(state.observation);
   const activityControl = state.panel === "map" ? mapPins.get(item?.sequence) : activityNodes.get(item?.sequence)?.control;
   const deskControl = dispatchNodes.get(item?.sequence)?.control;
-  const requestOpen = state.observationOrigin === "request" && item?.kind === "prompt" && Boolean(item.text?.trim());
-  const expanded = requestOpen ? elements["view-request"] :
-    state.observationOrigin === "desk" ? deskControl : state.observationOrigin === "activity" ? activityControl : null;
-  requestInspector.hidden = !requestOpen;
-  const controls = [elements["view-request"], ...mapPins.values(), ...Array.from(activityNodes.values(), (node) => node.control),
+  const expanded = state.observationOrigin === "desk" ? deskControl : state.observationOrigin === "activity" ? activityControl : null;
+  const controls = [...mapPins.values(), ...Array.from(activityNodes.values(), (node) => node.control),
     ...Array.from(dispatchNodes.values(), (node) => node.control)];
   for (const control of controls) {
     control.setAttribute("aria-expanded", String(control === expanded));
@@ -1594,19 +1503,14 @@ function renderObservationSelection() {
   }
   const inspector = elements.inspector;
   inspector.hidden = !expanded;
-  if (requestHadFocus && !requestOpen && !expanded) {
-    (elements["view-request"].hidden ? elements["replay-toggle"] : elements["view-request"]).focus({ preventScroll: true });
-  }
   renderTransferNavigation(expanded ? item : null);
   if (!expanded) {
     if (inspector.parentElement !== elements["activity-body"]) elements["activity-body"].append(inspector);
     fillMetadata(elements["inspect-values"], []);
     fillMetadata(elements["inspect-ids"], []);
-    text(elements["inspect-text"], "");
     return;
   }
-  const parent = requestOpen ? requestInspector :
-    state.panel === "map" && expanded === activityControl ? elements["activity-body"] : expanded.closest("li");
+  const parent = state.panel === "map" && expanded === activityControl ? elements["activity-body"] : expanded.closest("li");
   if (inspector.parentElement !== parent) {
     elements["inspect-technical"].open = false;
     parent.append(inspector);
@@ -1618,10 +1522,6 @@ function renderObservationSelection() {
     ["Target", isTransfer(item) ? transferTarget(item) : state.model.agents.has(item.target) && agentName(item.target)],
     ["Tool", toolLabels.get(item.tool)], ["Tool phase", item.toolPhase],
   ]);
-  elements["inspect-text"].hidden = !item.text;
-  elements["inspect-excerpt-label"].hidden = !item.text;
-  elements["inspect-missing"].hidden = Boolean(item.text);
-  text(elements["inspect-text"], item.text || "");
   fillMetadata(elements["inspect-ids"], [
     ["Position", item.sequence], ["Actor ID", state.model.agents.has(item.actor) && item.actor],
     ["Parent ID", state.model.agents.has(item.parent) && item.parent], ["Target ID", state.model.agents.has(item.target) && item.target],
@@ -1652,7 +1552,6 @@ function renderActivity(agent) {
 }
 
 function eventLane(item) {
-  if (item.kind === "prompt") return userLane;
   if (state.model.agents.has(item.actor)) return item.actor;
   return isSessionTransfer(item) || actorName(item) === "Session" ? sessionLane : unknownLane;
 }
@@ -1725,14 +1624,14 @@ function renderAgentTimeline(agent, alignNewest = false) {
   header.append(headings);
 
   const lanes = new Set(items.map(eventLane));
-  const order = [sessionLane, userLane, ...state.model.rows.map(({ agent }) => agent.id)];
+  const order = [sessionLane, ...state.model.rows.map(({ agent }) => agent.id)];
   const sorted = new Set([...order.filter((id) => lanes.has(id)), ...lanes]);
   const body = element("tbody");
   let restore;
   for (const id of sorted) {
     const lane = element("tr");
     lane.toggleAttribute("data-selected", id === agent?.id);
-    const name = id === sessionLane ? "Session" : id === userLane ? "User" : id === unknownLane ? "Actor not recorded" : agentName(id);
+    const name = id === sessionLane ? "Session" : id === unknownLane ? "Actor not recorded" : agentName(id);
     const label = element("th", undefined, "map-lane");
     label.scope = "row";
     if (state.model.agents.has(id)) {
@@ -1787,8 +1686,7 @@ function selectPanel(panel) {
 
 function renderCoordinatorPlan() {
   const { view, cursor } = state;
-  const authorized = !transport.native || officeStatus?.planTitlesAuthorized === true;
-  window.agentCrewPlan.render(authorized ? view?.plan : undefined, {
+  window.agentCrewPlan.render(view?.plan, {
     visible: Boolean(view), identity: view?.session.id ?? "", replay: cursor !== null,
   });
 }
@@ -1833,11 +1731,6 @@ elements["visualization-disable"].addEventListener("click", (event) => {
     changeVisualization(() => transport.update(false));
   }
 });
-elements["context-more"].addEventListener("click", () => {
-  const expanded = elements["context-incoming-text"].toggleAttribute("data-expanded");
-  elements["context-more"].setAttribute("aria-expanded", String(expanded));
-  text(elements["context-more"], expanded ? "Show less" : "Read full message");
-});
 elements["session-picker"].addEventListener("change", (event) => selectSession(event.currentTarget.value));
 elements["newer-sessions"].addEventListener("click", () => changeSessionPage(-1));
 elements["older-sessions"].addEventListener("click", () => changeSessionPage(1));
@@ -1866,7 +1759,6 @@ for (const id of ["context-recipient", "context-sender"]) {
     officeSeats.get(agent)?.root.focus({ preventScroll: true });
   });
 }
-elements["view-request"].addEventListener("click", openRecordedRequest);
 elements["dispatch-newer"].addEventListener("click", () => changeDispatchPage(-1));
 elements["dispatch-older"].addEventListener("click", () => changeDispatchPage(1));
 elements["trace-sender"].addEventListener("click", () => followTransferEndpoint("sender"));
@@ -1904,17 +1796,11 @@ elements.older.addEventListener("click", () => {
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) {
     stopPolling();
-    transport.suspend?.();
+    transport.suspend();
   } else {
-    transport.resume?.();
+    transport.resume();
     refresh();
   }
 });
 
-new ResizeObserver(updateMessageDisclosure).observe(elements["office-scene"]);
-
-if (transport.native) {
-  renderSelection();
-  showConnection("Connecting to the Office", "Checking the Agent Crew plugin…");
-}
 transport.start();

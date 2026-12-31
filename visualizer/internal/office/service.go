@@ -4,7 +4,6 @@ package office
 import (
 	"context"
 	"errors"
-	"fmt"
 	"io"
 	"os"
 	"path/filepath"
@@ -23,10 +22,6 @@ type cleanupJob interface {
 	Unregister(context.Context) error
 	Bootout(context.Context) error
 }
-
-// ErrPlanTitles reports that this recording was turned on without consent to
-// save plan titles.
-var ErrPlanTitles = fmt.Errorf("%w: plan titles are not allowed", recording.ErrNotEligible)
 
 type Service struct {
 	client     recording.Client
@@ -82,7 +77,7 @@ func (s *Service) active(ctx context.Context) (state.Config, error) {
 	if err != nil {
 		return state.Config{}, err
 	}
-	if journal.Generation != cfg.Generation || cfg.Detailed || s.consent(cfg.Generation) != "" {
+	if journal.Generation != cfg.Generation || s.consent(cfg.Generation) != "" {
 		return state.Config{}, state.ErrInactive
 	}
 	return cfg, nil
@@ -108,7 +103,7 @@ func (s *Service) Hook(ctx context.Context, input io.Reader) error {
 	}
 	event, receipt, err := host.DecodePluginObservation(s.client, input)
 	switch {
-	case errors.Is(err, host.ErrIgnored), errors.Is(err, host.ErrTooLarge), errors.Is(err, host.ErrMalformed), errors.Is(err, host.ErrUnverifiedEnrollment):
+	case errors.Is(err, host.ErrIgnored), errors.Is(err, host.ErrTooLarge), errors.Is(err, host.ErrMalformed):
 		return nil
 	case err != nil:
 		return err
@@ -117,12 +112,6 @@ func (s *Service) Hook(ctx context.Context, input io.Reader) error {
 		event = recording.Input{
 			Client: s.client, Kind: recording.Enroll, Session: receipt.Session, Project: receipt.Project,
 			Turn: receipt.Turn, Call: receipt.Call, Receipt: receipt.Receipt,
-		}
-	}
-	if event.Kind == recording.PlanUpdate {
-		authorized, err := s.planTitlesAuthorized(cfg)
-		if err != nil || !authorized {
-			return err
 		}
 	}
 	store, err := recording.OpenWithClock(ctx, cfg, s.now)
@@ -283,27 +272,11 @@ func (s *Service) IssueClaudePlanReceipt(ctx context.Context, session, call stri
 	return s.issuePlanReceipt(ctx, recording.Claude, session, "", call, plan)
 }
 
-func (s *Service) planTitlesAuthorized(cfg state.Config) (bool, error) {
-	journal, err := s.journal()
-	return err == nil && journal.Generation == cfg.Generation && !journal.Stopping && journal.PlanTitles, err
-}
-
 func (s *Service) issuePlanReceipt(ctx context.Context, client recording.Client, session, turn, call string, plan recording.Plan) (string, error) {
 	if s.client != client {
 		return "", recording.ErrNotEligible
 	}
-	cfg, err := s.active(ctx)
-	if err != nil {
-		return "", err
-	}
-	authorized, err := s.planTitlesAuthorized(cfg)
-	if err != nil {
-		return "", err
-	}
-	if !authorized {
-		return "", ErrPlanTitles
-	}
-	store, err := recording.OpenWithClock(ctx, cfg, s.now)
+	store, err := s.open(ctx)
 	if err != nil {
 		return "", err
 	}

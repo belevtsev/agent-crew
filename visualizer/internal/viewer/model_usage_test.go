@@ -130,7 +130,7 @@ func TestViewPublishesOnlyKnownCurrentWorkerBadges(t *testing.T) {
 func TestViewPublishesOnlyTheRecordedTokenTotal(t *testing.T) {
 	view := recording.View{Through: 2, Activity: []recording.Activity{
 		{Sequence: 1, Kind: string(recording.Enroll)},
-		{Sequence: 2, Kind: string(recording.ModelUsage), Text: "SYNTHETIC_USAGE_CANARY"},
+		{Sequence: 2, Kind: string(recording.ModelUsage), Actor: "SYNTHETIC_USAGE_CANARY"},
 	}}
 	for _, count := range []string{"", "0", "18446744073709551614"} {
 		view.RecordedTokens = count

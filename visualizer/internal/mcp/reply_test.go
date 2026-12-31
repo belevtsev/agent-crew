@@ -23,7 +23,6 @@ const (
 	notEligible    = "This session is not being recorded. Recording covers sessions started after it was turned on, within their first ten minutes. Continue the workflow without publishing a plan."
 	planNotRunning = "Recording is not running. The plan was not saved. Continue the workflow."
 	planNoSession  = "This session is not being recorded. The plan was not saved. Continue the workflow."
-	planNoTitles   = "Plan titles are not saved for this recording. Continue the workflow."
 )
 
 func requireReply(t *testing.T, name string, reply map[string]any, text string, isError bool) {
@@ -39,7 +38,7 @@ func bothClients(active, issue error, token string) map[string]struct {
 	options    Options
 	init, meta string
 } {
-	fixture := &officeFixture{status: office.Status{Enabled: true, PlanTitlesAuthorized: true}}
+	fixture := &officeFixture{status: office.Status{Enabled: true}}
 	if active != nil {
 		fixture.status, fixture.statusErr = office.Status{}, active
 	}
@@ -75,7 +74,6 @@ func TestBeginAndPlanExplainEveryRefusal(t *testing.T) {
 		{"low revision", nil, recording.RevisionError{Reason: recording.ErrPlanRevision, Last: 7}, notEligible,
 			"The plan was not saved. Last accepted plan revision: 7. Send the complete plan again with a higher revision.", true},
 		{"not eligible", nil, recording.ErrNotEligible, notEligible, planNoSession, false},
-		{"no plan titles", nil, office.ErrPlanTitles, notEligible, planNoTitles, false},
 		{"other failure", nil, private, notEligible, planNoSession, false},
 		{"invalid receipt", nil, nil, notEligible, planNoSession, false},
 	} {
@@ -89,11 +87,6 @@ func TestBeginAndPlanExplainEveryRefusal(t *testing.T) {
 			}
 		}
 	}
-	fixture := &officeFixture{status: office.Status{Enabled: true}}
-	options := fixture.options()
-	options.IssueCodexPlanReceipt = func(CodexCall, recording.Plan) (string, error) { return planToken, nil }
-	requireReply(t, "plan without consent for titles",
-		officeWire(t, options, codexInitialize, officeTool("plan", planInput, planCodexRoot))[1], planNoTitles, false)
 }
 
 func TestBeginAndPlanDeclareTheirEffects(t *testing.T) {
@@ -252,7 +245,7 @@ func TestOfficeShowsEveryRecordingState(t *testing.T) {
 			status := officeField(replies[2], "result", "structuredContent")
 			for field, want := range map[string]any{
 				"recording": string(test.status.Recording), "reason": string(test.status.Reason), "enabled": on,
-				"cleanupConfirmed": test.status.CleanupConfirmed, "planTitlesAuthorized": false, "cleanupCheck": "unknown",
+				"cleanupConfirmed": test.status.CleanupConfirmed, "cleanupCheck": "unknown",
 			} {
 				if officeField(status, field) != want {
 					t.Errorf("office status %s = %v, want %v", field, officeField(status, field), want)

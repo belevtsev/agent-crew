@@ -34,7 +34,7 @@ func TestCodexFallbackUsesOnlyExactSuccessfulDefaultDispatch(t *testing.T) {
 				"session_id": "root", "hook_event_name": tc.event, "tool_use_id": "call", "tool_name": kind,
 				"tool_input": args, "tool_response": result,
 			})
-			in, _, err := DecodeObservation(recording.Codex, strings.NewReader(string(raw)))
+			in, _, err := DecodePluginObservation(recording.Codex, strings.NewReader(string(raw)))
 			if err != nil || in.TargetRole != tc.want {
 				t.Errorf("assigned role = %q, err = %v, want %q", in.TargetRole, err, tc.want)
 			}
@@ -53,7 +53,7 @@ func TestCodexFallbackMatchesPackagedRolesWithoutClaimingNativeJiraWriter(t *tes
 			"tool_response": map[string]any{"agent_id": child},
 			"tool_input":    map[string]any{"agent_type": "default", "message": "Agent Crew role: " + role + "\nPrivate assignment body"},
 		})
-		input, _, err := DecodeObservation(recording.Codex, strings.NewReader(string(raw)))
+		input, _, err := DecodePluginObservation(recording.Codex, strings.NewReader(string(raw)))
 		if err != nil || input.Kind != recording.Dispatch || input.Target != child ||
 			input.TargetRole != expected {
 			t.Errorf("role %q: kind %s, target %s, fallback %q, err %v; want retained dispatch and role %q", role, input.Kind, input.Target, input.TargetRole, err, expected)

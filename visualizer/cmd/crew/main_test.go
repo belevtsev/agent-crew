@@ -158,7 +158,7 @@ func seedActiveOffice(t *testing.T, home string) string {
 	if err != nil {
 		t.Fatal(err)
 	}
-	writeOfficeFixture(t, root, "cleanup.generation", "active\n"+cfg.Generation)
+	writeActiveJournal(t, root, cfg.Generation)
 	const installedAt = "2026-12-31T09:18:09.182Z"
 	config := filepath.Join(home, ".claude")
 	if err := os.MkdirAll(filepath.Join(config, "plugins"), 0o700); err != nil {
@@ -214,7 +214,7 @@ func TestCrewNativeOfficeCanFinishCleanupAfterMissingJournal(t *testing.T) {
 func seedOfficeRecording(t *testing.T, root string, client recording.Client) {
 	t.Helper()
 	ctx := context.Background()
-	cfg, err := state.PrepareWithGeneration(ctx, root, false, strings.Repeat("a1", 16))
+	cfg, err := state.PrepareWithGeneration(ctx, root, strings.Repeat("a1", 16))
 	if err == nil {
 		err = state.Commit(ctx, cfg)
 	}
@@ -316,8 +316,8 @@ func TestCrewNativeOfficeGuardedCleanup(t *testing.T) {
 						t.Fatal(err)
 					}
 					writeOfficeFixture(t, root, "lifecycle.lock", "")
-					writeOfficeFixture(t, root, "cleanup.generation", "active\n"+generation)
-					writeOfficeFixture(t, root, ".activation.pending", `{"generation":"1029384756abcdef1029384756abcdef","detailed":false,"key":"abc`)
+					writeActiveJournal(t, root, generation)
+					writeOfficeFixture(t, root, ".activation.pending", `{"generation":"1029384756abcdef1029384756abcdef","key":"abc`)
 				} else {
 					seedOfficeRecording(t, root, recording.Client(client))
 					cfg, err := state.Load(context.Background(), root)
@@ -326,7 +326,7 @@ func TestCrewNativeOfficeGuardedCleanup(t *testing.T) {
 					}
 					generation = cfg.Generation
 					if scenario == "stale" {
-						writeOfficeFixture(t, root, "cleanup.generation", "active\n"+generation)
+						writeActiveJournal(t, root, generation)
 					}
 				}
 				retry := callOfficeTestCommand(t, crew, home, client, "retry-cleanup")
@@ -369,6 +369,11 @@ func TestCrewNativeOfficeGuardedCleanup(t *testing.T) {
 			})
 		}
 	}
+}
+
+func writeActiveJournal(t *testing.T, root, generation string) {
+	t.Helper()
+	writeOfficeFixture(t, root, "cleanup.generation", "active\n"+generation+"\nplan-titles-v1")
 }
 
 func writeOfficeFixture(t *testing.T, root, name, content string) {

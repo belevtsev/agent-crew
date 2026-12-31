@@ -28,8 +28,8 @@ func ClockAhead(ctx context.Context, root, generation string, wall time.Time) (t
 	return max(0, time.Unix(0, latest).Sub(wall)), nil
 }
 
-// inspect reads one value without maintaining or upgrading the database. The
-// value stays unchanged when there is no database.
+// inspect reads one value without changing the database. The
+// value stays unchanged when there is no database or it is still empty.
 func inspect(ctx context.Context, root, generation, query string, value any) error {
 	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
@@ -47,6 +47,9 @@ func inspect(ctx context.Context, root, generation, query string, value any) err
 			return errors.New("cannot initialize local recording database")
 		}
 		defer db.Close()
+		if created, err := databaseCreated(ctx, db); err != nil || !created {
+			return err
+		}
 		if err := db.QueryRowContext(ctx, query).Scan(value); err != nil {
 			return databaseError(ctx, "cannot inspect local recording database")
 		}

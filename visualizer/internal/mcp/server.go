@@ -62,13 +62,9 @@ type connection struct {
 	cleanup    cleanupCheck
 }
 
-// Serve handles one MCP connection until EOF. It never logs client input.
-// The enrollment response leaves recording decisions to the native host hook.
-func Serve(input io.Reader, output io.Writer) error {
-	return ServeConfigured(input, output, Options{})
-}
-
-// ServeConfigured serves the native enrollment tools and optional Codex Office.
+// ServeConfigured serves the native enrollment tools and optional Codex Office
+// on one MCP connection until EOF. It never logs client input. The enrollment
+// response leaves recording decisions to the native host hook.
 func ServeConfigured(input io.Reader, output io.Writer, options Options) error {
 	reader := bufio.NewReaderSize(input, maxFrame+1)
 	encoder := json.NewEncoder(output)
@@ -321,7 +317,7 @@ func (c *connection) status() office.Status {
 		return office.Status{Recording: office.Unknown}
 	}
 	if c.options.Office == nil {
-		return office.Status{Recording: office.On, PlanTitlesAuthorized: true}
+		return office.Status{Recording: office.On}
 	}
 	status, _ := c.options.Office.Status(c.ctx)
 	return status

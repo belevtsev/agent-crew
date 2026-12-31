@@ -1,40 +1,25 @@
 "use strict";
 
-// Transport used by the standalone HTTP test fixture.
-function createTransport({ refresh, showConnection }) {
-  const supplied = new URLSearchParams(location.hash.slice(1)).get("token");
-  let token = supplied;
-  try {
-    if (supplied) {
-      sessionStorage.setItem("agent-crew.viewer", supplied);
-      history.replaceState(null, "", location.pathname);
-    } else token = sessionStorage.getItem("agent-crew.viewer");
-  } catch { /* Browser storage is optional. */ }
+// Stands in for native.js in the HTTP tests. The recording is always on.
+function createTransport({ setOfficeStatus }) {
+  const token = new URLSearchParams(location.hash.slice(1)).get("token");
+  const status = { enabled: true, recording: "on", reason: "", cleanupCheck: "unknown" };
 
-  async function readJSON(path, signal) {
+  async function readJSON(path, signal, code) {
     const response = await fetch(path, {
       headers: { Authorization: "Bearer " + token }, credentials: "omit", cache: "no-store", redirect: "error", signal,
     });
-    if (!response.ok) {
-      const error = new Error("Viewer request failed");
-      error.status = response.status;
-      throw error;
-    }
-    return response.json();
+    if (response.ok) return response.json();
+    if (response.status === 401) setOfficeStatus(null);
+    throw Object.assign(new Error("Viewer request failed"), { code: response.status === 401 ? "unavailable" : code });
   }
 
   return {
-    native: false,
-    start() {
-      if (token) refresh();
-      else showConnection("Open the local viewer", "Open the full link from the viewer command.");
-    },
-    available: () => Boolean(token),
-    sessions: (signal) => readJSON("/api/sessions", signal),
-    view(args, signal) { return readJSON("/api/view?" + new URLSearchParams(args), signal); },
-    forget() {
-      token = null;
-      try { sessionStorage.removeItem("agent-crew.viewer"); } catch { /* Browser storage is optional. */ }
-    },
+    start: () => setOfficeStatus(status),
+    resume() {},
+    suspend() {},
+    available: () => true,
+    sessions: async (signal) => ({ sessions: await readJSON("/api/sessions", signal, "sessions_unavailable"), nextCursor: "" }),
+    view: (args, signal) => readJSON("/api/view?" + new URLSearchParams(args), signal, "view_unavailable"),
   };
 }

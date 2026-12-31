@@ -33,12 +33,11 @@ type Event struct {
 type Status uint8
 
 const (
-	Started   Status = iota + 1
-	Stopped          // A turn stopped. The agent may resume or complete.
-	Completed        // An explicit completion was observed. The agent may resume.
-	Conflicting
-	Interrupted    // The caller stopped the agent before it finished.
-	EndNotObserved // The session ended while the agent was still started.
+	Started        Status = iota + 1
+	Stopped               // A turn stopped. The agent may resume or complete.
+	Completed             // An explicit completion was observed. The agent may resume.
+	Interrupted           // The caller stopped the agent before it finished.
+	EndNotObserved        // The session ended while the agent was still started.
 )
 
 // Agent describes the available lifecycle evidence for an observed agent.
@@ -52,21 +51,16 @@ type Agent struct {
 	StartObserved bool
 }
 
-// IssueKind orders the issues at one position, so its values must not move. The
-// first three are no longer reported.
+// IssueKind orders the issues at one position.
 type IssueKind uint8
 
 const (
-	MissingSequence IssueKind = iota + 1
-	ConflictingSequence
-	ConflictingEventID
-	MissingEventID
+	MissingEventID IssueKind = iota + 1
 	MissingAgentID
 	UnknownKind
 	UnknownParent
 	ConflictingRole
 	ConflictingParent
-	ConflictingStatus
 	CyclicParent
 )
 

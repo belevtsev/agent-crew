@@ -13,9 +13,9 @@ const (
 	PlanReceipt          = contract.PlanReceipt
 )
 
-func nativePlan(envelope object, event string, in recording.Input, claudeServer string) (recording.Input, *EnrollmentCandidate, error) {
-	if event == "PreToolUse" && in.Tool == PluginClaudePlanTool && claudeServer == pluginClaudeBeginServer {
-		return toolBinding(envelope, in, claudeServer)
+func nativePlan(envelope object, event string, in recording.Input) (recording.Input, *EnrollmentCandidate, error) {
+	if event == "PreToolUse" && in.Tool == PluginClaudePlanTool {
+		return toolBinding(envelope, in)
 	}
 	if event != "PostToolUse" || !rootContext(in.Client, envelope) || !succeeded(envelope) {
 		return recording.Input{}, nil, ErrIgnored
@@ -33,7 +33,7 @@ func nativePlan(envelope object, event string, in recording.Input, claudeServer 
 		}
 		result = response["content"]
 	} else {
-		if in.Tool != PluginClaudePlanTool || claudeServer != pluginClaudeBeginServer || !pluginServer(envelope, claudeServer) {
+		if in.Tool != PluginClaudePlanTool || !pluginServer(envelope) {
 			return recording.Input{}, nil, ErrIgnored
 		}
 	}

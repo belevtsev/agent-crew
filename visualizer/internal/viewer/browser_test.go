@@ -44,7 +44,8 @@ func TestBackgroundFixtureRejectsIncorrectBundleOrLaunchPolicy(t *testing.T) {
 	if runtime.GOOS != "darwin" {
 		t.Skip("requires the Swift macOS fixture")
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	// A slow CI runner needs more than 30 seconds to compile the fixture.
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 	defer cancel()
 	command := exec.CommandContext(ctx, "swift", "testdata/viewer.swift", "--test-background-launch")
 	output, err := command.CombinedOutput()
@@ -155,7 +156,7 @@ func runViewerInWebKit(t *testing.T, scenario string) {
 	}
 	executable := compileViewerFixture(t)
 	metadata := scenario == "metadata-office" || strings.HasPrefix(scenario, "native")
-	reader := &workflowReader{roster: scenario == "characters", language: scenario == "language", game: scenario == "game", sessionPicker: scenario == "session-picker", metadata: metadata, glance: scenario == "glance" || scenario == "visibility" || scenario == "game" || metadata}
+	reader := &workflowReader{roster: scenario == "characters", game: scenario == "game", sessionPicker: scenario == "session-picker", metadata: metadata, glance: scenario == "glance" || scenario == "visibility" || scenario == "game" || metadata}
 	reader.latest.Store(83)
 	if reader.metadata {
 		reader.latest.Store(86)
@@ -227,7 +228,6 @@ const (
 
 type workflowReader struct {
 	roster        bool
-	language      bool
 	game          bool
 	glance        bool
 	sessionPicker bool
@@ -305,9 +305,6 @@ func (r *workflowReader) Read(_ context.Context, id string, through *uint64) (re
 	appendEvent := func(item recording.Activity) {
 		if item.Sequence <= cursor {
 			item.At = time.Unix(int64(item.Sequence), 0).UTC()
-			if r.metadata {
-				item.Text = ""
-			}
 			view.Activity = append(view.Activity, item)
 		}
 	}
@@ -315,39 +312,29 @@ func (r *workflowReader) Read(_ context.Context, id string, through *uint64) (re
 		{Sequence: 1, Kind: "startup"},
 		{Sequence: 2, Kind: "dispatch", Target: "lead-hidden-identifier"},
 		{Sequence: 3, Kind: "start", Actor: "lead-hidden-identifier", Role: "architect"},
-		{Sequence: 4, Kind: "dispatch", Actor: "lead-hidden-identifier", Target: "reviewer-a", Role: "architect", Text: "Original layout check. " + hostile},
+		{Sequence: 4, Kind: "dispatch", Actor: "lead-hidden-identifier", Target: "reviewer-a", Role: "architect"},
 		{Sequence: 5, Kind: "start", Actor: "reviewer-a", Parent: "lead-hidden-identifier", Role: "reviewer"},
 		{Sequence: 6, Kind: "dispatch", Actor: "lead-hidden-identifier", Target: "reviewer-b", Role: "architect"},
 		{Sequence: 7, Kind: "start", Actor: "reviewer-b", Parent: "lead-hidden-identifier", Role: "reviewer"},
 		{Sequence: 8, Kind: "start", Actor: "orphan", Parent: "missing-parent-id", Role: "context_explorer"},
-		{Sequence: 9, Kind: "handoff", Actor: "reviewer-b", Target: "unknown-target", Text: "Outgoing excerpt"},
-		{Sequence: 10, Kind: "handoff", Target: "orphan", Text: "Confirm viewport layouts."},
+		{Sequence: 9, Kind: "handoff", Actor: "reviewer-b", Target: "unknown-target"},
+		{Sequence: 10, Kind: "handoff", Target: "orphan"},
 		{Sequence: 11, Kind: "dispatch"},
 		{Sequence: 12, Kind: "start", Actor: "coder", Role: "coder"},
 		{Sequence: 13, Kind: "start", Actor: "verifier", Role: "verifier"},
-		{Sequence: 14, Kind: "dispatch", Actor: "coder", Target: "reviewer-a", Text: "Latest assignment. " + hostile},
-		{Sequence: 15, Kind: "handoff", Actor: "verifier", Target: "reviewer-a", Text: "Sent from the next desk page."},
+		{Sequence: 14, Kind: "dispatch", Actor: "coder", Target: "reviewer-a"},
+		{Sequence: 15, Kind: "handoff", Actor: "verifier", Target: "reviewer-a"},
 	} {
 		appendEvent(event)
 	}
 	firstTool := uint64(16)
-	if r.language {
-		appendEvent(recording.Activity{Sequence: 16, Kind: "prompt", Text: "Earlier request"})
-		appendEvent(recording.Activity{Sequence: 17, Kind: "prompt"})
-		appendEvent(recording.Activity{Sequence: 18, Kind: "prompt", Text: "Review the saved changes. " + hostile})
-		firstTool = 19
-	}
 	if r.glance {
 		appendEvent(recording.Activity{Sequence: 16, Kind: "handoff", Target: "orphan"})
-		appendEvent(recording.Activity{Sequence: 17, Kind: "tool", Actor: "reviewer-a", Tool: "shell", ToolPhase: "before", Text: hostile})
+		appendEvent(recording.Activity{Sequence: 17, Kind: "tool", Actor: "reviewer-a", Tool: "shell", ToolPhase: "before"})
 		appendEvent(recording.Activity{Sequence: 18, Kind: "tool", Actor: "reviewer-b", Tool: "search", ToolPhase: "after"})
 		appendEvent(recording.Activity{Sequence: 19, Kind: "dispatch", Target: "reviewer-a"})
 		appendEvent(recording.Activity{Sequence: 20, Kind: "dispatch", Target: "coder"})
-		laterMessage := "Private until the desk is observed"
-		if r.game {
-			laterMessage += ". <img src=x onerror=alert(9)> " + strings.Repeat("Check the recorded review checklist. ", 16) + "End of recorded message."
-		}
-		appendEvent(recording.Activity{Sequence: 21, Kind: "dispatch", Target: "hidden-role", Text: laterMessage})
+		appendEvent(recording.Activity{Sequence: 21, Kind: "dispatch", Target: "hidden-role"})
 		appendEvent(recording.Activity{Sequence: 22, Kind: "start", Actor: "hidden-role"})
 		appendEvent(recording.Activity{Sequence: 23, Kind: "dispatch", Target: "hidden-status"})
 		appendEvent(recording.Activity{Sequence: 24, Kind: "dispatch", Target: "hidden-both"})
@@ -362,7 +349,7 @@ func (r *workflowReader) Read(_ context.Context, id string, through *uint64) (re
 	for i := firstTool; i <= 82 && i <= cursor; i++ {
 		appendEvent(recording.Activity{Sequence: i, Kind: "tool", Actor: "lead-hidden-identifier", Tool: "file", ToolPhase: "after"})
 	}
-	appendEvent(recording.Activity{Sequence: 83, Kind: "handoff", Actor: "lead-hidden-identifier", Target: "reviewer-b", Text: "Review the updated rollout."})
+	appendEvent(recording.Activity{Sequence: 83, Kind: "handoff", Actor: "lead-hidden-identifier", Target: "reviewer-b"})
 	if r.metadata {
 		view.Observed = make(map[string]recording.ModelObservation)
 		if cursor >= 12 {

@@ -30,7 +30,7 @@ The pane uses Claude Code's native mod interface. If the command is missing, sta
 
 ## Follow the Coordinator plan
 
-Turning on visualization allows the office to save short Coordinator plan step titles and their reported progress alongside activity metadata. Titles can contain private project details and may appear in the office, the Claude pane, or native calls that read recordings. If you already had recording on before this feature, turn it off and back on for the client you want to use. Turning it off deletes that client's saved recordings.
+Turning on visualization allows the office to save short Coordinator plan step titles and their reported progress alongside activity metadata. Titles can contain private project details and may appear in the office, the Claude pane, or native calls that read recordings.
 
 An eligible plan has 1–12 steps with titles of up to 80 Unicode characters each. The office saves new revisions when the host can associate a top-level plan or update with the recorded session. It cannot establish which skill requested the plan. The office shows the latest revision at the current replay position and uses the reported steps and statuses. A plan can be missing or out of date if the host does not supply an eligible update.
 
@@ -38,7 +38,7 @@ In Codex, expand **Coordinator plan** to see the steps and use **Replay** to see
 
 ## Read worker settings
 
-In the pixel office and Claude pane, worker cards show the supported model and reasoning effort settings reported for that worker in place of the numbered badge. Two workers with the same role can have different settings. Missing fields are omitted, and older recordings may have neither field. Availability depends on what the client reports. [Codex hooks](https://learn.chatgpt.com/docs/hooks) · [Claude Code hook inputs](https://code.claude.com/docs/en/hooks#common-input-fields)
+In the pixel office and Claude pane, worker cards show the supported model and reasoning effort settings reported for that worker in place of the numbered badge. Two workers with the same role can have different settings. Missing fields are omitted. Availability depends on what the client reports. [Codex hooks](https://learn.chatgpt.com/docs/hooks) · [Claude Code hook inputs](https://code.claude.com/docs/en/hooks#common-input-fields)
 
 If the client reports a model and omits effort, the card can show an effort labeled **Preset**. This appears only when the reported model exactly matches the shipped default for that worker's role and client. The label describes the shipped configuration and leaves the effort used during the run unverified. If the client reports effort, the card uses the reported setting.
 
@@ -65,7 +65,7 @@ If turning visualization on fails, read the reason shown and check the current s
 
 Each account has one recording profile per client. Turning recording on or choosing Resume binds it to the plugin installation and client configuration folder you use. Resuming from a second profile moves it there and pauses the first. The hourly job checks only the recorded profile.
 
-A paused recording saves nothing new and hides saved recordings until you resume. They are kept, and still expire after 30 days of inactivity. **Resume recording** (Claude Code) and **Resume visualization** (Codex) appear for the first three messages below. A recording turned on by an earlier build is paused until you resume it. If it holds no recordings, the hourly job can turn it off instead once the office has been opened with the new build.
+A paused recording saves nothing new and hides saved recordings until you resume. They are kept, and still expire after 30 days of inactivity. **Resume recording** (Claude Code) and **Resume visualization** (Codex) appear for the first three messages below.
 
 | Message | What to do |
 | --- | --- |
@@ -94,7 +94,7 @@ To delete the recordings without the plugin, run the copy of the program that st
 "$HOME/.local/state/agent-crew-office/<client>/crew" disable --client <client> --delete-recordings
 ```
 
-Success prints `Recording is off. All saved Codex recordings are deleted.` or `Recording is off. All saved Claude Code recordings are deleted.` Without `--delete-recordings`, the command changes nothing and exits with an error. A copy left by an earlier build does not know the command. Install the current plugin again, then turn recording off in the client.
+Success prints `Recording is off. All saved Codex recordings are deleted.` or `Recording is off. All saved Claude Code recordings are deleted.` Without `--delete-recordings`, the command changes nothing and exits with an error.
 
 ### Remove the files by hand
 

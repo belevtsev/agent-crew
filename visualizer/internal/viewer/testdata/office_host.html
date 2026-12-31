@@ -8,7 +8,7 @@
 <script>
   const fixture = /* fixture data */;
   const office = document.getElementById('office');
-  const status = { enabled: Boolean(fixture.bounded || fixture.paged), cleanupConfirmed: true, planTitlesAuthorized: false };
+  const status = { enabled: Boolean(fixture.bounded || fixture.paged), cleanupConfirmed: true };
   const calls = [];
   let rejecting = false;
   let statusDelay = 0;
@@ -99,7 +99,7 @@
             break;
           }
           const sessions = fixture.bounded ? [fixture.bounded.latest.session, fixture.bounded.small.session] : [latest.session];
-          send(result(data.id, { sessions: empty ? [] : sessions }));
+          send(result(data.id, { sessions: empty ? [] : sessions, nextCursor: '' }));
           break;
         }
         if (fixture.paged) {
@@ -130,13 +130,11 @@
           followSwitches();
           status.enabled = true;
           status.cleanupConfirmed = true;
-          status.planTitlesAuthorized = true;
           send(result(data.id, { values: { visualization: true } }));
         } else cleanupRequest(() => {
           followSwitches();
           status.enabled = false;
           status.cleanupConfirmed = !failCleanup;
-          status.planTitlesAuthorized = false;
           freshRecording = false;
           if (status.cleanupConfirmed) send(result(data.id, { values: { visualization: false } }));
           else send(result(data.id, { code: 'cleanup_unconfirmed', values: { visualization: false } }, true));

@@ -253,7 +253,7 @@ func TestEveryStatusReachesAppJS(t *testing.T) {
 }
 
 func TestReplayStepsPassHiddenRows(t *testing.T) {
-	kinds := []recording.Kind{recording.Startup, recording.ModelUsage, recording.Active, recording.Prompt, recording.ModelUsage, recording.TurnEnd, recording.Active}
+	kinds := []recording.Kind{recording.Startup, recording.ModelUsage, recording.Active, recording.TurnEnd, recording.ModelUsage, recording.TurnEnd, recording.Active}
 	views := map[string]viewData{}
 	for through := range len(kinds) + 1 {
 		view := recording.View{Session: recording.Summary{ID: "session", Client: recording.Codex, Through: 7}, Through: uint64(through)}
@@ -263,10 +263,10 @@ func TestReplayStepsPassHiddenRows(t *testing.T) {
 		views[sequence(view.Through)] = viewFrom(view)
 	}
 	var positions []string
-	runOffice(t, `function createTransport() {
+	runOffice(t, `function createTransport({ setOfficeStatus }) {
 		return {
-			native: false, start() {}, available: () => true,
-			sessions: async () => [data["7"].session],
+			start: () => setOfficeStatus({ recording: "on" }), available: () => true,
+			sessions: async () => ({ sessions: [data["7"].session], nextCursor: "" }),
 			view: async ({ through }) => data[through ?? "7"],
 		};
 	}`, views, `
@@ -296,14 +296,14 @@ func TestSelectingAnotherRecordingFollowsItsLatestRow(t *testing.T) {
 	}
 	for _, hidden := range []recording.Kind{recording.ModelUsage, recording.Active} {
 		views := map[string]viewData{
-			"a": recorded("a", recording.Startup, recording.Prompt, recording.TurnEnd), "a2": recorded("a", recording.Startup, recording.Prompt),
-			"b": recorded("b", recording.Startup, recording.Prompt, hidden), "b2": recorded("b", recording.Startup, recording.Prompt),
+			"a": recorded("a", recording.Startup, recording.PlanUpdate, recording.TurnEnd), "a2": recorded("a", recording.Startup, recording.PlanUpdate),
+			"b": recorded("b", recording.Startup, recording.PlanUpdate, hidden), "b2": recorded("b", recording.Startup, recording.PlanUpdate),
 		}
 		var states []string
-		runOffice(t, `function createTransport() {
+		runOffice(t, `function createTransport({ setOfficeStatus }) {
 			return {
-				native: false, start() {}, available: () => true,
-				sessions: async () => [data.a.session, data.b.session],
+				start: () => setOfficeStatus({ recording: "on" }), available: () => true,
+				sessions: async () => ({ sessions: [data.a.session, data.b.session], nextCursor: "" }),
 				view: async ({ session, through }) => data[session + (through ?? "")],
 			};
 		}`, views, `

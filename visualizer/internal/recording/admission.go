@@ -78,16 +78,7 @@ func (s *Store) maintainWithin(ctx context.Context, db *sql.DB, wall time.Time, 
 		observed := wall.UnixNano()
 		latest := max(stored, observed)
 		now = time.Unix(0, latest).UTC()
-		shortLived := []string{"receipts"}
-		for _, name := range []string{"office_plan_receipts", "office_calls"} {
-			present, err := hasTable(ctx, tx, name)
-			if err != nil {
-				return err
-			}
-			if present {
-				shortLived = append(shortLived, name)
-			}
-		}
+		shortLived := []string{"receipts", "office_plan_receipts", "office_calls"}
 		if observed < stored {
 			// The remaining lifetime of pending proofs is uncertain. Deny
 			// their admissions through the original deadline so a duplicate
@@ -130,29 +121,4 @@ func deleteRows(ctx context.Context, tx *sql.Tx, statement string, values ...any
 		return 0, databaseError(ctx, "cannot count expired recording rows")
 	}
 	return count, nil
-}
-
-// Preserve old recordings while removing legacy admissions and receipts whose
-// original startup freshness cannot be proven after this schema change.
-func upgradeV1(ctx context.Context, db *sql.DB) error {
-	const rename = `
-ALTER TABLE activity RENAME TO activity_v1;
-ALTER TABLE receipts RENAME TO receipts_v1;
-ALTER TABLE sessions RENAME TO sessions_v1;
-ALTER TABLE admissions RENAME TO admissions_v1;
-DROP INDEX receipts_by_session;
-DROP INDEX sessions_by_activity;
-`
-	const copyAndDelete = `
-INSERT INTO sessions SELECT * FROM sessions_v1;
-INSERT INTO activity SELECT * FROM activity_v1;
-UPDATE recording_clock SET latest=COALESCE((SELECT MAX(last_activity) FROM sessions),0) WHERE id=1;
-DROP TABLE activity_v1;
-DROP TABLE receipts_v1;
-DROP TABLE sessions_v1;
-DROP TABLE admissions_v1;
-`
-	return transact(ctx, db, func(tx *sql.Tx) error {
-		return execute(ctx, tx, rename+schema+copyAndDelete)
-	})
 }

@@ -16,7 +16,7 @@ func requireState(t *testing.T, svc *Service, recording Recording, reason Reason
 	status, err := svc.Status(t.Context())
 	on, off := recording == On, recording == Off
 	if status.Recording != recording || status.Reason != reason || status.Enabled != on || status.CleanupConfirmed != (on || off) ||
-		status.PlanTitlesAuthorized != on || (err != nil && recording != Unknown) {
+		(err != nil && recording != Unknown) {
 		t.Errorf("status = %+v, %v; want %s / %q", status, err, recording, reason)
 	}
 }
@@ -272,7 +272,7 @@ func TestEnableRefusesAnotherSpellingOfTheHome(t *testing.T) {
 	}
 }
 
-// Earlier builds could turn recording on under the data volume's path.
+// The home folder can also be reached under the data volume's path.
 func TestAnotherSpellingOfTheHomeCanTurnOff(t *testing.T) {
 	if runtime.GOOS != "darwin" {
 		t.Skip("macOS data volume")

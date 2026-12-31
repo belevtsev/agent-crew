@@ -11,7 +11,7 @@ import (
 	"github.com/belevtsev/agent-crew/visualizer/internal/replay"
 )
 
-func TestRepeatedLifecycleKeepsFirstSourceKey(t *testing.T) {
+func TestRepeatedLifecycleRecordsEachChangeOnce(t *testing.T) {
 	s, _ := setup(t)
 	id := enroll(t, s, privateSession)
 	worker := Input{Client: Codex, Session: privateSession, Actor: privateActor, Turn: privateTurn, Role: "coder"}
@@ -25,23 +25,9 @@ func TestRepeatedLifecycleKeepsFirstSourceKey(t *testing.T) {
 	if got := fmt.Sprint(kinds); got != "[start stop start stop start]" {
 		t.Errorf("recorded lifecycle = %s, want each change once", got)
 	}
-	var first [2]string
-	var want [2]string
-	err := s.operation(context.Background(), false, func(ctx context.Context, db *sql.DB, key [32]byte) error {
-		// Earlier versions used exactly these keys. Keeping them lets a
-		// session that is upgraded midway still recognize a repeated hook.
-		want = [2]string{identity(key, "event/start", privateActor, privateTurn), identity(key, "event/stop", privateActor, privateTurn)}
-		return errors.Join(
-			db.QueryRowContext(ctx, "SELECT source FROM activity WHERE kind='start' ORDER BY sequence LIMIT 1").Scan(&first[0]),
-			db.QueryRowContext(ctx, "SELECT source FROM activity WHERE kind='stop' ORDER BY sequence LIMIT 1").Scan(&first[1]),
-		)
-	})
-	if err != nil || first != want {
-		t.Errorf("first source keys = %v, %v, want %v", first, err, want)
-	}
 }
 
-// Rows and tables from a later version must not stop this reader.
+// An activity kind that this reader does not know must not stop it.
 func TestUnknownActivityKindsAreIgnored(t *testing.T) {
 	s, _ := setup(t)
 	id := enroll(t, s, privateSession)
@@ -49,9 +35,6 @@ func TestUnknownActivityKindsAreIgnored(t *testing.T) {
 	before := read(t, s, id, nil)
 	err := s.operation(context.Background(), false, func(ctx context.Context, db *sql.DB, _ [32]byte) error {
 		return transact(ctx, db, func(tx *sql.Tx) error {
-			if err := execute(ctx, tx, "CREATE TABLE later_table (id TEXT)"); err != nil {
-				return err
-			}
 			_, err := appendActivity(ctx, tx, id, "later", Activity{
 				Sequence: 3, At: syntheticTime, Kind: "later_kind", Actor: before.Activity[1].Actor, Target: "unknown",
 			}, nil)

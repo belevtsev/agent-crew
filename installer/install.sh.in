@@ -288,13 +288,6 @@ state_home=$(normalize_path "${XDG_STATE_HOME:-$home_dir/.local/state}")
 state_dir=$(normalize_path "$state_home/agent-crew")
 safe_dir "$state_dir"
 
-# Releases before v2.0.0 kept their receipts here. Without them the installed
-# files would look like the user's own, so stop before reading a profile.
-old_state_dir="$state_home/belevtsev-agents"
-if [ -e "$old_state_dir/pending" ] || [ -L "$old_state_dir/pending" ] || [ -s "$old_state_dir/heads.tsv" ]; then
-    die "$old_state_dir records an installation from before v2.0.0, which this release cannot update or roll back. Run the v2.2.2 installer for it first and follow its instructions: https://github.com/belevtsev/agent-crew/releases/tag/v2.2.2. No files updated."
-fi
-
 for required in awk cmp find mktemp sort tar; do
     command -v "$required" >/dev/null 2>&1 || die "$required is required"
 done
@@ -683,17 +676,6 @@ report_removed_edits() {
     done < "$active_txn/operations.tsv"
 }
 
-report_retired_skills() {
-    retired_names=
-    for retired_name in archify clarify coding-team coding-teams team-audit test-first; do
-        if grep -Fqx "$retired_name" "$workspace/retired-skills"; then
-            retired_names="${retired_names:+$retired_names, }$retired_name"
-        fi
-    done
-    [ -n "$retired_names" ] || return 0
-    note "Retired skills: $retired_names. Use the agent-crew skill instead. Update saved prompts, AGENTS.md and CLAUDE.md that name them."
-}
-
 merge_settings() (
     python=$(find_python) || die "Merging existing $1 settings requires Python 3.11+ on PATH. No changes applied."
     "$python" -I -S -B "$extracted/settings/merge_settings.py" "$@" ||
@@ -790,7 +772,6 @@ plan_install() {
     : > "$workspace/plan"
     : > "$workspace/changed"
     : > "$workspace/retired"
-    : > "$workspace/retired-skills"
     : > "$workspace/removed-edits"
     # A destination already managed by one target cannot become another
     # target's destination, even with explicit replacement.
@@ -838,13 +819,6 @@ plan_install() {
             actual=$(file_hash "$dest")
             if [ "$new_digest" = - ]; then
                 printf '%s\t%s\t-\n' "$plan_target" "$dest" >> "$workspace/retired"
-                case $dest in
-                    */skills/*/SKILL.md)
-                        if [ "$actual" != - ]; then
-                            retired_name=${dest%/SKILL.md}
-                            printf '%s\n' "${retired_name##*/}" >> "$workspace/retired-skills"
-                        fi ;;
-                esac
             fi
             src=-
             if [ "$member" != - ]; then src="$extracted/$member"; fi
@@ -1346,7 +1320,6 @@ if [ "$dry_run" = yes ]; then
         fi
         printf '%s\t%s\n' "$preview_action" "$preview_path"
     done < "$workspace/plan"
-    if [ "$mode" = install ]; then report_retired_skills; fi
     note "No files updated."
     exit 0
 fi
@@ -1354,8 +1327,6 @@ fi
 prepare_transaction
 apply_transaction
 if [ "$mode" = rollback ]; then note "Previous installation restored for: $targets"
-else
-    note "Installed $release_version for: $targets"
-    report_retired_skills
+else note "Installed $release_version for: $targets"
 fi
 report_removed_edits

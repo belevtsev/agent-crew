@@ -50,7 +50,6 @@ type activityData struct {
 	Role      string    `json:"role,omitempty"`
 	Tool      string    `json:"tool,omitempty"`
 	ToolPhase string    `json:"toolPhase,omitempty"`
-	Text      string    `json:"text,omitempty"`
 }
 
 type viewData struct {
@@ -103,7 +102,7 @@ func viewFrom(view recording.View) viewData {
 		}
 		result.Activity = append(result.Activity, activityData{
 			Sequence: sequence(item.Sequence), At: item.At, Kind: item.Kind, Actor: item.Actor, Parent: item.Parent,
-			Target: item.Target, Role: item.Role, Tool: item.Tool, ToolPhase: item.ToolPhase, Text: item.Text,
+			Target: item.Target, Role: item.Role, Tool: item.Tool, ToolPhase: item.ToolPhase,
 		})
 	}
 	ended := (view.Session.Ended && view.Through >= view.Session.Through) || lastKind == string(recording.SessionEnd)
@@ -190,8 +189,6 @@ func agentStatus(status replay.Status) string {
 		return "stopped"
 	case replay.Completed:
 		return "completed"
-	case replay.Conflicting:
-		return "conflicting"
 	case replay.Interrupted:
 		return "interrupted"
 	case replay.EndNotObserved:
@@ -203,12 +200,6 @@ func agentStatus(status replay.Status) string {
 
 func issueLabel(kind replay.IssueKind) string {
 	switch kind {
-	case replay.MissingSequence:
-		return "Missing observations"
-	case replay.ConflictingSequence:
-		return "Conflicting observations"
-	case replay.ConflictingEventID:
-		return "Conflicting event identity"
 	case replay.MissingEventID:
 		return "Missing event identity"
 	case replay.MissingAgentID:
@@ -221,8 +212,6 @@ func issueLabel(kind replay.IssueKind) string {
 		return "Conflicting agent roles"
 	case replay.ConflictingParent:
 		return "Conflicting agent parents"
-	case replay.ConflictingStatus:
-		return "Conflicting agent status"
 	case replay.CyclicParent:
 		return "Cyclic parent links"
 	default:

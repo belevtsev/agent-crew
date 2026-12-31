@@ -91,11 +91,6 @@ class ReleaseAssets(unittest.TestCase):
         originals = build.payload()
         codex = "codex/skills/agent-crew/archify/runtime.tar.gz"
         claude = "claude/skills/agent-crew/archify/runtime.tar.gz"
-        # Exercise the gate independently of when the package builder relocates these members.
-        for client, path in (("codex", codex), ("claude", claude)):
-            legacy = f"{client}/skills/coding-team/archify/runtime.tar.gz"
-            if legacy in originals:
-                originals[path] = originals.pop(legacy)
         self.enterContext(patch.object(build, "payload", return_value=originals))
         for change, path, body, reason in (
             ("missing", "LICENSE", None, "asset_missing_member"),

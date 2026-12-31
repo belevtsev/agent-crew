@@ -2,9 +2,12 @@ package office
 
 import (
 	"context"
+	"database/sql"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -14,15 +17,15 @@ import (
 	"github.com/belevtsev/agent-crew/visualizer/internal/state"
 )
 
-// earlierBuild removes what builds before install.binding did not write.
-func earlierBuild(t *testing.T, root string) {
+// removeBinding leaves the recording without an installation record.
+func removeBinding(t *testing.T, root string) {
 	t.Helper()
 	if err := os.Remove(filepath.Join(root, bindingName)); err != nil && !errors.Is(err, os.ErrNotExist) {
 		t.Fatal(err)
 	}
 }
 
-func TestExistingInstallPausesAndResumesWithRows(t *testing.T) {
+func TestRecordingWithoutAnInstallationRecordPausesAndResumesWithRows(t *testing.T) {
 	f := newFixture(t)
 	svc, root := enabled(t, f, recording.Claude)
 	recordOfficeFixture(t, svc, f.ctx, "first")
@@ -32,7 +35,7 @@ func TestExistingInstallPausesAndResumesWithRows(t *testing.T) {
 		t.Fatal(err)
 	}
 	generation := f.job.job.Generation
-	earlierBuild(t, root)
+	removeBinding(t, root)
 
 	requireState(t, svc, Paused, ReasonNotConfirmed)
 	callHook(t, svc, f.ctx, claudeBegin("waiting", "call", receipt, "agent-crew"))
@@ -58,41 +61,7 @@ func TestExistingInstallPausesAndResumesWithRows(t *testing.T) {
 	requireCount(t, svc, f.ctx, 2)
 }
 
-// An earlier version could activate detailed capture.
-func TestDetailedActivationIsRefusedAndCanBeDeleted(t *testing.T) {
-	f := newFixture(t)
-	svc, root := enabled(t, f, recording.Claude)
-	recordOfficeFixture(t, svc, f.ctx, "record")
-	path := filepath.Join(root, "activation.json")
-	metadata, err := os.ReadFile(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	detailed := strings.Replace(string(metadata), `"detailed":false`, `"detailed":true`, 1)
-	if detailed == string(metadata) {
-		t.Fatal("the activation does not name its capture mode")
-	}
-	if err := os.WriteFile(path, []byte(detailed), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	if status, err := svc.Status(f.ctx); err == nil || status.Recording != Unknown || status.Reason != ReasonRecordDamaged {
-		t.Errorf("status = %+v, %v", status, err)
-	}
-	callHook(t, svc, f.ctx, startup("other", "startup"))
-	requireCount(t, svc, f.ctx, 0)
-	if status, err := svc.SetEnabled(f.ctx, true); err == nil || status.Enabled {
-		t.Errorf("enable = %+v, %v", status, err)
-	}
-	requireRowsOnDisk(t, root, 1)
-	if status, err := svc.SetEnabled(f.ctx, false); err != nil || status.Recording != Off {
-		t.Errorf("delete = %+v, %v", status, err)
-	}
-	if _, err := os.Stat(filepath.Join(root, state.DatabaseName)); !errors.Is(err, os.ErrNotExist) {
-		t.Errorf("recordings remain: %v", err)
-	}
-}
-
-func TestOlderBinaryGenerationIsNotConfirmed(t *testing.T) {
+func TestInstallationRecordOfAnotherGenerationIsNotConfirmed(t *testing.T) {
 	f := newFixture(t)
 	svc, root := enabled(t, f, recording.Claude)
 	path := filepath.Join(root, bindingName)
@@ -100,7 +69,6 @@ func TestOlderBinaryGenerationIsNotConfirmed(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// An older build turns recording off and on without touching the file.
 	if _, err := svc.SetEnabled(f.ctx, false); err != nil {
 		t.Fatal(err)
 	}
@@ -126,7 +94,7 @@ func TestRetryKeepsPausedAndActiveRecordings(t *testing.T) {
 			t.Errorf("retry while %s changed the job: %v", want, f.job.calls)
 		}
 		requireRowsOnDisk(t, root, 1)
-		earlierBuild(t, root)
+		removeBinding(t, root)
 	}
 	requireState(t, svc, Paused, ReasonNotConfirmed)
 	if status, err := svc.SetEnabled(f.ctx, false); err != nil || status.Recording != Off {
@@ -144,7 +112,7 @@ func TestRefusedResumeNamesTheCauseOnce(t *testing.T) {
 		t.Fatal(err)
 	}
 	recordOfficeFixture(t, svc, f.ctx, "record")
-	earlierBuild(t, root)
+	removeBinding(t, root)
 	folder := filepath.Join(f.home, "Library", "LaunchAgents")
 	if err := os.Chmod(folder, 0o770); err != nil {
 		t.Fatal(err)
@@ -175,6 +143,21 @@ func TestDamagedSwitchOffersOnlyDeletion(t *testing.T) {
 				t.Fatal(err)
 			}
 		}},
+		{"journal without consent to save plan titles", ReasonRecordDamaged, func(t *testing.T, root string) {
+			path := filepath.Join(root, journalName)
+			journal, err := os.ReadFile(path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(path, []byte(strings.TrimSuffix(string(journal), planTitleSuffix)), 0o600); err != nil {
+				t.Fatal(err)
+			}
+		}},
+		{"lost revocation reserve", ReasonRecordDamaged, func(t *testing.T, root string) {
+			if err := os.Remove(filepath.Join(root, ".activation.revoking")); err != nil {
+				t.Fatal(err)
+			}
+		}},
 		{"lost activation", ReasonRecordDamaged, func(t *testing.T, root string) {
 			for _, name := range []string{"activation.json", ".activation.revoking"} {
 				if err := os.Remove(filepath.Join(root, name)); err != nil {
@@ -189,6 +172,10 @@ func TestDamagedSwitchOffersOnlyDeletion(t *testing.T) {
 			recordOfficeFixture(t, svc, f.ctx, "record")
 			test.damage(t, root)
 			requireState(t, svc, Unknown, test.reason)
+			_ = svc.Hook(f.ctx, strings.NewReader(`{"session_id":"other","hook_event_name":"SessionStart","source":"startup"}`))
+			if _, err := svc.IssueClaudeReceipt(f.ctx, "other", "call"); err == nil {
+				t.Error("a damaged switch recorded a new session")
+			}
 			for name, change := range map[string]func() (Status, error){
 				"enable": func() (Status, error) { return svc.SetEnabled(f.ctx, true) },
 				"retry":  func() (Status, error) { return svc.RetryCleanup(f.ctx) },
@@ -203,6 +190,85 @@ func TestDamagedSwitchOffersOnlyDeletion(t *testing.T) {
 			}
 			if _, err := os.Stat(filepath.Join(root, state.DatabaseName)); !errors.Is(err, os.ErrNotExist) {
 				t.Errorf("recordings remain: %v", err)
+			}
+		})
+	}
+}
+
+// Deletion must never depend on reading the recordings.
+func TestDeleteRemovesRecordingsTheProgramCannotRead(t *testing.T) {
+	for name, version := range map[string]int{"version 2": 2, "version 99": 99, "not a database": 0} {
+		t.Run(name, func(t *testing.T) {
+			f := newFixture(t)
+			svc, root := enabled(t, f, recording.Claude)
+			recordOfficeFixture(t, svc, f.ctx, "record")
+			requireCount(t, svc, f.ctx, 1)
+			database := filepath.Join(root, state.DatabaseName)
+			if version == 0 {
+				if err := os.WriteFile(database, []byte(strings.Repeat("not SQLite ", 512)), 0o600); err != nil {
+					t.Fatal(err)
+				}
+			} else {
+				db, err := sql.Open("sqlite", database)
+				if err != nil {
+					t.Fatal(err)
+				}
+				defer db.Close()
+				if _, err := db.Exec(fmt.Sprintf("PRAGMA user_version=%d", version)); err != nil {
+					t.Fatal(err)
+				}
+			}
+			// Files with a member that the program no longer knows stay deletable.
+			for _, name := range []string{"activation.json", ".activation.revoking"} {
+				path := filepath.Join(root, name)
+				metadata, err := os.ReadFile(path)
+				if err != nil {
+					t.Fatal(err)
+				}
+				extended := strings.Replace(string(metadata), `,"`, `,"detailed":false,"`, 1)
+				if err := os.WriteFile(path, []byte(extended), 0o600); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if _, err := svc.List(f.ctx); err == nil || errors.Is(err, state.ErrInactive) {
+				t.Fatalf("the damaged recordings were read or recording is off: %v", err)
+			}
+			if version != 0 {
+				before, err := os.ReadFile(database)
+				if err != nil {
+					t.Fatal(err)
+				}
+				requireState(t, svc, Unknown, ReasonRecordDamaged)
+				removeBinding(t, root) // A paused recording must not hide the cause.
+				requireState(t, svc, Unknown, ReasonRecordDamaged)
+				if status, err := svc.SetEnabled(f.ctx, true); err == nil || status.Recording != Unknown || status.Reason != ReasonRecordDamaged {
+					t.Errorf("enable = %+v, %v", status, err)
+				}
+				f.now = f.now.Add(31 * 24 * time.Hour)
+				if err := svc.cleanup(f.ctx, f.job.job.Generation); !errors.Is(err, recording.ErrUnsupportedDatabase) {
+					t.Errorf("cleanup = %v", err)
+				}
+				if after, err := os.ReadFile(database); err != nil || string(after) != string(before) {
+					t.Errorf("the refused recordings changed: %v", err)
+				}
+			}
+			for _, suffix := range []string{"-journal", "-wal", "-shm"} {
+				if err := os.WriteFile(database+suffix, []byte("leftover"), 0o600); err != nil {
+					t.Fatal(err)
+				}
+			}
+
+			if status, err := svc.SetEnabled(f.ctx, false); err != nil || status.Recording != Off {
+				t.Errorf("delete = %+v, %v", status, err)
+			}
+			for _, suffix := range []string{"", "-journal", "-wal", "-shm"} {
+				if _, err := os.Lstat(database + suffix); !errors.Is(err, os.ErrNotExist) {
+					t.Errorf("%s remains: %v", filepath.Base(database+suffix), err)
+				}
+			}
+			requireNoOfficeFiles(t, root)
+			if !slices.Contains(f.job.calls, "remove") {
+				t.Errorf("the cleanup job was not removed: %v", f.job.calls)
 			}
 		})
 	}

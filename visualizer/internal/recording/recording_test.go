@@ -109,7 +109,7 @@ func TestMetadataAllowlistAndReplayAtCursor(t *testing.T) {
 		t.Fatalf("latest activity and reduced snapshot = %+v", latest)
 	}
 	for i, activity := range latest.Activity {
-		if activity.Sequence != uint64(i+1) || activity.Text != "" {
+		if activity.Sequence != uint64(i+1) {
 			t.Fatalf("metadata-only activity = %+v", activity)
 		}
 	}
@@ -179,6 +179,20 @@ func TestExpiryIgnoresDuplicatesAndCannotResurrect(t *testing.T) {
 	}
 	if err := s.Prune(context.Background()); !errors.Is(err, state.ErrInactive) {
 		t.Fatalf("stale generation scheduled cleanup after re-enable = %v", err)
+	}
+}
+
+func TestStoreNeedsTheRevocationReserve(t *testing.T) {
+	s, config := setup(t)
+	enroll(t, s, privateSession)
+	if err := os.Remove(filepath.Join(config.Root, ".activation.revoking")); err != nil {
+		t.Fatal(err)
+	}
+	if err := observeErr(s, Input{Client: Codex, Session: "other", Project: privateProject}, Startup); !errors.Is(err, state.ErrInactive) {
+		t.Errorf("open store = %v", err)
+	}
+	if _, err := Open(t.Context(), config); !errors.Is(err, state.ErrInactive) {
+		t.Errorf("new store = %v", err)
 	}
 }
 
@@ -253,7 +267,7 @@ func setup(t *testing.T) (*Store, state.Config) {
 // activate and deactivate use the calls of the Office switch.
 func activate(t *testing.T, root, generation string) state.Config {
 	t.Helper()
-	config, err := state.PrepareWithGeneration(t.Context(), root, false, generation)
+	config, err := state.PrepareWithGeneration(t.Context(), root, generation)
 	if err == nil {
 		err = state.Commit(t.Context(), config)
 	}
@@ -828,7 +842,7 @@ func TestCodexFallbackDoesNotReplayNativeOnlyJiraWriter(t *testing.T) {
 	}
 	for i := 1; i <= 2; i++ {
 		dispatch := view.Activity[i]
-		if dispatch.Kind != string(Dispatch) || dispatch.Target == "" || dispatch.Text != "" {
+		if dispatch.Kind != string(Dispatch) || dispatch.Target == "" {
 			t.Errorf("fallback dispatch was not preserved as metadata: %+v", dispatch)
 		}
 		for _, agent := range view.Snapshot.Agents {

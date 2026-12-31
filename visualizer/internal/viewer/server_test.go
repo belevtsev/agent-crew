@@ -54,7 +54,7 @@ func (reader *fakeReader) Read(_ context.Context, id string, through *uint64) (r
 	view := recording.View{Session: session, Through: seq}
 	if seq > 0 {
 		view.Snapshot.Agents = []replay.Agent{{ID: "agent-A", Role: hostile, Status: replay.Started, StartObserved: true}}
-		view.Activity = []recording.Activity{{Sequence: seq, Kind: "tool", Actor: "agent-A", ToolPhase: "result", Text: hostile}}
+		view.Activity = []recording.Activity{{Sequence: seq, Kind: "tool", Actor: "agent-A", ToolPhase: "result"}}
 	}
 	if seq > 1 {
 		view.Snapshot.Agents[0].Status = replay.Completed
@@ -251,9 +251,12 @@ func TestViewerReplayAndInertData(t *testing.T) {
 		!strings.Contains(string(view["activity"]), `"sequence":"1"`) {
 		t.Errorf("replay did not read the historical boundary: %s", view["through"])
 	}
-	var activity []struct{ Text, ToolPhase string }
-	if err := json.Unmarshal(view["activity"], &activity); err != nil || len(activity) != 1 || activity[0].Text != hostile || activity[0].ToolPhase != "result" {
-		t.Error("recorded text or tool phase did not survive as inert JSON data")
+	var activity []map[string]any
+	if err := json.Unmarshal(view["activity"], &activity); err != nil || len(activity) != 1 || activity[0]["toolPhase"] != "result" {
+		t.Fatalf("recorded tool phase did not survive: %s", view["activity"])
+	}
+	if text, ok := activity[0]["text"]; ok {
+		t.Errorf("activity carries message text: %q", text)
 	}
 	initial := readAt("&through=0", 200)
 	if string(initial["through"]) != `"0"` || string(initial["agents"]) != "[]" || string(initial["activity"]) != "[]" {
@@ -337,7 +340,7 @@ func TestViewerLastActivityAtCursor(t *testing.T) {
 // activate uses the calls of the Office switch.
 func activate(t *testing.T, root string) state.Config {
 	t.Helper()
-	config, err := state.PrepareWithGeneration(t.Context(), root, false, strings.Repeat("a1", 16))
+	config, err := state.PrepareWithGeneration(t.Context(), root, strings.Repeat("a1", 16))
 	if err == nil {
 		err = state.Commit(t.Context(), config)
 	}

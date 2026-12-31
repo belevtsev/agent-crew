@@ -309,14 +309,8 @@ func TestOfficeIdleExpiryAndStaleJobs(t *testing.T) {
 		"tool_use_id": "cmd", "tool_input": map[string]any{"command": "sensitive-statement"}, "tool_response": "sensitive-output",
 	})
 	record := requireCount(t, svc, f.ctx, 1)[0]
-	current, err := svc.Read(f.ctx, record.ID, nil)
-	if err != nil {
+	if _, err := svc.Read(f.ctx, record.ID, nil); err != nil {
 		t.Fatal(err)
-	}
-	for _, event := range current.Activity {
-		if event.Text != "" {
-			t.Errorf("recorded private payload: %+v", event)
-		}
 	}
 
 	f.now = f.now.Add(30*24*time.Hour - time.Second)
@@ -634,7 +628,7 @@ func TestOfficeInterruptedPublicationCanRetryOrTearDown(t *testing.T) {
 
 func writeInterruptedOffice(t *testing.T, root, generation, phase string) {
 	t.Helper()
-	reserve := []byte(fmt.Sprintf("{\"generation\":%q,\"detailed\":false,\"revoked\":true}\n", generation))
+	reserve := []byte(fmt.Sprintf("{\"generation\":%q,\"revoked\":true}\n", generation))
 	stage := filepath.Join(root, ".activation.reserve-"+generation)
 	slot := filepath.Join(root, ".activation.revoking")
 	prepared := filepath.Join(root, "prepared.json")
@@ -813,7 +807,7 @@ func TestOfficeRejectsContradictoryPublicationEvidence(t *testing.T) {
 				write(stage, nil)
 				write(unknown, nil)
 			case "unexpected-reserve-content":
-				write(slot, []byte(fmt.Sprintf("{\"generation\":%q,\"detailed\":false,\"revoked\":true,\"other\":true}\n", generation)))
+				write(slot, []byte(fmt.Sprintf("{\"generation\":%q,\"revoked\":true,\"other\":true}\n", generation)))
 			}
 			extra := filepath.Join(root, "extra evidence")
 			evidence := map[string][]byte{}
@@ -1076,7 +1070,7 @@ func writeInitialOfficeScratch(t *testing.T, svc *Service, root, phase string) s
 	if err := os.WriteFile(filepath.Join(root, "lifecycle.lock"), nil, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	data := fmt.Sprintf("{\"generation\":%q,\"detailed\":false,\"key\":%q}\n", generation, strings.Repeat("ba", 32))
+	data := fmt.Sprintf("{\"generation\":%q,\"key\":%q}\n", generation, strings.Repeat("ba", 32))
 	switch phase {
 	case "empty":
 		data = ""
@@ -1120,7 +1114,7 @@ func TestOfficeInitialSaveRefusesContradictoryEvidence(t *testing.T) {
 				if condition == "stage" {
 					name = ".activation.reserve-" + generation
 				}
-				testFile, expected = filepath.Join(root, name), []byte(fmt.Sprintf("{\"generation\":%q,\"detailed\":false,\"revoked\":true}\n", generation))
+				testFile, expected = filepath.Join(root, name), []byte(fmt.Sprintf("{\"generation\":%q,\"revoked\":true}\n", generation))
 				if err := os.WriteFile(testFile, expected, 0o600); err != nil {
 					t.Fatal(err)
 				}
