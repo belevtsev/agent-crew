@@ -51,7 +51,7 @@
 [Story](../../evaluations-and-failure-prevention/stories/AC-07-07.md) · [Scenarios](specs/lesson-reuse/spec.md#requirement-ac-07-07-withdraw-or-supersede-advice) · After AC-07-06
 
 - [ ] 7.1 Distinguish local retirement from withdrawal for harm. Propagate a harm decision through the private version mapping to affected copies. Invalidate caches and queued handoffs, then recheck eligibility at delivery. Hold unresolved copies when authority cannot be verified.
-- [ ] 7.2 Withdraw a harmful source between selection and delivery in two enabled projects. Test a shared copy, a cached lookup, a pending response and an unrelated version. Exercise direct withdrawal of a copy, missing authority and independent deletion of source records.
+- [ ] 7.2 Withdraw a source between selection and delivery in two enabled projects. Restore a pre-withdrawal copy through [AC-06-02](../../evaluations-and-failure-prevention/stories/AC-06-02.md). Check the source, derivatives, cached and pending advice, an unrelated version, unavailable authority and independent private deletion.
 
 ## 8. AC-07-08 Review pending lessons across sessions
 
@@ -65,4 +65,4 @@
 [Story](../../evaluations-and-failure-prevention/stories/AC-07-09.md) · [Scenarios](specs/lesson-reuse/spec.md#requirement-ac-07-09-track-whether-a-lesson-helped-or-caused-harm) · After AC-07-08
 
 - [ ] 9.1 Accept bounded, idempotent observations for the delivered version with current project consent. Show relevance, application, helpful, harmful and unresolved outcomes separately. Flag disputed or misleading advice for reassessment and suspend it locally on credible harm pending review.
-- [ ] 9.2 Replay a helpful use, a correctly ignored suggestion, a pass with no use evidence, a duplicate event, a disabled project and harmful feedback. Verify local suspension, independent reassessment and the authorized withdrawal path for confirmed source harm.
+- [ ] 9.2 Replay a helpful use, a correctly ignored suggestion, an unknown result, a duplicate, a disabled project and harmful feedback. Restore older project data during reassessment. Verify the local hold survives until a fresh authorized decision and test wider withdrawal on confirmed harm.

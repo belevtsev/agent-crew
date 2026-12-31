@@ -2,7 +2,7 @@
 
 [Roadmap](../README.md) · [Verification](../delivery.md#verification) · [Pilot](../pilot.md)
 
-Select a story ID for its purpose, proposed files, owner, dependencies and exact acceptance scenarios. Select the checklist to see the implementation step and its focused test. A dash means the story can start once the prerequisite changes above its table are complete. Story IDs are stable. Follow dependencies in table order, including AC-08-07 before AC-08-04 and AC-12-06 before AC-12-03. The [readiness and publication requirements](../README.md#what-must-happen-first) apply to real operations.
+Select a story ID for its purpose, proposed files, owner, dependencies and exact acceptance scenarios. Select the checklist to see the implementation step and its focused test. A dash means the story can start once the prerequisite changes above its table are complete. Story IDs are stable. Follow dependencies in table order, including AC-08-07 before AC-08-04, and AC-12-08 before AC-12-06 and AC-12-03. The [readiness and publication requirements](../README.md#what-must-happen-first) apply to real operations.
 
 [C01](#c01) · [C02](#c02) · [C03](#c03) · [C04](#c04) · [C05](#c05) · [C06](#c06) · [C07](#c07) · [C08](#c08) · [C09](#c09) · [C10](#c10) · [C11](#c11) · [C12](#c12) · [C13](#c13) · [C14](#c14) · [C15](#c15)
 
@@ -187,9 +187,10 @@ Requires [C07](#c07), [C08](#c08), [C09](#c09), [C10](#c10), [C11](#c11).
 | [AC-12-02](AC-12-02.md) | Build and measure four native targets | [AC-12-01](AC-12-01.md) | [2.1–2.2](../../changes/package-native-releases/tasks.md#2-ac-12-02-build-and-measure-four-native-targets) |
 | [AC-12-04](AC-12-04.md) | Verify Claude specialist delivery | [AC-12-02](AC-12-02.md) | [4.1–4.2](../../changes/package-native-releases/tasks.md#4-ac-12-04-verify-claude-specialist-delivery) |
 | [AC-12-05](AC-12-05.md) | Verify Codex roles and plugin installation | [AC-12-02](AC-12-02.md) | [5.1–5.2](../../changes/package-native-releases/tasks.md#5-ac-12-05-verify-codex-roles-and-plugin-installation) |
-| [AC-12-06](AC-12-06.md) | Version the release inventory | [AC-12-02](AC-12-02.md), [AC-12-04](AC-12-04.md), [AC-12-05](AC-12-05.md) | [6.1–6.2](../../changes/package-native-releases/tasks.md#6-ac-12-06-version-the-release-inventory) |
+| [AC-12-08](AC-12-08.md) | Deliver a prebuilt integrated Mac plugin | [AC-12-02](AC-12-02.md), [AC-12-04](AC-12-04.md), [AC-12-05](AC-12-05.md) | [8.1–8.2](../../changes/package-native-releases/tasks.md#8-ac-12-08-deliver-a-prebuilt-integrated-mac-plugin) |
+| [AC-12-06](AC-12-06.md) | Version the release inventory | [AC-12-02](AC-12-02.md), [AC-12-04](AC-12-04.md), [AC-12-05](AC-12-05.md), [AC-12-08](AC-12-08.md) | [6.1–6.2](../../changes/package-native-releases/tasks.md#6-ac-12-06-version-the-release-inventory) |
 | [AC-12-03](AC-12-03.md) | Verify platform selection and downloads | [AC-12-02](AC-12-02.md), [AC-12-06](AC-12-06.md) | [3.1–3.2](../../changes/package-native-releases/tasks.md#3-ac-12-03-verify-platform-selection-and-downloads) |
-| [AC-12-07](AC-12-07.md) | Rehearse release readback and recovery | [AC-12-03](AC-12-03.md), [AC-12-06](AC-12-06.md) | [7.1–7.2](../../changes/package-native-releases/tasks.md#7-ac-12-07-rehearse-release-readback-and-recovery) |
+| [AC-12-07](AC-12-07.md) | Rehearse release readback and recovery | [AC-12-03](AC-12-03.md), [AC-12-06](AC-12-06.md), [AC-12-08](AC-12-08.md) | [7.1–7.2](../../changes/package-native-releases/tasks.md#7-ac-12-07-rehearse-release-readback-and-recovery) |
 
 ## C13
 

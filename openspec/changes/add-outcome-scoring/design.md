@@ -14,6 +14,8 @@ Give both clients a common behavioral grade and keep completion, workflow eviden
 
 Keep the grader outside the candidate workspace. Bind its inputs to the complete final change. Compare behavior so alternative implementations can pass.
 
+Use fixture permissions in AC-01-02 before the case manifest exists. Treat protected tests and existing assertions as immutable. Allow a declared new regression or additional assertions at an explicitly editable location. Reject deleted, relaxed, disabled or bypassed expectations and hold ambiguous edits for verification. Grade the allowed candidate against the original controls and its added tests. Record a failing allowed regression as a behavior failure.
+
 Keep the event contract small enough for the ledger and the lesson store to consume without either owning the other. The first build probe checks whether a single Go executable is viable on four targets.
 
 Treat a verified timeout at the agreed client deadline as a failed attempt. If the harness loses evidence of the outcome or the effective settings, the comparison is incomplete. Missing pricing alone affects the cost estimate and spending decision. It cannot change a verified behavioral outcome.

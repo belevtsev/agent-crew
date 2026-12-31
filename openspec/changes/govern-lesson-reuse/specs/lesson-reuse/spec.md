@@ -144,6 +144,11 @@ Rejected, expired, revoked, stale or superseded advice SHALL be withheld even af
 - **WHEN** corrected wording or new evidence is available
 - **THEN** earlier approvals do not restore a withdrawn version and each replacement requires the applicable fresh review
 
+#### Scenario: Restore before a harmful withdrawal
+
+- **WHEN** a local backup from before withdrawal or an older shared catalog is restored after the source was withdrawn for harm
+- **THEN** the current hold still blocks the source, affected derivatives, cached results and pending deliveries on both clients, while unrelated current advice can resume after reconciliation
+
 ### Requirement: AC-07-08 Review pending lessons across sessions
 
 Authorized reviewers SHALL be able to inspect pending lessons and record decisions for the current version under the existing risk policy. Review SHALL preserve the original evidence, deadline and independence requirements. No pending item SHALL enter ordinary guidance.
@@ -196,3 +201,8 @@ In an enabled project, feedback SHALL attribute relevance, observed application 
 
 - **WHEN** learning is off, the task is read-only or a scored trial completes
 - **THEN** no project feedback is written, and trial observations stay confined to authorized evaluation evidence
+
+#### Scenario: Restore during local reassessment
+
+- **WHEN** a recipient restores a backup in which a subsequently suspended lesson was eligible
+- **THEN** the current suspension takes precedence before the next lookup or handoff and only a fresh authorized decision can resume use

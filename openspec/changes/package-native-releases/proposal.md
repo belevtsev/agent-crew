@@ -15,6 +15,7 @@ Existing release checks allow a two-file inventory and ordinary archive modes. N
 - [Verify Codex roles and plugin installation](../../evaluations-and-failure-prevention/stories/AC-12-05.md).
 - [Version the release inventory](../../evaluations-and-failure-prevention/stories/AC-12-06.md).
 - [Rehearse release readback and recovery](../../evaluations-and-failure-prevention/stories/AC-12-07.md).
+- [Deliver a prebuilt integrated Mac plugin](../../evaluations-and-failure-prevention/stories/AC-12-08.md).
 - **BREAKING** New releases use a versioned asset inventory. Readers must select the right format before checking asset names and bounds.
 
 ## Capabilities

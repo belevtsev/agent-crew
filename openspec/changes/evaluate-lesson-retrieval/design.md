@@ -16,6 +16,12 @@ Freeze eligible versions before the pilot. The direct and automatic conditions d
 
 Separate request, selection, verified delivery and observed use. Test an applicable case and a near miss. Evaluate recurrence and harm independently of final task success.
 
+### Independent scoring replay
+
+Use the [C05 identity contract](../../evaluations-and-failure-prevention/stories/AC-05-01.md) to freeze separate digests for the corpus, query-to-version relevance sets, failure signatures and scoring policy before observations. Keep these evaluator-only inputs inaccessible to the client. Verify both the approved manifest and the original reference bytes on every check. A missing reference file makes the affected metric unverifiable. An observed query lacking a label in an otherwise intact reference set is an explicit coverage gap.
+
+Reconstruct selection, receipt, observed application, paired failure outcomes and harm from primary records. Recalculate all counts, rates, denominators and coverage independently of submitted summaries, then compare. Reject mismatched results even if someone recomputed them using modified references. Report changes to scoring rules under a separately reviewed identity. Preserve the original run history and charges.
+
 ## Risks / Trade-offs
 
 A client may lack sufficiently narrow permissions or observable delivery. Report the gap and hold the affected trial. Withdrawn guidance invalidates affected future runs even if frozen.

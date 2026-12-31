@@ -37,7 +37,7 @@ Learning SHALL start off for every project. Only an explicit owner decision for 
 
 ### Requirement: AC-06-02 Isolate and migrate local state
 
-Project records SHALL remain in private user storage outside the repository and survive interrupted migrations without destructive fallback.
+Recovery SHALL keep private project records outside Git, preserve the latest owner consent and enforce all later withdrawals, suspensions and supersessions. A backup SHALL NOT confer authority. When current decisions cannot be reconciled, the restored store SHALL remain unavailable for lookup, delivery and ordinary writes.
 
 #### Scenario: Compatible upgrade
 
@@ -48,6 +48,26 @@ Project records SHALL remain in private user storage outside the repository and 
 
 - **WHEN** a migration fails or the installed executable encounters a newer schema
 - **THEN** the library reports unavailable, preserves the original and refuses incompatible writes
+
+#### Scenario: Older backup after a decision change
+
+- **WHEN** the snapshot contains an approved revision that current records mark withdrawn, superseded or suspended for harm
+- **THEN** the restored copy cannot make it eligible, and no lookup, cached response or pending handoff can serve it
+
+#### Scenario: Recovery after disable or deletion
+
+- **WHEN** the backup predates an owner’s opt-out or confirmed project removal
+- **THEN** recovery cannot re-enable the project, recreate a deleted project from the stale copy or resume prior operations
+
+#### Scenario: Recovery authority unavailable
+
+- **WHEN** the latest owner decision or review revision cannot be established after restore
+- **THEN** the store stays unavailable before any guidance or ordinary write, and ordinary project work continues without learning
+
+#### Scenario: Reconciled recovery
+
+- **WHEN** the current records confirm enrollment and the restored version is still approved and applicable
+- **THEN** only reconciled versions are eligible and the original draft deadlines remain unchanged
 
 ### Requirement: AC-06-03 Make lookup genuinely read-only
 

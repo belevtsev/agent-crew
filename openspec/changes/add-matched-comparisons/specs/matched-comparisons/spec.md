@@ -8,7 +8,7 @@ Let maintainers compare the candidate with stock and with prior Crew on the same
 
 ### Requirement: AC-05-01 Freeze an offline experiment
 
-Preflight SHALL produce an immutable experiment identity and verify its inputs without starting inference or reserving paid work.
+Preflight SHALL freeze the test permissions and bind a pilot to its exact cases, eligible lesson collection, relevance labels, failure signatures and scoring policy. A change to any of these inputs SHALL invalidate the experiment identity for reuse. Preflight SHALL use no inference or paid reservation.
 
 #### Scenario: Offline inspection
 
@@ -24,6 +24,16 @@ Preflight SHALL produce an immutable experiment identity and verify its inputs w
 
 - **WHEN** a resumed pilot presents a different frozen lesson collection under the original approval
 - **THEN** preflight rejects the mismatch and preserves the original manifest, results and spending history
+
+#### Scenario: Scoring inputs change independently
+
+- **WHEN** one query’s expected lesson set, the definition of a recurring failure or a scoring rule changes with the same client events and corpus
+- **THEN** each edit changes the experiment identity and a previous readiness decision or result cannot qualify the revision
+
+#### Scenario: Changed test authorization
+
+- **WHEN** the permitted regression path or protected test set changes after approval
+- **THEN** the original plan cannot dispatch the altered case or accept its results as the old case
 
 ### Requirement: AC-05-02 Schedule matched repetitions
 
@@ -65,7 +75,7 @@ Live pilot execution SHALL require both current readiness for the frozen schedul
 
 ### Requirement: AC-05-04 Check reports independently
 
-A comparison report SHALL be checked against frozen inputs and primary evidence before it can claim complete coverage or verified results.
+The independent checker SHALL bind a report to the frozen manifest, original grading inputs and primary evidence. It SHALL reject substituted inputs and inconsistent summaries, preserve valid partial evidence and withhold metrics whose inputs cannot be verified.
 
 #### Scenario: Honest partial report
 
@@ -81,6 +91,11 @@ A comparison report SHALL be checked against frozen inputs and primary evidence 
 
 - **WHEN** a historical qualification report is supplied to the comparison reader
 - **THEN** the format is rejected without converting it into a comparison
+
+#### Scenario: Scoring reference substitution
+
+- **WHEN** a report names a different label set, signature definition or scoring policy under the same experiment ID
+- **THEN** verification rejects the substituted evidence even if the reported totals look consistent and the lesson collection is unchanged
 
 ### Requirement: AC-05-05 Expose gains and regressions
 

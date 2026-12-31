@@ -25,6 +25,11 @@ The default doctor SHALL operate from the native executable alone without networ
 - **WHEN** the embedded catalog is incomplete or incompatible
 - **THEN** the scan reports a nonzero incomplete result without fetching a replacement, starting a client or writing installer state
 
+#### Scenario: Doctor consumes the shared fixture
+
+- **WHEN** the doctor scans profiles matching the reference catalog and a second set with one altered assignment
+- **THEN** the clean set has the expected release, defaults and 14 roles, the changed set reports the specific mismatch and neither scan mutates a profile
+
 ### Requirement: AC-09-02 Preserve profile findings and exit codes
 
 Diagnostics SHALL preserve meaningful findings and distinguish configured values from actual session behavior. Clean scans SHALL exit zero and findings, incomplete checks or invalid flags SHALL exit one.

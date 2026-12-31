@@ -15,8 +15,8 @@
 
 [Story](../../evaluations-and-failure-prevention/stories/AC-01-02.md) · [Scenarios](specs/outcome-scoring/spec.md#requirement-ac-01-02-protect-the-complete-candidate) · After AC-01-01
 
-- [ ] 2.1 Record the pre-task tree and allowed changes. Reconstruct the full final tree in a fresh grading copy, checking additions, deletions, modes, links and Git metadata before executing protected checks.
-- [ ] 2.2 Compare the allowed fix with edits to a visible test, an extra untracked file, a link outside scope and changed Git state. Preserve the reason for each rejection.
+- [ ] 2.1 Record the baseline and a small fixture policy with immutable checks, permitted test additions and explicitly editable test locations. Verify the complete candidate in a fresh grading copy, including additions, deletions, modes, links and Git metadata. Run independent checks and retain original assertions and controls.
+- [ ] 2.2 Grade the same fix alone, with a permitted new regression file and with an added assertion in an explicitly editable test. Check that original assertions still run. Reject edits to protected tests, weaker or skipped checks, undeclared paths, escaping links and changed Git state. Distinguish behavioral failures from scope violations.
 
 ## 3. AC-01-03 Separate completion from behavior
 

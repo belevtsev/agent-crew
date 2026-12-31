@@ -8,7 +8,7 @@ Let maintainers reproduce a task from an identified source and check the grader 
 
 ### Requirement: AC-02-01 Describe one reproducible case
 
-The case register SHALL require an unambiguous, reproducible baseline, declared scope and independent control for every eligible task.
+Every eligible case SHALL identify a reproducible baseline, independent controls and permitted changes. Its test policy SHALL distinguish immutable checks, allowed new regression files and explicitly editable tests. Undeclared test edits SHALL be denied. No path permission may weaken a protected expectation.
 
 #### Scenario: Complete record
 
@@ -19,6 +19,16 @@ The case register SHALL require an unambiguous, reproducible baseline, declared 
 
 - **WHEN** an input repeats a field or the resolved tree differs from its declared digest
 - **THEN** preflight rejects the case before any session is reserved
+
+#### Scenario: Explicit test policy
+
+- **WHEN** the case allows a source directory and one named regression file
+- **THEN** only the named test addition is permitted, and the same scope applies across stock, prior and candidate configurations
+
+#### Scenario: Contradictory scope
+
+- **WHEN** a writable test declaration overlaps a protected check or would permit weakening an original assertion
+- **THEN** preflight rejects the case before reserving an attempt
 
 ### Requirement: AC-02-02 Keep related fixes together
 

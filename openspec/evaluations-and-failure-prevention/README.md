@@ -2,7 +2,7 @@
 
 [All features](../README.md) · [Story index](stories/README.md) · [Engineering and verification](delivery.md) · [Pilot protocol](pilot.md)
 
-**Draft for review** · 6 milestones · 15 proposed changes · 97 stories · 306 acceptance scenarios · 194 open tasks
+**Draft for review** · 6 milestones · 15 proposed changes · 98 stories · 348 acceptance scenarios · 196 open tasks
 
 The plan asks three questions. Does Crew help Codex and Claude Code solve the same task? What got worse since the previous version? Can a reviewed lesson prevent a repeat mistake without causing another one?
 
@@ -37,7 +37,7 @@ A change is a proposed review unit. Its number matches the engineering roadmap, 
 | 4 | [C09 · Diagnose a machine before installation](../changes/provide-offline-diagnostics/proposal.md) | [C08](../changes/migrate-native-installation/proposal.md) | [4 stories](stories/README.md#c09) | [Tasks](../changes/provide-offline-diagnostics/tasks.md) |
 | 4 | [C10 · Move existing evaluation workflows to Go](../changes/port-evaluation-workflows/proposal.md) | [C05](../changes/add-matched-comparisons/proposal.md) | [8 stories](stories/README.md#c10) | [Tasks](../changes/port-evaluation-workflows/tasks.md) |
 | 4 | [C11 · Remove indirect Python calls from bundled tools](../changes/remove-bundled-python-runtime/proposal.md) | [C01](../changes/add-outcome-scoring/proposal.md) | [3 stories](stories/README.md#c11) | [Tasks](../changes/remove-bundled-python-runtime/tasks.md) |
-| 5 | [C12 · Ship one native executable per platform](../changes/package-native-releases/proposal.md) | [C07](../changes/govern-lesson-reuse/proposal.md), [C08](../changes/migrate-native-installation/proposal.md), [C09](../changes/provide-offline-diagnostics/proposal.md), [C10](../changes/port-evaluation-workflows/proposal.md), [C11](../changes/remove-bundled-python-runtime/proposal.md) | [7 stories](stories/README.md#c12) | [Tasks](../changes/package-native-releases/tasks.md) |
+| 5 | [C12 · Ship one native executable per platform](../changes/package-native-releases/proposal.md) | [C07](../changes/govern-lesson-reuse/proposal.md), [C08](../changes/migrate-native-installation/proposal.md), [C09](../changes/provide-offline-diagnostics/proposal.md), [C10](../changes/port-evaluation-workflows/proposal.md), [C11](../changes/remove-bundled-python-runtime/proposal.md) | [8 stories](stories/README.md#c12) | [Tasks](../changes/package-native-releases/tasks.md) |
 | 5 | [C13 · Capture corrections and retrieve guidance automatically](../changes/integrate-workflow-learning/proposal.md) | [C05](../changes/add-matched-comparisons/proposal.md), [C12](../changes/package-native-releases/proposal.md) | [8 stories](stories/README.md#c13) | [Tasks](../changes/integrate-workflow-learning/tasks.md) |
 | 6 | [C14 · Test whether retrieval prevents repeat mistakes](../changes/evaluate-lesson-retrieval/proposal.md) | [C13](../changes/integrate-workflow-learning/proposal.md) | [7 stories](stories/README.md#c14) | [Tasks](../changes/evaluate-lesson-retrieval/tasks.md) |
 | 6 | [C15 · Block confirmed Critical defects and calibrate other gates](../changes/gate-critical-regressions/proposal.md) | [C14](../changes/evaluate-lesson-retrieval/proposal.md) | [5 stories](stories/README.md#c15) | [Tasks](../changes/gate-critical-regressions/tasks.md) |
@@ -50,9 +50,13 @@ After C01, work can start in parallel on cases, client setup, budgets, project s
 
 | Work | Prerequisite | Evidence |
 | --- | --- | --- |
-| Build installation and diagnosis | Define [the payload and catalog](stories/AC-08-07.md) after AC-08-01 and before AC-08-04. | C09 can use a representative embedded fixture. C12 verifies the final production bytes against the same contract. |
+| Grade allowed test changes | [AC-01-02](stories/AC-01-02.md) checks a fixture policy. AC-02-01 records the same permissions for each case. | Authorized regressions can pass. Protected, undeclared or weakened checks cannot. |
+| Restore a lesson library | [AC-06-02](stories/AC-06-02.md) reconciles current decisions before serving restored data. AC-07-07 and AC-07-09 verify withdrawal and suspension across recovery. | Old snapshots cannot revive advice or reactivate learning. |
+| Build installation and diagnosis | [AC-08-07](stories/AC-08-07.md) checks the reader against expected fixture records. AC-08-04 checks preview and AC-09-01 checks diagnosis. | AC-12-01 validates generated data with both consumers. AC-12-02 verifies the compiled binaries. |
+| Stage the integrated Mac plugin | [AC-12-08](stories/AC-12-08.md) uses the native build and both clients’ package checks before AC-12-06 records the archive. | Both clients can use the verified Apple silicon download without Python or Go. The office and project learning have separate controls. |
 | Select a download | Finish [the versioned inventory](stories/AC-12-06.md) before AC-12-03. | A portable marketplace uses its host’s verified roles-only installation. A full platform package carries the matching CLI. |
 | Verify quarantine | [AC-13-06](stories/AC-13-06.md) tests storage isolation. [AC-14-03](stories/AC-14-03.md) exercises all three conditions once they exist. | An approval during a replay cannot change any current trial. |
+| Verify retrieval scores | AC-05-01 defines the manifest. AC-14-01 freezes the actual inputs. [AC-14-06](stories/AC-14-06.md) independently replays scores before AC-14-07. | A changed label, failure signature or scoring policy invalidates the result under the original identity. |
 | Start a live pilot | C04 and C05 use simulated decisions. [AC-14-07](stories/AC-14-07.md) must verify readiness before the first real start, alongside a separate stage approval. | Missing clearance, stale inputs or uncertain spending stop dispatch. The ceiling remains 72 sessions. |
 | Publish a release | C12 stages and rehearses. C15 requalifies the complete candidate, including later workflow edits. | [The final release check](stories/AC-15-02.md) runs immediately before each promotion, including retries. Publication also needs explicit authority. No paid pilot is required. |
 

@@ -8,11 +8,11 @@ Make each supported platform installable from a verified executable while preser
 
 ### Requirement: AC-12-01 Assemble the embedded installation payload
 
-The standalone executable SHALL contain the matching client data and catalog needed for offline installation and diagnosis while excluding private state and protected materials.
+The production installation payload SHALL contain complete versioned client data for offline installation and diagnostics. Preview and doctor SHALL agree on that generated data before compilation. The payload SHALL exclude executables, private state and protected materials.
 
 #### Scenario: Offline payload complete
 
-- **WHEN** a platform binary is inspected without a repository checkout
+- **WHEN** the generated production payload is inspected in isolation before platform compilation
 - **THEN** the required installation data, version and role catalog resolve locally
 
 #### Scenario: Forbidden member
@@ -22,7 +22,7 @@ The standalone executable SHALL contain the matching client data and catalog nee
 
 #### Scenario: Production catalog parity
 
-- **WHEN** the final payload is opened by installation and diagnostics on each supported client and profile
+- **WHEN** the AC-08-04 preview and AC-09-01 doctor readers open the generated production data for each supported client and profile
 - **THEN** both read the same release and expected files using the C08 contract and neither accepts a stale catalog
 
 ### Requirement: AC-12-02 Build and measure four native targets
@@ -38,6 +38,11 @@ Support claims SHALL require a reproducible executable and successful native smo
 
 - **WHEN** a binary was produced but has no matching execution host
 - **THEN** that target remains unverified and cannot be advertised as supported
+
+#### Scenario: Production bytes after compilation
+
+- **WHEN** a target binary runs from a clean directory without a source checkout, external archive or network
+- **THEN** its embedded inventory, actual preview and doctor expectations match the approved production payload for both clients and profiles
 
 ### Requirement: AC-12-03 Verify platform selection and downloads
 
@@ -60,7 +65,7 @@ The launcher SHALL verify the exact release and platform before execution and re
 
 ### Requirement: AC-12-04 Verify Claude specialist delivery
 
-Every supported Claude distribution SHALL retain all 14 specialist definitions. The lightweight directory SHALL contain instructions only and may use a separately verified local CLI when configured.
+Standalone, ordinary full and lightweight Claude distributions SHALL retain all 14 specialist definitions. The lightweight directory SHALL contain instructions only and may use a separately verified local CLI when configured.
 
 #### Scenario: Complete Claude roster
 
@@ -79,7 +84,7 @@ Every supported Claude distribution SHALL retain all 14 specialist definitions. 
 
 ### Requirement: AC-12-05 Verify Codex roles and plugin installation
 
-Codex standalone and full platform packages SHALL pair the matching native executable with 14 roles. The portable public marketplace and directory ZIP SHALL use the matching host executable installed with roles-only setup. Missing or incompatible local tools SHALL disable learning without downloads or a false coverage claim.
+Codex standalone and ordinary full platform packages SHALL pair the matching native executable with 14 roles. The portable public marketplace and directory ZIP SHALL use the matching host executable installed with roles-only setup. Missing or incompatible local tools SHALL disable learning without downloads or a false coverage claim.
 
 #### Scenario: Matched plugin installation
 
@@ -103,7 +108,7 @@ Codex standalone and full platform packages SHALL pair the matching native execu
 
 #### Scenario: Platform archive
 
-- **WHEN** a full platform-specific plugin is unpacked
+- **WHEN** an ordinary full platform plugin without the office is unpacked
 - **THEN** only the matching reviewed native CLI has the permitted binary mode and the lightweight Claude directory stays free of executable content
 
 ### Requirement: AC-12-06 Version the release inventory
@@ -140,6 +145,11 @@ Release validation SHALL select an exact inventory for both candidate and predec
 - **WHEN** the candidate is already latest when the verification workflow restarts
 - **THEN** the reader recovers the recorded predecessor and checks both exact inventories, refusing missing or inconsistent history instead of using the candidate as its own predecessor
 
+#### Scenario: Integrated release inventory
+
+- **WHEN** a release declares integrated Mac support
+- **THEN** the exact reviewed ZIP, target, size bound, version, digest and permitted member modes and identities are required, and a missing or substituted archive blocks that release
+
 ### Requirement: AC-12-07 Rehearse release readback and recovery
 
 A staged release rehearsal SHALL verify distribution bytes, interrupted draft recovery, public directory contents and installed behavior independently. Packaging success SHALL confer no authority to publish. Actual promotion SHALL require a fresh final release check.
@@ -168,3 +178,62 @@ A staged release rehearsal SHALL verify distribution bytes, interrupted draft re
 
 - **WHEN** a candidate passes all staged distribution and recovery checks
 - **THEN** the result records rehearsal evidence only and makes no real release, marketplace or tag change
+
+#### Scenario: Integrated Mac download rehearsal
+
+- **WHEN** the mirror serves an integrated package for a supported Mac
+- **THEN** the fetched bytes match the staged inventory, both client installations pass the AC-12-08 controls without Python or Go, and a corrupt copy fails before activation
+
+### Requirement: AC-12-08 Deliver a prebuilt integrated Mac plugin
+
+The integrated Apple silicon Mac package SHALL install from verified prebuilt artifacts in either or both clients without Python, a Go toolchain or a source checkout. It SHALL keep the optional office helper distinct from the verified Agent Crew CLI and preserve independent office controls and explicit project learning consent.
+
+#### Scenario: Install from prebuilt artifacts
+
+- **WHEN** a user installs the staged ZIP and matching role assets into fresh Codex, Claude Code or combined profiles on an Apple silicon Mac
+- **THEN** each selected client has its 14 matching specialists and usable native CLI without a source build, interpreter or compiler, and unselected profiles remain intact
+
+#### Scenario: Relocatable office and learning commands
+
+- **WHEN** the extracted package is registered from a different persistent directory
+- **THEN** each client’s hooks and MCP resolve its bundled bin/crew, viewer assets load locally and learning commands resolve the verified bin/agent-crew for that release without falling back to PATH
+
+#### Scenario: Independent controls on a clean Mac
+
+- **WHEN** the user starts with both features off, enables office recording in Codex alone and later explicitly enrolls one verified project
+- **THEN** recording alone creates no learning state, enrollment applies to that project across both clients, Claude recording stays off and no other project is enrolled
+
+#### Scenario: Learning without recording
+
+- **WHEN** the owner enables project learning with both office controls off and later disables learning
+- **THEN** the local CLI works with the office stopped and changing learning leaves recording settings unchanged
+
+#### Scenario: Invalid integrated artifact
+
+- **WHEN** the ZIP is unverified, the host is unsupported, a helper is missing or has the wrong digest, mode, target or version, or a hook resolves outside the package
+- **THEN** verification refuses activation before executing the mismatched component or replacing either working installation
+
+#### Scenario: Integrated upgrade and rollback
+
+- **WHEN** a verified upgrade is interrupted or the operator restores the prior release for one or both clients
+- **THEN** the affected profiles recover matching hooks, viewer, executables, roles and receipts with custom settings and current project consent intact, without reviving deleted recordings or automatically enabling recording
+
+#### Scenario: Reproducible integrated archive
+
+- **WHEN** two clean builds use the same reviewed inputs
+- **THEN** archive bytes match, only the declared CLI and office helper in each client subtree have executable mode and the archive contains no private data or evaluator answers
+
+#### Scenario: Keep existing recordings
+
+- **WHEN** a selected client is recording when its integrated plugin is to be replaced or rolled back and the user declines deletion or gives no answer
+- **THEN** the operation explains that disabling recording deletes that client’s recordings, then stops without changing the installation or recording state
+
+#### Scenario: Cleanup cannot be confirmed
+
+- **WHEN** recording shutdown has been authorized but removal of the selected client’s recordings or scheduled cleanup job is pending or unverified
+- **THEN** the existing plugin remains available for cleanup retry, replacement is blocked and the other client and project learning state remain unchanged
+
+#### Scenario: Confirmed per-client cleanup
+
+- **WHEN** the owner explicitly authorizes deletion for each affected recording client and cleanup of the recordings and scheduled jobs is confirmed
+- **THEN** only then may the verified replacement proceed, with recording left off until separately enabled and any unaffected client unchanged

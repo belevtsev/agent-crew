@@ -10,8 +10,8 @@
 
 [Story](../../evaluations-and-failure-prevention/stories/AC-08-01.md) · [Scenarios](specs/native-installation/spec.md#requirement-ac-08-01-resolve-the-installation-plan) · No earlier story in this change
 
-- [ ] 1.1 Map target selection, redirected homes, balanced defaults, roles-only, replace, check, list, preview, bundle, version and help into one plan. For roles-only, distinguish clean setup from retiring files tracked in the selected standalone receipt.
-- [ ] 1.2 Compare implicit and explicit Codex targets in clean and standalone profiles. Preview only managed removals, reject conflicting options or modified managed files without explicit replacement and preserve personal files, unrelated settings and Claude. Rehearse actual restoration in AC-08-06.
+- [ ] 1.1 Resolve target detection, redirected homes, balanced defaults, roles-only, replace, check, list, preview, bundle, version and help into planned actions. Use sample prior receipts and fixed input records, without a real payload, CLI preview or activation.
+- [ ] 1.2 Compare planned operations for clean and standalone profiles with inferred and explicit Codex targets. Check refusal of conflicts and a required backup action on authorized replacement. Use expected records only. Actual preview, activation and restoration are checked in AC-08-04 through AC-08-06.
 
 ## 2. AC-08-02 Preserve customized Codex TOML
 
@@ -32,14 +32,14 @@
 [Story](../../evaluations-and-failure-prevention/stories/AC-08-04.md) · [Scenarios](specs/native-installation/spec.md#requirement-ac-08-04-preview-and-check-offline-inputs) · After AC-08-02, AC-08-03, AC-08-07
 
 - [ ] 4.1 Consume the shared payload and catalog defined in AC-08-07. Validate version, digest, ownership, modes and conflicts before staging. Implement dry-run, check and role listing without writes or needless transactions.
-- [ ] 4.2 Compare preview with the resulting plan for a clean profile and standalone migration. Reject a catalog mismatch, altered bundle or conflicting user file. Verify no changes on an unchanged install and no writes on preview.
+- [ ] 4.2 Run the actual preview, check and role listing against the AC-08-07 fixture for both clients and profiles. Compare output with the expected records and AC-08-01 plan. Test implicit and explicit migration, conflicts, malformed catalogs and an altered bundle. Confirm no writes, downloads or new receipt on the read-only path.
 
 ## 5. AC-08-05 Activate files and executable together
 
 [Story](../../evaluations-and-failure-prevention/stories/AC-08-05.md) · [Scenarios](specs/native-installation/spec.md#requirement-ac-08-05-activate-files-and-executable-together) · After AC-08-04
 
 - [ ] 5.1 Stage verified data and executable, save recoverable backups and existing modes, serialize competing installations, journal each activation step and retain the previous entry point until commit.
-- [ ] 5.2 Fault the update after each staged replacement and receipt write, including a full disk. Repeat the same operation in a disposable home and verify one consistent version after recovery.
+- [ ] 5.2 Fault each staged replacement and receipt write. Verify recovery after failure, including a full disk. Compare activation against the approved preview, test backup before managed retirement and repeat an unchanged installation to confirm no extra receipt.
 
 ## 6. AC-08-06 Restore selected clients safely
 
@@ -52,5 +52,5 @@
 
 [Story](../../evaluations-and-failure-prevention/stories/AC-08-07.md) · [Scenarios](specs/native-installation/spec.md#requirement-ac-08-07-define-the-shared-installation-payload-and-catalog) · After AC-08-01
 
-- [ ] 7.1 Define a versioned, data-only manifest covering release, client, profile, path, digest, mode, role assignments and managed skill metadata. Provide a shared reader and deterministic embedded fixture independent of release assembly.
-- [ ] 7.2 Compare the catalog and preview for both clients and profiles with a known fixture covering all 14 roles. Remove an entry, duplicate a destination and change a digest, mode or schema. Require a bounded error before writes or a healthy diagnosis.
+- [ ] 7.1 Define a versioned manifest with release, client, profile, paths, digests, modes, role assignments and managed skill metadata. Provide a standalone reader, representative embedded fixtures and independently authored expected records and errors.
+- [ ] 7.2 Compare only the reader output against those expected records for both clients, both profiles and all 14 roles. Remove or duplicate entries and vary digest, mode and schema. Run without preview, installation, doctor or final package assembly.

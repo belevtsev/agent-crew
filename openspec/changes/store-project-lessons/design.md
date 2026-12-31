@@ -20,6 +20,12 @@ Only the owner can activate a project through [explicit enrollment](../../evalua
 
 Use the same expiry decision for the live library and isolated evaluation queue. Compare commit time with the last substantive update plus 30 elapsed days before accepting a correction. Reject replay after expiry, including after cleanup. Preserve only the minimum non-content deduplication information needed to reject stale events until project deletion.
 
+### Recovery without reactivating advice
+
+Restore content into a staging area. Obtain the current project registration, consent revision and latest decision history independently of the restored data. Check the original expiry timestamps, withdrawal and suspension records, superseded versions and shared copy status before enabling reads or ordinary writes. Invalidate any earlier cache entries and queued handoffs. A stale snapshot cannot recreate a removed project or override an opt-out.
+
+If the latest authoritative state is missing, conflicting or older than the last confirmed decision, keep the library unavailable and allow ordinary work to continue. Only reconciled versions may return to search. Use fixture decisions here. [Withdrawal](../../evaluations-and-failure-prevention/stories/AC-07-07.md) and [local suspension](../../evaluations-and-failure-prevention/stories/AC-07-09.md) exercise real transitions against this recovery contract in C07.
+
 ## Risks / Trade-offs
 
 A moved checkout or newer schema can invalidate access. Suspend learning until identity is verified or a compatible version is restored. Preserve backups and never downgrade in place.

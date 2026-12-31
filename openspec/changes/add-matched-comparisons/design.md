@@ -16,6 +16,10 @@ Freeze an experiment manifest before scheduling. Align observations by client, f
 
 Use strict JSON for `crew-comparison/v1`. Derive Markdown from checked records. Recompute coverage, outcomes and cost from source evidence instead of trusting summary fields.
 
+The immutable experiment record identifies the permitted test edits and has separate digest fields for the lesson corpus, independent per-query relevance labels, recurring failure signatures and versioned scoring policy. The policy covers pairing, exclusions, denominators, missing data and attribution. Compute each digest from versioned, deterministically ordered inputs. A new reference or policy requires a new experiment identity and review.
+
+Use synthetic reference files and a checker contract in C05. C14 supplies the actual frozen inputs and retrieval-specific recomputation. Both readers verify each expected artifact against the approved manifest before trusting calculated results. Preserve original evidence and spending even if the score cannot be verified.
+
 ## Risks / Trade-offs
 
 Version or setting drift can invalidate a pair. Save partial evidence outside the checkout, mark the gap and pause. Never repair it with an implicit rerun.

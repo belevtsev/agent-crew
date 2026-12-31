@@ -40,6 +40,11 @@ An eligible collection SHALL be frozen before the first live pilot session. Befo
 - **WHEN** the project is later explicitly enabled again
 - **THEN** the held operation does not resume implicitly and a new readiness decision and valid stage approval are required before another start
 
+#### Scenario: Independent scoring references
+
+- **WHEN** the approved collection is frozen for the pilot
+- **THEN** the manifest separately identifies the exact per-query relevance labels, failure signatures and scoring policy while keeping each reference outside the client workspace and prompts
+
 ### Requirement: AC-14-02 Define the three retrieval conditions
 
 The retrieval study SHALL compare the same candidate under three isolated conditions. Showing the exact labeled example directly on both cases SHALL require separate human approval for study exposure and current recipient consent. Exposure SHALL NOT expand operational scope, confer authority to write or make the lesson eligible for automatic retrieval.
@@ -121,9 +126,14 @@ The study SHALL report recurrence and newly introduced harm alongside time, cost
 - **WHEN** the small pilot shows a difference without enough independent families
 - **THEN** the result remains exploratory and does not justify a general rollout claim
 
+#### Scenario: Failure definition substitution
+
+- **WHEN** the observed attempts stay fixed but a revised rule would classify a previously recurring error as prevented
+- **THEN** the checker rejects the changed definition under the original experiment and never credits the rewritten outcome
+
 ### Requirement: AC-14-06 Measure retrieval quality independently of task success
 
-Retrieval quality SHALL compare observed automatic selections with frozen independent relevance labels per query, client and family. Reports SHALL distinguish incorrect matches, misses, correct abstention and missing observations. Empty denominators SHALL be shown as unavailable.
+The independent checker SHALL recompute retrieval metrics per query, client and family from frozen relevance labels, failure signatures, scoring rules and original observations. It SHALL verify the experiment identity, reject altered inputs or totals, report missing evidence separately and leave empty denominators unavailable.
 
 #### Scenario: One hit and one inappropriate suggestion
 
@@ -149,6 +159,26 @@ Retrieval quality SHALL compare observed automatic selections with frozen indepe
 
 - **WHEN** selection is observed and labeled but delivery is unconfirmed
 - **THEN** selection quality remains measurable while delivery and application remain unverified
+
+#### Scenario: Independent replay of a retrieval report
+
+- **WHEN** a report claims perfect recall for one hit and one miss in a two-item reference set
+- **THEN** the checker recomputes recall as one half from frozen labels and observed selections and rejects the false claim
+
+#### Scenario: Scoring tamper with unchanged observations
+
+- **WHEN** one label, recurring failure signature or scoring policy is changed after collection and the submitted totals are updated to agree
+- **THEN** the checker detects each changed identity and rejects the comparison even though raw client events and corpus are identical
+
+#### Scenario: Scoring evidence unavailable
+
+- **WHEN** a required frozen reference artifact is missing or unreadable
+- **THEN** the affected metrics remain unverifiable, the report cannot qualify as complete and original observations and receipts are preserved
+
+#### Scenario: Reproduce all reported outcomes
+
+- **WHEN** the same verified inputs and primary observations are checked twice without using submitted aggregates
+- **THEN** the same per-client and per-family counts, denominators, gaps, harm and prevention results are produced with no additional launches
 
 ### Requirement: AC-14-07 Verify readiness before any live pilot launch
 
@@ -178,3 +208,8 @@ A live pilot SHALL require current offline readiness evidence for its exact appr
 
 - **WHEN** stub clients exercise all 72 planned starts and attempt a further launch after restart
 - **THEN** the simulated ledger refuses the extra start and no real client, paid session or publication occurs
+
+#### Scenario: Reference change after readiness
+
+- **WHEN** an approved stage is about to start or resume and any scoring reference or rule no longer matches the frozen manifest
+- **THEN** the runner refuses the affected launch, preserves costs and prior results and requires a newly reviewed identity and approval for any changed experiment

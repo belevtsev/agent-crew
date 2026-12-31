@@ -20,7 +20,7 @@ Define tolerable loss, minimum useful gain, power and sample size by risk before
 
 Keep the detailed reproducer private. Publish only the minimum approved decision metadata to the release check, bound to the candidate commit, version, complete inventory and predecessor. A confirmed Critical issue places that candidate on hold immediately. A new verified repair requires its own checks and approval. An inconclusive pilot alone cannot clear or create a confirmed finding.
 
-After C13 and C14 change shipped inputs, rebuild and check the exact final artifacts. In the [publication workflow](../../../.github/workflows/release.yml), read the current decision immediately before draft promotion and before each marketplace update, including resumed attempts. Coordinate changes to the decision and promotion so stale authorizations cannot win a race. If confirmation fails or a hold appears, stop unpublished work, preserve the evidence and report any already public state. No pilot result can replace existing release requirements.
+After C13 and C14 change shipped inputs, rebuild and check the exact final artifacts, including the integrated Mac ZIP and its two independently verified executable paths per client. In the [publication workflow](../../../.github/workflows/release.yml), read the current decision immediately before draft promotion and before each marketplace update, including resumed attempts. Coordinate changes to the decision and promotion so stale authorizations cannot win a race. If confirmation fails or a hold appears, stop unpublished work, preserve the evidence and report any already public state. No pilot result can replace existing release requirements.
 
 ## Risks / Trade-offs
 

@@ -107,6 +107,11 @@ The public guides SHALL provide complete Python-free user workflows and explain 
 - **WHEN** an owner follows the first-use guide from a clean profile
 - **THEN** the owner can inspect status without enrollment, decline, enable one project, review a pending draft, disable learning and separately request deletion
 
+#### Scenario: Documented integrated path
+
+- **WHEN** an Apple silicon user follows the installation, update and rollback guide for the optional office
+- **THEN** the user can obtain the verified prebuilt package, select either or both clients, and operate recording and learning separately without building the project or enabling learning implicitly
+
 ### Requirement: AC-15-05 Rehearse staged rollout and rollback
 
 The rollout SHALL require a separate authorized decision at each live stage and preserve the last working installation, local data and unresolved spending on recovery.

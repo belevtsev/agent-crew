@@ -20,6 +20,8 @@ A private queue supports inspection, assignment, rejection and later resolution.
 
 Keep a private mapping from a source version to its approved derivatives. A confirmed withdrawal for harm invalidates the affected derivatives and all cached or pending deliveries. A recipient can suspend a questionable version locally while a maintainer investigates. Keep feedback private to that recipient. Independent shared approvals and withdrawal controls survive ordinary deletion of source data without retaining private evidence.
 
+Exercise [the recovery contract](../../evaluations-and-failure-prevention/stories/AC-06-02.md) after a withdrawal at the source and separately after a suspension in a receiving project. Check restored records, pending deliveries and cached copies before they can be used. The latest owner decisions take precedence over approval in an older backup.
+
 ## Risks / Trade-offs
 
 If evidence, identity or scope is uncertain, keep the lesson pending. Withdraw a bad version at the source, invalidate cached results and retain an owner-visible reason.

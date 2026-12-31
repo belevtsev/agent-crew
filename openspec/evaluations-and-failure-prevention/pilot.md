@@ -47,11 +47,17 @@ These are proposed task types. The nested item count and lost order reply in C01
 
 - Pin the candidate, prior release, matching entry points, evaluator source, assets, toolchain, case and full clean starting tree. Confirm package and client versions, model, effort, tools, timeouts, permissions and allowed model destinations. Freeze the approved corpus before the pilot.
 - Define one primary comparison per decision and register the intended summaries and missing-data handling. Keep task text neutral and activation separate. Allow stock its normal capabilities. Rotate setup order across tasks and reverse it for the second fresh attempt.
-- Verify the baseline defect, a correct alternative, a plausible wrong solution and the unaffected control. Validate human labels independently for subjective checks. Freeze tuning and measurement partitions before evaluating.
+- Verify the baseline defect, a correct alternative, a plausible wrong solution and the unaffected control. Freeze the permitted regression files and explicitly editable test locations for every configuration. Preserve original assertions and protect evaluator-owned checks. An authorized failing test counts as a behavioral failure. A weakened or unauthorized test is a scope violation. Validate human labels independently for subjective checks. Freeze tuning and measurement partitions before evaluating.
 - Confirm client-specific private case permission, input channel and isolation. Keep private inputs, outputs, prompts and checks outside public Git, shared reports and CI. An isolated home alone cannot establish isolation from the network, host services or keychain.
 - Record approval for the exact client, scope, stage, spending unit, limit, time, stop conditions and provider capability. A Claude per-session budget cannot cap a whole pilot. Codex has no equivalent hard currency cap in the referenced runner. Hold a requested hard ceiling unless it is enforceable.
 - Verify current explicit learning consent for each project supplying or receiving guidance and the rights to use the exact versions in the study. Perform this check outside the scored workspace. Neither a payment approval nor a frozen corpus enrolls a project. With enrollment off, no project lesson is read, drafted or delivered. A permitted no-advice evaluation can still retain its separate results and spending receipts.
 - Test reservation and recovery locally. Confirm the no-advice and directly supplied controls cannot query the helper. Repeat the client permission checks before the retrieval stage. A successful preflight grants no spending authority.
+
+### Freeze and replay the scoring inputs
+
+Before observation, bind the [experiment identity](stories/AC-05-01.md) to the corpus and separate digests of the exact relevance labels by query and lesson version, recurring failure signatures, and versioned scoring policy. Include pairing rules, exclusions, denominators, missing evidence and attribution. Keep protected references on the evaluator side. A new identity requires a new readiness and authorization decision before any further live start.
+
+The [independent checker](stories/AC-14-06.md) verifies those inputs and recomputes each metric from primary evidence. For example, a recorded selection with one relevant item out of two cannot become perfect recall by deleting a label. Reject that altered report even when its new totals agree with the modified labels. If a required reference file is missing, mark the affected results unverifiable. Keep the original observations and charges.
 
 ### Retrieval conditions
 

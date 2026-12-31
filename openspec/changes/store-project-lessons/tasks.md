@@ -15,8 +15,8 @@
 
 [Story](../../evaluations-and-failure-prevention/stories/AC-06-02.md) · [Scenarios](specs/project-lesson-storage/spec.md#requirement-ac-06-02-isolate-and-migrate-local-state) · After AC-06-01
 
-- [ ] 2.1 Create private per-project storage under the user state location on an authorized write. Version the database, migrate transactionally and keep a recoverable protected copy separate from installer receipts, office data and pilot spending.
-- [ ] 2.2 Simulate migration failure, full storage, a newer schema and an interrupted restore. Check the old copy remains readable and other databases remain byte-identical.
+- [ ] 2.1 Migrate per-project data transactionally and keep a protected backup outside installer, office and spending state. Keep the latest consent and decision revisions independent of the restored copy. Reconcile recovery against current authority before exposing the store. Exercise these storage rules with fixture decisions in C06.
+- [ ] 2.2 Simulate interrupted migration and restore, low storage, newer schema and restoration of an older approved copy after a consent or decision change. Test missing current authority, expired data and a fresh valid recovery. Verify unrelated databases stay unchanged.
 
 ## 3. AC-06-03 Make lookup genuinely read-only
 

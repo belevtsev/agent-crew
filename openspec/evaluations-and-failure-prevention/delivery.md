@@ -42,15 +42,19 @@ Preserve supported flag combinations from [installation options](../../docs/inst
 
 On a clean Codex profile, roles-only setup provides the local CLI and native roles. During standalone migration it also backs up and retires managed loose skills. Personal files and Claude stay untouched. Public Codex marketplace and ZIP listings use that verified host installation. Full target-specific archives carry their own matching executable. [Delivery channels and release transitions](../changes/package-native-releases/design.md#distribution-channels)
 
+The [integrated Apple silicon Mac plugin](stories/AC-12-08.md) is a separate prebuilt ZIP for Codex, Claude Code or both. The ordinary Darwin arm64 `agent-crew` CLI handles learning. The optional `crew` helper serves the office viewer and hooks. Check both identities, relocation, roles, settings and rollback on a clean Mac without Python or a Go compiler. Office recording is per client. Before replacement or rollback, explain the deletion of recordings, obtain explicit approval for each affected client and confirm cleanup, including the scheduled job. Stop if cleanup is pending. Never reactivate recording automatically. Learning requires independent, explicit per-project consent.
+
 ## Contracts between changes
 
 | Producer | Record and invariants | Consumers |
 | --- | --- | --- |
 | C01 | Candidate digest, completion, shared checks, process obligations and evidence gaps. Observation carries event and run ID, sequence, actor, candidate, check, expectation, result and a local reference. | C02, C05, C06, C10, C13 |
-| C02 and C03 | Case and family identity, frozen split, allowed tree, source clearance, client and profile identity, observed settings and isolated inputs. | C05, C14 |
+| C02 and C03 | Case and family identity, frozen split, allowed tree, explicit regression test permissions, protected assertions, source clearance, client and profile identity, observed settings and isolated inputs. | C05, C14 |
 | C04 | Stable pilot ID, approved manifest, stage and slot, unique launch, prior attempt, charge source, state and elapsed time. Reports are derived. | C05, C10 where applicable, C14 |
-| C06 and C07 | Project ID, revision, minimal observation, correction link, last substantive update, eligibility and authority. Shared copies have separate scope and version. | C13, C14 |
-| AC-08-07 | Shared versioned installation payload and catalog, with a fixture that works before final packaging. | AC-08-04, C09, AC-12-01 |
+| C05 | Manifest identity and independent checker interface, including separate digests for labels, recurring failure signatures and scoring policy. | C14 builds the real study inputs and replays the metrics. |
+| C06 and C07 | Project ID, consent revision, minimal observation, correction, last substantive update and authoritative decisions. Shared copies have separate scope and version. Recovery rechecks current restrictions independently of restored records. | C13, C14 |
+| AC-08-07 | Shared catalog reader verified only against fixtures and expected records. | AC-08-04 verifies preview, AC-09-01 verifies diagnostics, AC-12-01 verifies production data and AC-12-02 checks the binaries. |
+| AC-12-08 | Reviewed local Mac archive, measured size, paths, digests, modes and native installation evidence. | AC-12-06 inventory, AC-12-07 mirror rehearsal, C15 release checks |
 | C08 to C12 | Target, release identity, embedded data manifest, verified package inventory, receipts, supported capabilities and recovery information. | C13, C15 |
 | AC-14-07 | Readiness evidence bound to scope, experiment identity and offline checks. Use simulated decisions while building the runner. | C04 and C05 at live dispatch, C15 rehearsal |
 | AC-15-02 | Current Critical hold or verified release decision for the final candidate and inventory. | Each authorized release or marketplace promotion, including retries |
@@ -106,4 +110,4 @@ Install [development requirements](../../README.md#development) for the existing
 
 ## Rollback
 
-On a bad recommendation, withdraw it and stop learning independently of normal tasks. On a failed pilot, preserve all receipts, suspend dispatch and reconcile uncertainty. On a broken update, restore the matching executable and profiles from verified local backups. Refuse incompatible writes to a newer store. Avoid downgrading a database in place. Preserve all earlier release checks until their replacements have passed parity tests.
+On a bad recommendation, withdraw it and stop learning independently of normal tasks. On a failed pilot, preserve all receipts, suspend dispatch and reconcile uncertainty. On a broken update, restore the matching executable and profiles from verified local backups. Before any restored library serves advice, verify current consent and reconcile later withdrawals and local suspensions. If current authority is missing, keep learning unavailable and continue ordinary work. Refuse incompatible writes to a newer store. Avoid downgrading a database in place. Preserve all earlier release checks until their replacements have passed parity tests.

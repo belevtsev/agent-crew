@@ -8,27 +8,27 @@ Install, preview, check and restore a matching executable and client files witho
 
 ### Requirement: AC-08-01 Resolve the installation plan
 
-The native command SHALL preserve supported installation choices and validate all destinations before changes. Codex roles-only setup SHALL retire previously managed loose skills on migration, preserve personal files and leave Claude untouched whether the target is explicit or inferred.
+The planning step SHALL resolve supported installation choices and all affected destinations without writing. For Codex roles-only setup it SHALL distinguish a clean profile from migration, select only previously managed skills for retirement and preserve personal files and Claude settings.
 
 #### Scenario: Roles only
 
 - **WHEN** a user requests roles-only setup on a clean profile without an explicit client
-- **THEN** the plan selects Codex, installs the matching roles and native CLI and leaves skills and Claude files untouched
+- **THEN** the plan selects Codex roles and the matching CLI, with no changes planned for skills or Claude files
 
 #### Scenario: Invalid combination
 
 - **WHEN** a request combines incompatible operations or resolves to an unsafe destination
 - **THEN** the command identifies the conflict without creating a transaction
 
-#### Scenario: Standalone to plugin preview
+#### Scenario: Standalone to plugin plan
 
-- **WHEN** a standalone profile with managed skills and personal additions requests a roles-only preview with or without an explicit Codex target
-- **THEN** both previews list exactly the managed skill retirements, preserve personal files and leave both profiles and receipts unchanged
+- **WHEN** a standalone profile with managed skills and personal additions is evaluated for roles-only setup with or without an explicit Codex target
+- **THEN** both plans identify the same managed retirements and leave personal files, profiles and receipts unchanged
 
 #### Scenario: Locally edited managed skill
 
 - **WHEN** a managed skill has changed since the recorded installation
-- **THEN** migration reports the conflict and makes no changes unless replacement is explicitly authorized, in which case the local content is backed up before retirement
+- **THEN** the plan flags a conflict unless replacement is authorized, in which case it requires a backup before retirement
 
 ### Requirement: AC-08-02 Preserve customized Codex TOML
 
@@ -75,7 +75,22 @@ Preview, verification and role listing SHALL inspect matching local inputs witho
 #### Scenario: Already current
 
 - **WHEN** all managed files and settings already match
-- **THEN** another install creates no unnecessary backup or receipt
+- **THEN** the preview reports no work and the read-only check creates neither a backup nor a receipt
+
+#### Scenario: Preview reflects the validated catalog
+
+- **WHEN** the CLI previews a fixture for either client and lists roles for each profile
+- **THEN** the release, managed paths, defaults and 14 roles match the reader’s expected records and neither profile is modified
+
+#### Scenario: Roles-only preview during migration
+
+- **WHEN** a standalone Codex profile contains managed skills and personal files
+- **THEN** explicit and inferred Codex previews show the same managed retirements and applicable conflicts without staging or changing the files
+
+#### Scenario: Invalid catalog during preview
+
+- **WHEN** the CLI receives an invalid AC-08-07 fixture
+- **THEN** preview and verification fail before writes without presenting a clean result or downloading a replacement
 
 ### Requirement: AC-08-05 Activate files and executable together
 
@@ -90,6 +105,11 @@ Installation SHALL activate the verified executable, selected client files and r
 
 - **WHEN** activation stops after one profile or the executable changes
 - **THEN** recovery restores a consistent working set before accepting another update
+
+#### Scenario: Activate a roles-only migration
+
+- **WHEN** the operator confirms the migration plan, explicitly authorizing any required replacement
+- **THEN** the executable and roles match the preview, verified backups precede managed removals, personal and Claude files stay intact and an unchanged reinstall creates no new transaction
 
 ### Requirement: AC-08-06 Restore selected clients safely
 
@@ -117,19 +137,19 @@ Rollback SHALL restore only the selected verified installation and preserve othe
 
 ### Requirement: AC-08-07 Define the shared installation payload and catalog
 
-Installation and offline diagnosis SHALL derive expected files, role assignments and profile defaults from the same validated versioned data. Missing or inconsistent data SHALL prevent installation and a clean diagnostic result. The contract SHALL be testable before release assembly.
+The shared reader SHALL validate a versioned, data-only fixture and return its release, managed paths, role assignments and profile defaults or a bounded error. Its acceptance SHALL be independent of the installer preview, doctor command and production packages.
 
-#### Scenario: One catalog for both consumers
+#### Scenario: Standalone catalog reader
 
-- **WHEN** a balanced or premium payload is opened for either client
-- **THEN** the installation plan and diagnostic reader agree on release, managed paths and all 14 native roles without downloading anything
+- **WHEN** the reader opens a known balanced or premium fixture for Codex or Claude Code
+- **THEN** its release, defaults, managed paths, modes, digests and 14 role assignments match the independent expected records with no consumer command or network access
 
 #### Scenario: Incomplete or conflicting metadata
 
 - **WHEN** a catalog is missing an assignment, repeats a destination, has a broken digest or uses an unsupported schema
-- **THEN** the plan stops before writes and diagnostics report unavailable or invalid data without substituting another release
+- **THEN** the reader returns the expected validation error without exposing partial records or falling back to another release
 
 #### Scenario: Data only
 
 - **WHEN** an input contains an embedded executable copy, protected answer or local user state
-- **THEN** the payload is refused and no client profile is changed
+- **THEN** the reader refuses the fixture without exposing a usable catalog

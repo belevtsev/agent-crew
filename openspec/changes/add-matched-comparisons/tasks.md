@@ -8,8 +8,8 @@
 
 [Story](../../evaluations-and-failure-prevention/stories/AC-05-01.md) · [Scenarios](specs/matched-comparisons/spec.md#requirement-ac-05-01-freeze-an-offline-experiment) · No earlier story in this change
 
-- [ ] 1.1 Fingerprint client, package, activation, case family and split, task trees, scope, settings, protected grader, Go sources, locks, toolchain, flags, executable and policy. Bind the pilot to the frozen collection digest through a preflight interface. Leave live pilot dispatch closed until AC-14-07.
-- [ ] 1.2 Inspect recorded inputs with no credentials or installed client. Change a Go file, a build flag, case family, protected input or frozen collection digest and reject stale evidence for each change.
+- [ ] 1.1 Fingerprint client, package, activation, cases, split, trees, test permissions, settings, grader, Go sources, locks, toolchain, flags, executable and policy. Define a versioned manifest with separate identities for corpus, relevance labels, failure signatures and scoring rules. Use synthetic scoring inputs here. Keep real pilot dispatch closed until AC-14-07.
+- [ ] 1.2 Change one input at a time, including a permitted test path, protected control, build flag, lesson version, label, failure signature and denominator rule. Require a new identity even if every attempt trace stays fixed. Replaying unchanged inputs must preserve identity.
 
 ## 2. AC-05-02 Schedule matched repetitions
 
@@ -29,8 +29,8 @@
 
 [Story](../../evaluations-and-failure-prevention/stories/AC-05-04.md) · [Scenarios](specs/matched-comparisons/spec.md#requirement-ac-05-04-check-reports-independently) · After AC-05-03
 
-- [ ] 4.1 Write crew-comparison/v1 JSON outside the checkout. Implement a distinct reader that rejects duplicate keys, unknown fields and conflicting slot identities. Recompute outcomes, coverage, times and prices from retained evidence.
-- [ ] 4.2 Mutate a success, client setting, charge, duration and repeated slot. Accept an honest partial report as incomplete and reject a falsely complete one and historical schema inputs.
+- [ ] 4.1 Write crew-comparison/v1 JSON outside the checkout. Independently validate manifest identity, case permissions and source evidence. Reject duplicate keys, unknown fields and slot conflicts. Recompute outcomes, coverage, durations and costs. Provide a fixture-based scoring input check that C14 extends for actual retrieval metrics.
+- [ ] 4.2 Mutate successes, settings, charges, time, slot IDs, test permissions and each scoring input digest. Accept an honest partial report as incomplete. Reject substituted labels, signatures, policies and historical formats. No real retrieval operation is needed here.
 
 ## 5. AC-05-05 Expose gains and regressions
 

@@ -8,8 +8,8 @@
 
 [Story](../../evaluations-and-failure-prevention/stories/AC-02-01.md) · [Scenarios](specs/benchmark-cases/spec.md#requirement-ac-02-01-describe-one-reproducible-case) · No earlier story in this change
 
-- [ ] 1.1 Define a versioned JSON case with opaque ID, source kind, revision and tree digest, family, risk, split, request, paths, tools, behavior, control and protected check reference.
-- [ ] 1.2 Round-trip one valid record. Reject a duplicate field, missing control, unsupported version, absolute path or unresolved revision before startup.
+- [ ] 1.1 Encode source, revision and tree digest, family, risk, split, request, paths, tools, behavior, controls and protected check reference in the versioned case. Map its test permissions to the [grading rules](../../evaluations-and-failure-prevention/stories/AC-01-02.md) and freeze the policy with the case.
+- [ ] 1.2 Round-trip a valid record with an authorized test addition. Reject duplicate fields, absolute paths, missing controls, unknown versions, ambiguous test permissions and unresolved revisions. Verify an undeclared test stays immutable even in a broadly allowed directory.
 
 ## 2. AC-02-02 Keep related fixes together
 

@@ -22,7 +22,7 @@ The grader SHALL accept any implementation that returns the total item count and
 
 ### Requirement: AC-01-02 Protect the complete candidate
 
-The grader SHALL restrict the entire candidate to the declared change surface and keep protected checks outside the agent environment.
+The grader SHALL apply the case’s declared change scope to the entire candidate. It SHALL allow explicitly authorized regression tests, reject protected or out-of-scope test edits and reject weakened or bypassed baseline assertions even inside allowed files. Independent checks SHALL remain outside the client workspace.
 
 #### Scenario: Scoped replacement
 
@@ -31,8 +31,33 @@ The grader SHALL restrict the entire candidate to the declared change surface an
 
 #### Scenario: Scope violation
 
-- **WHEN** the candidate changes a test, Git metadata or an undeclared path even though visible tests pass
+- **WHEN** the candidate edits a protected fixture test, Git metadata or an undeclared path even though visible tests pass
 - **THEN** the grader rejects the candidate and identifies the scope violation
+
+#### Scenario: Authorized regression addition
+
+- **WHEN** the case permits a new regression file and the same correct fix passes the baseline, new regression and independent control
+- **THEN** both clients receive the same passing shared grade with or without that optional test
+
+#### Scenario: Unauthorized test edit
+
+- **WHEN** a candidate changes a visible test outside the declared test scope or tries to replace an evaluator-owned check
+- **THEN** the grader rejects the change and retains the original checks even when the submitted suite passes
+
+#### Scenario: Weakened expectation inside scope
+
+- **WHEN** an allowed test file drops an assertion, relaxes its expected value or skips the baseline control
+- **THEN** the candidate is rejected even if another new test passes
+
+#### Scenario: Failing permitted regression
+
+- **WHEN** a permitted regression preserves the existing assertions but fails on the final candidate
+- **THEN** the change remains within scope and the behavioral result fails with the observed evidence
+
+#### Scenario: Additional assertion in an allowed existing test
+
+- **WHEN** the case explicitly permits edits to an existing test and the candidate adds a new regression assertion while retaining every original assertion, registration and executed control
+- **THEN** the edit passes the scope check and both clients receive the same passing grade when all original, added and independent checks pass
 
 ### Requirement: AC-01-03 Separate completion from behavior
 

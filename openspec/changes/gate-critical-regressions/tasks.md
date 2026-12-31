@@ -29,8 +29,8 @@
 
 [Story](../../evaluations-and-failure-prevention/stories/AC-15-04.md) · [Scenarios](specs/release-evaluation-policy/spec.md#requirement-ac-15-04-publish-the-operator-migration-guide) · After AC-15-01
 
-- [ ] 4.1 Document native command mapping, prebuilt and portable packages, CLI selection, roles-only migration and rollback. Explain project opt-in, model exposure, queue review, feedback, withdrawal, deletion, draft expiry, readiness and release holds. Separate contributor Python checks and publish measured prompt counts.
-- [ ] 4.2 Follow the guides without Python and with interpreter traps. Rehearse initial decline, explicit enrollment, receipt verification, an independent review, a refused save, a quarantined draft, a harmful lesson, a partial report and blocked promotion.
+- [ ] 4.1 Document native commands, prebuilt inputs, portable and full packages, roles-only migration and the integrated Mac download, verification, client selection, independent office controls, upgrade and recovery. Include enrollment, reviews, feedback, withdrawal, deletion, expiry, readiness and release holds. Keep Python build instructions contributor-only.
+- [ ] 4.2 Follow the guide on clean machines without Python and with interpreter traps. Exercise the Apple silicon download on one client and both without Go. Cover the recording deletion decision and cleanup before replacement, enrollment, receipts, review, quarantine, withdrawal, partial results and blocked promotion.
 
 ## 5. AC-15-05 Rehearse staged rollout and rollback
 
