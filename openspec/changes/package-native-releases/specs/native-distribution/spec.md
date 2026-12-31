@@ -113,7 +113,7 @@ Codex standalone and ordinary full platform packages SHALL pair the matching nat
 
 ### Requirement: AC-12-06 Version the release inventory
 
-Release validation SHALL select an exact inventory for both candidate and predecessor, preserve legacy asset checks and unrelated bounds, and bind the candidate to the verified predecessor across interrupted publication and reruns.
+Each native candidate SHALL explicitly declare whether it includes the integrated Mac plugin before staging. The exact inventory SHALL be bound to that reviewed choice. Core releases SHALL proceed without AC-12-08. A release declaring the plugin SHALL require its verified archive and native evidence. Each predecessor SHALL be checked against its own original inventory.
 
 #### Scenario: Legacy release
 
@@ -148,11 +148,31 @@ Release validation SHALL select an exact inventory for both candidate and predec
 #### Scenario: Integrated release inventory
 
 - **WHEN** a release declares integrated Mac support
-- **THEN** the exact reviewed ZIP, target, size bound, version, digest and permitted member modes and identities are required, and a missing or substituted archive blocks that release
+- **THEN** the exact reviewed ZIP, target, size bound, version, digest, member modes and both executable identities must match AC-12-08 evidence for this candidate, or the release is blocked
+
+#### Scenario: Core inventory without the integrated plugin
+
+- **WHEN** the approved native release excludes the integrated plugin and its office components or native qualification are unavailable
+- **THEN** the core inventory is valid with all required ordinary artifacts including standalone macOS builds, without the integrated ZIP or any claim of integrated support
+
+#### Scenario: Unexpected integrated asset
+
+- **WHEN** a release that excludes the plugin contains its ZIP or advertises the integrated channel
+- **THEN** validation rejects the mismatch before publication
+
+#### Scenario: Missing or changed declaration
+
+- **WHEN** a native candidate lacks a clear channel choice or a retry changes that choice after staging
+- **THEN** validation stops and a changed scope requires a newly reviewed manifest and fresh evidence, with no automatic downgrade
+
+#### Scenario: Predecessor has a different scope
+
+- **WHEN** an ordinary native release follows one with the integrated plugin, or the reverse
+- **THEN** each inventory is verified against its own pins and declared scope, including historical integrated assets where applicable, without forcing the successor to repeat that selection
 
 ### Requirement: AC-12-07 Rehearse release readback and recovery
 
-A staged release rehearsal SHALL verify distribution bytes, interrupted draft recovery, public directory contents and installed behavior independently. Packaging success SHALL confer no authority to publish. Actual promotion SHALL require a fresh final release check.
+Staged readback SHALL verify every declared channel. The core rehearsal SHALL be complete without an integrated archive, office components or AC-12-08 evidence. Including the integrated Mac plugin SHALL additionally require the matching ZIP, native qualification and successful integrated readback. Rehearsal SHALL confer no publication authority.
 
 #### Scenario: Verified mirror
 
@@ -181,59 +201,15 @@ A staged release rehearsal SHALL verify distribution bytes, interrupted draft re
 
 #### Scenario: Integrated Mac download rehearsal
 
-- **WHEN** the mirror serves an integrated package for a supported Mac
+- **WHEN** the approved release declares integrated Mac support and the mirror serves the reviewed archive
 - **THEN** the fetched bytes match the staged inventory, both client installations pass the AC-12-08 controls without Python or Go, and a corrupt copy fails before activation
 
-### Requirement: AC-12-08 Deliver a prebuilt integrated Mac plugin
+#### Scenario: Rehearsal with office unavailable
 
-The integrated Apple silicon Mac package SHALL install from verified prebuilt artifacts in either or both clients without Python, a Go toolchain or a source checkout. It SHALL keep the optional office helper distinct from the verified Agent Crew CLI and preserve independent office controls and explicit project learning consent.
+- **WHEN** the candidate excludes the integrated plugin and the ordinary distribution and recovery checks pass
+- **THEN** readback succeeds without running office-specific checks and the later learning, evaluation and release stories can proceed
 
-#### Scenario: Install from prebuilt artifacts
+#### Scenario: Declared plugin unavailable
 
-- **WHEN** a user installs the staged ZIP and matching role assets into fresh Codex, Claude Code or combined profiles on an Apple silicon Mac
-- **THEN** each selected client has its 14 matching specialists and usable native CLI without a source build, interpreter or compiler, and unselected profiles remain intact
-
-#### Scenario: Relocatable office and learning commands
-
-- **WHEN** the extracted package is registered from a different persistent directory
-- **THEN** each client’s hooks and MCP resolve its bundled bin/crew, viewer assets load locally and learning commands resolve the verified bin/agent-crew for that release without falling back to PATH
-
-#### Scenario: Independent controls on a clean Mac
-
-- **WHEN** the user starts with both features off, enables office recording in Codex alone and later explicitly enrolls one verified project
-- **THEN** recording alone creates no learning state, enrollment applies to that project across both clients, Claude recording stays off and no other project is enrolled
-
-#### Scenario: Learning without recording
-
-- **WHEN** the owner enables project learning with both office controls off and later disables learning
-- **THEN** the local CLI works with the office stopped and changing learning leaves recording settings unchanged
-
-#### Scenario: Invalid integrated artifact
-
-- **WHEN** the ZIP is unverified, the host is unsupported, a helper is missing or has the wrong digest, mode, target or version, or a hook resolves outside the package
-- **THEN** verification refuses activation before executing the mismatched component or replacing either working installation
-
-#### Scenario: Integrated upgrade and rollback
-
-- **WHEN** a verified upgrade is interrupted or the operator restores the prior release for one or both clients
-- **THEN** the affected profiles recover matching hooks, viewer, executables, roles and receipts with custom settings and current project consent intact, without reviving deleted recordings or automatically enabling recording
-
-#### Scenario: Reproducible integrated archive
-
-- **WHEN** two clean builds use the same reviewed inputs
-- **THEN** archive bytes match, only the declared CLI and office helper in each client subtree have executable mode and the archive contains no private data or evaluator answers
-
-#### Scenario: Keep existing recordings
-
-- **WHEN** a selected client is recording when its integrated plugin is to be replaced or rolled back and the user declines deletion or gives no answer
-- **THEN** the operation explains that disabling recording deletes that client’s recordings, then stops without changing the installation or recording state
-
-#### Scenario: Cleanup cannot be confirmed
-
-- **WHEN** recording shutdown has been authorized but removal of the selected client’s recordings or scheduled cleanup job is pending or unverified
-- **THEN** the existing plugin remains available for cleanup retry, replacement is blocked and the other client and project learning state remain unchanged
-
-#### Scenario: Confirmed per-client cleanup
-
-- **WHEN** the owner explicitly authorizes deletion for each affected recording client and cleanup of the recordings and scheduled jobs is confirmed
-- **THEN** only then may the verified replacement proceed, with recording left off until separately enabled and any unaffected client unchanged
+- **WHEN** an integrated release has no matching staged ZIP, lacks native evidence or fails integrated readback
+- **THEN** the release stays blocked even if every ordinary artifact passes and the scope cannot be narrowed automatically

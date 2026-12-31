@@ -29,15 +29,16 @@ Select an exact inventory by release format. Pin each asset name, digest, target
 
 Exercise the actual [directory generator](../../../tools/prepare_directories.py) and both generated representations. Verify files and modes on each host. A full plugin archive and a portable marketplace listing are separate deliverables with separate manifests.
 
-### Integrated Mac package
+### Conditional Mac release dependency
 
-[AC-12-08](../../evaluations-and-failure-prevention/stories/AC-12-08.md) follows the standalone native build and ordinary client package checks. Verify the [integration contract](https://github.com/belevtsev/agent-crew/blob/8db22b1e13923ad57c7df786001a0ac4a8bf52e0/tests/test_integrated_plugins.py#L158-L201) against the intended implementation revision. The reference branch supplies the office components. They are a prerequisite for this archive and are outside the planning PR.
+The maintainer explicitly includes or excludes the integrated plugin in the reviewed native release scope before staging. Bind the choice to the exact candidate and inventory. Never infer inclusion from the build host or archive availability. Unknown scope blocks the release. Changing scope requires a newly reviewed manifest and fresh evidence.
 
-Stage `agent-crew-integrated-macos-arm64.zip` from reviewed release inputs. Within each plugin only `bin/agent-crew` and `bin/crew` have executable mode 0755. Keep ordinary assets at 0644. Pin each path, version and digest, including the viewer and hook configuration. Use relocatable plugin-root paths. Verify the CLI matches the standalone build, and route office hook and MCP traffic exclusively to the office helper. Preserve the ordinary package and lightweight Claude mode rules.
+| Reviewed scope | Inventory and readback | Promotion |
+| --- | --- | --- |
+| Core only | Require the full ordinary inventory, including the supported standalone macOS builds. Exclude the integrated ZIP and office-specific checks. Reject an undeclared ZIP. | Standard checks and explicit authorization apply. No integrated download or support claim. |
+| Includes the integrated Mac plugin | Require all core evidence plus [AC-12-08](../../evaluations-and-failure-prevention/stories/AC-12-08.md), the exact pinned ZIP, native qualification and successful mirror rehearsal. | Missing, failed or stale integrated evidence blocks the candidate, including retries. Never silently fall back to a core release. |
 
-Use the local staged archive and role assets for AC-12-08. Require native evidence for clean installations, relocation, controls, upgrade, interruption and rollback on Apple silicon without Python or a Go toolchain. AC-12-06 pins the completed artifact. AC-12-07 downloads it from the staged mirror and repeats the checks. Actual publication stays behind C15.
-
-For an upgrade or rollback, follow the [reference replacement procedure](https://github.com/belevtsev/agent-crew/blob/8db22b1e13923ad57c7df786001a0ac4a8bf52e0/docs/install.md#L239-L253). Verify the replacement first and retain the prior marketplace and role inputs. Explain that turning off recording deletes that client’s recordings and removes its scheduled cleanup job. Require a separate owner decision for each affected client. Refusal, silence or [unconfirmed cleanup](https://github.com/belevtsev/agent-crew/blob/8db22b1e13923ad57c7df786001a0ac4a8bf52e0/docs/visualizer.md#L51-L61) stops replacement. Keep the old plugin available for cleanup. Restore matching Codex roles before removing the current marketplace on rollback. Leave recording off and project learning consent unchanged.
+Separate development from release selection. Use fixtures to exercise both policy branches in C12 and C15. The seven core packaging stories, C13, C14 and C15 can finish independently while [C12M](../package-integrated-mac-plugin/proposal.md) stays open. A simulated archive cannot establish integrated support. Keep existing required CI checks and Critical holds in force.
 
 ### Release history and recovery
 

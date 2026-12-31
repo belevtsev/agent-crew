@@ -8,8 +8,8 @@
 
 [Story](../../evaluations-and-failure-prevention/stories/AC-13-01.md) · [Scenarios](specs/workflow-learning/spec.md#requirement-ac-13-01-check-project-and-helper-availability) · No earlier story in this change
 
-- [ ] 1.1 Resolve a verified CLI, including any separately configured lightweight Claude installation. Check consent outside Git and current scope at each operation. Prevent the coordinator from enabling the project, expanding approved roots or authorizing its own reviews.
-- [ ] 1.2 Replay disabled, unavailable, untrusted, read-only and enabled sessions on each client. Verify no lookup, draft, feedback, lesson text in prompts or download on an unregistered project. Revoke consent during work and repeat.
+- [ ] 1.1 Verify the ordinary CLI independently of office availability, including the separately configured lightweight Claude path. Enforce current project consent and task permissions. Prevent the coordinator from enabling a project, broadening roots or authorizing its own reviews.
+- [ ] 1.2 Use the ordinary C12 distributions while AC-12-08 is pending. Exercise disabled, unavailable, untrusted, read-only and explicitly enabled sessions on both clients. Confirm zero learning activity before enrollment, no automatic downloads and no implicit access after revocation.
 
 ## 2. AC-13-02 Retrieve at intake by risk
 

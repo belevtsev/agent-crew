@@ -30,6 +30,11 @@ The coordinator SHALL check explicit project enrollment and current task permiss
 - **WHEN** a supported repair fails in a project that has never opted in or was disabled
 - **THEN** both clients continue the task without querying a lesson library, attaching advice, saving an incident or sending feedback
 
+#### Scenario: Core workflow without an integrated build
+
+- **WHEN** the standalone CLI and ordinary client packages are verified but the optional integrated plugin is unavailable
+- **THEN** both clients may use the authorized learning workflow for enabled projects, disabled projects remain off and no office installation or qualification is required
+
 ### Requirement: AC-13-02 Retrieve at intake by risk
 
 Enabled tasks SHALL retrieve automatically after intake and before planning or edits. Search depth and eligible approvals SHALL follow current risk.

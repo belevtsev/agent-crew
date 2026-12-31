@@ -4,7 +4,7 @@
 
 ## Context
 
-Connect `skills/agent-crew/SKILL.md` and scoped guidance to the installed CLI. The coordinator handles handoffs. The helper enforces eligibility and write boundaries.
+Connect `skills/agent-crew/SKILL.md` and scoped guidance to the installed CLI. C13 depends on C05 and the seven core C12 stories. Exercise both ordinary client distributions with [C12M](../package-integrated-mac-plugin/proposal.md) pending. The coordinator handles handoffs. The helper enforces eligibility and write boundaries.
 
 ## Goals / Non-Goals
 

@@ -25,9 +25,14 @@ Release validation SHALL retain all established prerequisites and run determinis
 - **WHEN** a changed requirement has invalid OpenSpec syntax, a story link fails or a prerequisite is missing or cyclic
 - **THEN** offline validation identifies the affected story or change and fails without launching a client
 
+#### Scenario: Independent story scheduling
+
+- **WHEN** the integrated Mac change and office source are unavailable while the 15 core changes are scheduled
+- **THEN** all 97 core stories remain reachable including AC-12-03, AC-12-06, AC-12-07 and every C13 through C15 story, with no substitute qualification or completion credit for AC-12-08
+
 ### Requirement: AC-15-02 Block confirmed Critical defects
 
-A confirmed Critical defect SHALL block its candidate immediately. Immediately before each public promotion, including retries, the publisher SHALL require a fresh pass for the exact commit, release, inventory, predecessor and required checks. A missing, stale, conflicting or blocked decision SHALL prevent promotion.
+A confirmed Critical defect SHALL immediately block its candidate. Before every promotion and retry the publisher SHALL verify a fresh decision for the exact commit, version, reviewed channels, inventory, predecessor and required checks. Integrated qualification SHALL be mandatory only when declared. Missing, stale, conflicting or blocked decisions SHALL prevent promotion.
 
 #### Scenario: Critical regression
 
@@ -69,6 +74,16 @@ A confirmed Critical defect SHALL block its candidate immediately. Immediately b
 - **WHEN** the baseline passes and the candidate reaches the verified client deadline on matched inputs without a repeatable cause
 - **THEN** the regression count includes this paired loss while the Critical release finding remains unconfirmed
 
+#### Scenario: Ordinary promotion with the Mac story pending
+
+- **WHEN** a candidate explicitly excludes the integrated plugin, passes all required core checks, has no active hold and has explicit release authorization
+- **THEN** its remaining release steps are eligible without the optional artifact and no integrated listing or download is promoted
+
+#### Scenario: Integrated promotion loses qualification
+
+- **WHEN** a candidate includes the plugin and its qualification is missing, stale, failed or for different bytes at the final check
+- **THEN** the candidate stays on hold before promotion even on retry, with no fallback to a smaller release or use of earlier core-only approval
+
 ### Requirement: AC-15-03 Calibrate risk-based numerical gates
 
 Numerical gates SHALL stay advisory until calibrated and approved before an independent measurement. Quality and repeatability SHALL take priority for Complex and Critical work.
@@ -109,8 +124,13 @@ The public guides SHALL provide complete Python-free user workflows and explain 
 
 #### Scenario: Documented integrated path
 
-- **WHEN** an Apple silicon user follows the installation, update and rollback guide for the optional office
+- **WHEN** an Apple silicon user follows the installation, update and rollback guide for a release declaring the optional office
 - **THEN** the user can obtain the verified prebuilt package, select either or both clients, and operate recording and learning separately without building the project or enabling learning implicitly
+
+#### Scenario: Ordinary guide without integrated support
+
+- **WHEN** the selected release excludes the integrated plugin
+- **THEN** the guide presents complete ordinary setup, learning and recovery steps including standalone macOS support without requiring or advertising an integrated archive
 
 ### Requirement: AC-15-05 Rehearse staged rollout and rollback
 
@@ -135,3 +155,8 @@ The rollout SHALL require a separate authorized decision at each live stage and 
 
 - **WHEN** client instructions or packaged inputs change after the C12 rehearsal
 - **THEN** the resulting commit and inventory need fresh package, recovery and release checks and no prior readiness or release approval can be reused for changed bytes
+
+#### Scenario: Release scope survives restart
+
+- **WHEN** a staged operation resumes after the available artifacts or office build environment change
+- **THEN** the original release scope stays fixed, the core path needs no integrated deliverable and an integrated candidate waits for its own verified evidence

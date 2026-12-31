@@ -4,7 +4,7 @@
 
 **Prerequisite changes** · [C07](../govern-lesson-reuse/proposal.md), [C08](../migrate-native-installation/proposal.md), [C09](../provide-offline-diagnostics/proposal.md), [C10](../port-evaluation-workflows/proposal.md), [C11](../remove-bundled-python-runtime/proposal.md)
 
-**Order of work** · Complete 1 and 2, then 4 and 5. Stage the integrated archive in 8 before setting the inventory in 6. Verify platform selection in 3 and finish with mirror readback in 7. Actual publication requires the C15 check.
+**Order of work** · Complete 1 and 2, then 4 and 5. Continue with 6, 3 and 7 for every core build. Only releases declaring the integrated Mac channel require the [separate Mac change](../package-integrated-mac-plugin/proposal.md) at inventory and readback. Test both policy branches offline with fixtures. Actual publication requires the C15 check.
 
 ## 1. AC-12-01 Assemble the embedded installation payload
 
@@ -43,21 +43,14 @@
 
 ## 6. AC-12-06 Version the release inventory
 
-[Story](../../evaluations-and-failure-prevention/stories/AC-12-06.md) · [Scenarios](specs/native-distribution/spec.md#requirement-ac-12-06-version-the-release-inventory) · After AC-12-02, AC-12-04, AC-12-05, AC-12-08
+[Story](../../evaluations-and-failure-prevention/stories/AC-12-06.md) · [Scenarios](specs/native-distribution/spec.md#requirement-ac-12-06-version-the-release-inventory) · After AC-12-02, AC-12-04, AC-12-05
 
-- [ ] 6.1 Version the inventory for native binaries, launcher, client packages, the [integrated Mac archive](../../evaluations-and-failure-prevention/stories/AC-12-08.md) and separate public [evaluation inputs](../../evaluations-and-failure-prevention/stories/AC-10-08.md). Preserve legacy two-file checks. Pin predecessor metadata per format. Align builders, context readers, staging and promotion checks.
-- [ ] 6.2 Test valid and invalid inventory transitions and reruns after promotion. Check the integrated ZIP and both executable identities against its staged record. Reject missing or unexpected files, excessive size, incorrect modes, mixed targets, missing pins and predecessor drift.
+- [ ] 6.1 Freeze the selected channels in the release manifest. Include native binaries, launcher, ordinary client packages and public [evaluation inputs](../../evaluations-and-failure-prevention/stories/AC-10-08.md). Pin the integrated ZIP and its verification record only when the release declares integrated support. Preserve the legacy two-file validator and predecessor pins.
+- [ ] 6.2 Exercise both declarations with fixture manifests. Check ordinary Mac binaries in both, reject unexpected or missing assets, stale evidence and silent scope changes, and replay upgrades and reruns across different channel selections. The actual integrated artifact is needed only for releases that include it.
 
 ## 7. AC-12-07 Rehearse release readback and recovery
 
-[Story](../../evaluations-and-failure-prevention/stories/AC-12-07.md) · [Scenarios](specs/native-distribution/spec.md#requirement-ac-12-07-rehearse-release-readback-and-recovery) · After AC-12-03, AC-12-06, AC-12-08
+[Story](../../evaluations-and-failure-prevention/stories/AC-12-07.md) · [Scenarios](specs/native-distribution/spec.md#requirement-ac-12-07-rehearse-release-readback-and-recovery) · After AC-12-03, AC-12-06
 
-- [ ] 7.1 Rehearse both inventory transitions, draft recovery and reruns in a local release mirror. Compare Git, portable ZIP and integrated Mac outputs with the staged manifests. Cover direct download, launcher, offline evaluation, customized upgrades and rollback without Python.
-- [ ] 7.2 Interrupt staging and retry with the candidate latest. Reject drift, extra files, mode changes and a substituted integrated archive. Rehearse clean Mac installation and rollback from mirror bytes for each client with interpreter traps. Keep publication behind [AC-15-02](../../evaluations-and-failure-prevention/stories/AC-15-02.md) and separate authority.
-
-## 8. AC-12-08 Deliver a prebuilt integrated Mac plugin
-
-[Story](../../evaluations-and-failure-prevention/stories/AC-12-08.md) · [Scenarios](specs/native-distribution/spec.md#requirement-ac-12-08-deliver-a-prebuilt-integrated-mac-plugin) · After AC-12-02, AC-12-04, AC-12-05
-
-- [ ] 8.1 Stage a deterministic Apple silicon marketplace archive for both clients. Include reviewed client metadata, roles or the matching Codex roles-only companion, office viewer assets, the existing office helper and the verified Darwin arm64 CLI. Record target, version, size, modes and digests independently of publication.
-- [ ] 8.2 Rebuild twice. In disposable Mac profiles install on each client and both together without Python, Go or a checkout. Check hooks, roles, independent settings, bad artifacts, upgrade and rollback. Rehearse refusal to delete, pending cleanup, confirmed cleanup and interruption with synthetic recordings, no inference or publication.
+- [ ] 7.1 Rehearse both inventory transitions, partial draft recovery and reruns against a local mirror. Verify ordinary Git and ZIP outputs, CLI downloads, launcher, offline evaluation, settings, upgrades and rollback. Add the integrated ZIP and its native checks only for a release that declares that channel.
+- [ ] 7.2 Pass a core mirror with the integrated change pending. Test both scope branches with fixtures and reject unexpected, corrupt or stale assets. For an integrated release, repeat the native AC-12-08 controls from the mirror bytes. Keep actual publication behind [AC-15-02](../../evaluations-and-failure-prevention/stories/AC-15-02.md) and separate authority.

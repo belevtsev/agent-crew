@@ -15,7 +15,6 @@ Existing release checks allow a two-file inventory and ordinary archive modes. N
 - [Verify Codex roles and plugin installation](../../evaluations-and-failure-prevention/stories/AC-12-05.md).
 - [Version the release inventory](../../evaluations-and-failure-prevention/stories/AC-12-06.md).
 - [Rehearse release readback and recovery](../../evaluations-and-failure-prevention/stories/AC-12-07.md).
-- [Deliver a prebuilt integrated Mac plugin](../../evaluations-and-failure-prevention/stories/AC-12-08.md).
 - **BREAKING** New releases use a versioned asset inventory. Readers must select the right format before checking asset names and bounds.
 
 ## Capabilities
@@ -25,6 +24,8 @@ Existing release checks allow a two-file inventory and ordinary archive modes. N
 - `native-distribution`: Make each supported platform installable from a verified executable while preserving specialist coverage and earlier release checks.
 
 ## Impact
+
+The seven core stories can close without the optional office. For releases that declare the plugin, also qualify [the separate integrated Mac change](../package-integrated-mac-plugin/proposal.md) before accepting its inventory and readback.
 
 Review `tools/build.py`, `tools/release_context.py`, `tools/prepare_directories.py`, `tools/verify_public.sh` and `.github/workflows/release.yml` together.
 
