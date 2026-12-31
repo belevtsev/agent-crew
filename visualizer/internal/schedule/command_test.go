@@ -67,16 +67,20 @@ func TestManagerCommandSanitizesNonzeroExit(t *testing.T) {
 	}
 }
 
+// The background process holds the pipe for 20 seconds. The limit sits well
+// below that and well above process start-up on a loaded runner.
+const pipeWaitLimit = 10 * time.Second
+
 func TestManagerCommandBoundsInheritedPipeWait(t *testing.T) {
 	for _, exit := range []string{"0", "17"} {
 		t.Run(exit, func(t *testing.T) {
 			s, program := managerCommand(t, `
-/bin/sleep 2 &
+/bin/sleep 20 &
 printf 'foreground-response\n'
 exit `+exit)
 			start := time.Now()
 			out, err := s.invoke(context.Background(), program, "show")
-			if elapsed := time.Since(start); elapsed >= time.Second {
+			if elapsed := time.Since(start); elapsed >= pipeWaitLimit {
 				t.Errorf("inherited output pipe blocked the caller for %s", elapsed)
 			}
 			if out != "foreground-response\n" {
@@ -92,14 +96,14 @@ exit `+exit)
 func TestManagerCommandCancellationBoundsInheritedPipeAndAllowsRetry(t *testing.T) {
 	s, program := managerCommand(t, `
 if [ "$1" = retry ]; then printf 'ready\n'; exit 0; fi
-/bin/sleep 2 &
-exec /bin/sleep 2
+/bin/sleep 20 &
+exec /bin/sleep 20
 `)
 	ctx, cancel := context.WithTimeout(context.Background(), 75*time.Millisecond)
 	defer cancel()
 	start := time.Now()
 	out, err := s.invoke(ctx, program, "show")
-	if elapsed := time.Since(start); elapsed >= time.Second {
+	if elapsed := time.Since(start); elapsed >= pipeWaitLimit {
 		t.Errorf("canceled command kept the caller for %s", elapsed)
 	}
 	if !errors.Is(err, context.DeadlineExceeded) || out != "" {

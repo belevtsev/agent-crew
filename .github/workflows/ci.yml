@@ -32,6 +32,11 @@ jobs:
         with:
           node-version: '22'
           package-manager-cache: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        if: matrix.part == 'rest'
+        with:
+          go-version: '1.27.5'
+          cache: false
       - run: python -m pip install -r requirements-dev.txt
       - name: Check coordinator instruction budget
         if: runner.os == 'Linux' && matrix.part == 'rest'
@@ -72,6 +77,18 @@ jobs:
           if [ "$modules" = none ]; then exit 0; fi
           # shellcheck disable=SC2086 # The list is split into test names.
           python -m unittest -v $modules
+      - name: Check the visualizer Go module
+        if: matrix.part == 'rest'
+        shell: bash
+        env:
+          GOTOOLCHAIN: local
+        run: |
+          go -C visualizer mod download
+          go -C visualizer mod verify
+          unformatted=$(gofmt -l visualizer)
+          if [ -n "$unformatted" ]; then echo "Run gofmt on: $unformatted"; exit 1; fi
+          go -C visualizer vet ./...
+          go -C visualizer test -race -count=1 ./...
       - name: Check real integrated plugin builds
         if: steps.offline_tests.outputs.real_plugin_build == 'true'
         shell: bash

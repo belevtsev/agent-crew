@@ -342,6 +342,27 @@ class WorkflowTests(unittest.TestCase):
                     self.assertEqual(result.returncode, stop, result.stderr)
                     self.assertEqual(calls.read_text().splitlines(), expected[:count])
 
+    def test_go_toolchain_is_pinned_before_every_go_command(self):
+        steps = self.job["steps"]
+        setups = [step for step in steps if step.get("uses", "").startswith("actions/setup-go@")]
+        self.assertEqual(len(setups), 1, "Validate must install Go exactly once")
+        setup, = setups
+        self.assertRegex(setup["uses"], r"@[0-9a-f]{40}$")
+        self.assertRegex(setup["with"]["go-version"], r"^\d+\.\d+\.\d+$")
+        self.assertEqual(setup["if"], "matrix.part == 'rest'")
+        users = [step for step in steps if re.search(r"(?m)^\s*go |\bgofmt ", step.get("run", ""))]
+        self.assertGreaterEqual(len(users), 2)
+        for step in users:
+            self.assertGreater(steps.index(step), steps.index(setup), step.get("name"))
+            self.assertNotIn("continue-on-error", step)
+            self.assertIn(step.get("if"), ("matrix.part == 'rest'",
+                                           f"steps.{self.step['id']}.outputs.real_plugin_build == 'true'"))
+        module, = [step for step in steps if step.get("name") == "Check the visualizer Go module"]
+        self.assertEqual(module["if"], "matrix.part == 'rest'")
+        self.assertEqual(module["env"], {"GOTOOLCHAIN": "local"})
+        for command in ("go -C visualizer vet ./...", "go -C visualizer test -race -count=1 ./..."):
+            self.assertIn(command, module["run"].splitlines())
+
     def test_workflow_shape_is_unchanged(self):
         self.assertEqual(self.workflow["name"], "Validate")
         self.assertEqual(list(self.workflow["jobs"]), ["test"])

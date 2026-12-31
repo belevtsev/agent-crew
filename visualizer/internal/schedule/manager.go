@@ -180,7 +180,9 @@ func skipLaunchdSection(lines []string) ([]string, bool) {
 		if indent != depth || content == "}" {
 			return nil, false
 		}
-		if _, value, assigned := strings.Cut(content, " = "); assigned && value == "{" {
+		// launchd opens dictionaries with "name = {" and event triggers with
+		// "name => {".
+		if strings.HasSuffix(content, " = {") || strings.HasSuffix(content, " => {") {
 			depth++
 		}
 	}

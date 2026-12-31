@@ -162,9 +162,56 @@ func fakeLaunchdPrint(service, path string, args []string) string {
 	for _, arg := range args {
 		fmt.Fprintf(&out, "\t\t%s\n", arg)
 	}
-	out.WriteString("\t}\n\n\tdefault environment = {\n\t\tPATH => /usr/bin:/bin\n\t}\n\n\tevent triggers = {\n\t\tfixture = {\n\t\t\tprogram = unrelated nested property\n\t\t}\n\t}\n\n\tproperties = runatload | inferred program\n}\n")
+	out.WriteString("\t}\n\n")
+	out.WriteString(strings.ReplaceAll(launchdPrintTail, "LABEL", service[strings.LastIndex(service, "/")+1:]))
 	return out.String()
 }
+
+// launchdPrintTail follows the layout that `launchctl print` gave on macOS 27
+// for a LaunchAgent with StartCalendarInterval. Event triggers open with "=> {".
+const launchdPrintTail = "\tinherited environment = {\n" +
+	"\t\tSSH_AUTH_SOCK => /var/run/com.apple.launchd.fixture/Listeners\n" +
+	"\t}\n\n" +
+	"\tdefault environment = {\n" +
+	"\t\tPATH => /usr/bin:/bin:/usr/sbin:/sbin\n" +
+	"\t}\n\n" +
+	"\tenvironment = {\n" +
+	"\t\tXPC_SERVICE_NAME => LABEL\n" +
+	"\t}\n\n" +
+	"\tdomain = gui/501 [100002]\n" +
+	"\tasid = 100002\n" +
+	"\tminimum runtime = 10\n" +
+	"\texit timeout = 5\n" +
+	"\truns = 1\n" +
+	"\tlast exit code = 0\n\n" +
+	"\tevent triggers = {\n" +
+	"\t\tLABEL.268435470 => {\n" +
+	"\t\t\tkeepalive = 0\n" +
+	"\t\t\tservice = LABEL\n" +
+	"\t\t\tstream = com.apple.launchd.calendarinterval\n" +
+	"\t\t\tmonitor = com.apple.UserEventAgent-Aqua\n" +
+	"\t\t\tdescriptor = {\n" +
+	"\t\t\t\t\"Minute\" => 0\n" +
+	"\t\t\t}\n" +
+	"\t\t}\n" +
+	"\t}\n\n" +
+	"\tevent channels = {\n" +
+	"\t\t\"com.apple.launchd.calendarinterval\" = {\n" +
+	"\t\t\tport = 0xb0563\n" +
+	"\t\t\tactive = 0\n" +
+	"\t\t\tmanaged = 1\n" +
+	"\t\t}\n" +
+	"\t}\n\n" +
+	"\tresource coalition = {\n" +
+	"\t\tID = 12459\n" +
+	"\t\tname = LABEL\n" +
+	"\t}\n\n" +
+	"\tspawn type = background (5)\n" +
+	"\tjetsam priority = 40\n" +
+	"\tjetsam memory limit (active, soft) = 30 MB\n" +
+	"\tcpumon = default\n\n" +
+	"\tproperties = runatload | inferred program\n" +
+	"}\n"
 
 func fixture(t *testing.T, platform string) (Config, *fakeManager, []string) {
 	t.Helper()
@@ -777,6 +824,10 @@ func TestLaunchdLoadedCommandMustBeCompleteAndUnambiguous(t *testing.T) {
 			line := "\tpath = " + launchdFiles(filepath.Join(cfg.HomeDir, "Library", "LaunchAgents"), cfg)[0].path + "\n"
 			return strings.Replace(out, line, "\tevent triggers = {\n\t"+line+"\t}\n", 1)
 		}},
+		{"path nested in event trigger", func(out string, cfg Config) string {
+			line := "\tpath = " + launchdFiles(filepath.Join(cfg.HomeDir, "Library", "LaunchAgents"), cfg)[0].path + "\n"
+			return strings.Replace(strings.Replace(out, line, "", 1), "\t\t\tkeepalive = 0\n", "\t\t\tkeepalive = 0\n\t\t"+line, 1)
+		}},
 		{"program nested only", func(out string, cfg Config) string {
 			return strings.Replace(out, "\tprogram = "+cfg.Binary+"\n", "\tinherited environment = {\n\t\tprogram = "+cfg.Binary+"\n\t}\n", 1)
 		}},
@@ -800,7 +851,7 @@ func TestLaunchdLoadedCommandMustBeCompleteAndUnambiguous(t *testing.T) {
 			return strings.Replace(out, "\ttype = LaunchAgent", "\tpath = /unknown\n\ttype = LaunchAgent", 1)
 		}},
 		{"unclosed nesting", func(out string, cfg Config) string {
-			return strings.Replace(out, "\t\t\tprogram = unrelated nested property\n\t\t}", "\t\t\tprogram = unrelated nested property", 1)
+			return strings.Replace(out, "\t\t\t}\n\t\t}\n\t}\n", "\t\t\t}\n\t}\n", 1)
 		}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
