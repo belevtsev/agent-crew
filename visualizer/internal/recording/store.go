@@ -111,7 +111,8 @@ func (s *Store) operation(ctx context.Context, create bool, op func(context.Cont
 	})
 }
 
-func openDatabase(ctx context.Context, root string, create bool) (*sql.DB, error) {
+// databaseFile checks the recording database and returns its path.
+func databaseFile(root string, create bool) (string, error) {
 	path := filepath.Join(root, state.DatabaseName)
 	flags := unix.O_RDWR | unix.O_NOFOLLOW | unix.O_CLOEXEC | unix.O_NONBLOCK
 	if create {
@@ -119,21 +120,32 @@ func openDatabase(ctx context.Context, root string, create bool) (*sql.DB, error
 	}
 	fd, err := unix.Open(path, flags, 0o600)
 	if errors.Is(err, os.ErrNotExist) && !create {
-		return nil, errNoDatabase
+		return "", errNoDatabase
 	}
 	if err != nil {
-		return nil, errors.New("cannot open local recording database")
+		return "", errors.New("cannot open local recording database")
 	}
 	file := os.NewFile(uintptr(fd), path)
 	info, statErr := file.Stat()
 	closeErr := file.Close()
 	if statErr != nil || closeErr != nil || !info.Mode().IsRegular() || info.Mode().Perm() != 0o600 {
-		return nil, errors.New("recording database must be a private regular file")
+		return "", errors.New("recording database must be a private regular file")
 	}
+	return path, nil
+}
 
+func databaseURL(path, mode string) string {
 	dsn := url.URL{Scheme: "file", Path: path}
-	dsn.RawQuery = "mode=rw&_pragma=foreign_keys(ON)&_pragma=secure_delete(ON)&_pragma=temp_store(MEMORY)"
-	db, err := sql.Open("sqlite", dsn.String())
+	dsn.RawQuery = "mode=" + mode + "&_pragma=foreign_keys(ON)&_pragma=secure_delete(ON)&_pragma=temp_store(MEMORY)"
+	return dsn.String()
+}
+
+func openDatabase(ctx context.Context, root string, create bool) (*sql.DB, error) {
+	path, err := databaseFile(root, create)
+	if err != nil {
+		return nil, err
+	}
+	db, err := sql.Open("sqlite", databaseURL(path, "rw"))
 	if err != nil {
 		return nil, errors.New("cannot initialize local recording database")
 	}
@@ -238,6 +250,8 @@ func (s *Store) observe(ctx context.Context, tx *sql.Tx, key [32]byte, session s
 		return err
 	}
 	switch input.Kind {
+	case ToolBinding:
+		return bindToolCall(ctx, tx, key, session, input, wall, now)
 	case Compact:
 		if summary.ID == "" {
 			return execute(ctx, tx, "UPDATE admissions SET eligible=0 WHERE id=?", session)
@@ -280,10 +294,52 @@ func (s *Store) observe(ctx context.Context, tx *sql.Tx, key [32]byte, session s
 	if source == "" {
 		return nil
 	}
+	var alias string
+	if input.AgentPath != "" {
+		if alias, err = agentAlias(ctx, tx, key, session, activity.Actor, input.AgentPath); err != nil {
+			return err
+		}
+	}
+	switch input.Kind {
+	case Start, Stop:
+		source, err = lifecycleSource(ctx, tx, key, session, source, activity.Actor, input)
+		if err != nil || source == "" {
+			return err
+		}
+	case Handoff, Interrupted:
+		if alias != "" {
+			if activity.Target, err = latestStart(ctx, tx, session, alias); err != nil {
+				return err
+			}
+		}
+		if input.Kind == Interrupted {
+			applies, err := stopsWorker(ctx, tx, key, session, activity.Target, input)
+			if err != nil || !applies {
+				return err
+			}
+		}
+	}
 	activity.Sequence = summary.Through + 1
 	activity.At = now
 	if activity.At.Before(summary.LastActivity) {
 		activity.At = summary.LastActivity
+	}
+	active, err := activeSource(ctx, tx, key, session, input)
+	if err != nil {
+		return err
+	}
+	if active != "" {
+		row := Activity{
+			Sequence: activity.Sequence, At: activity.At, Kind: string(Active),
+			Actor: agentIdentity(key, session, input.Actor), Role: allowedRole(input.Role),
+		}
+		if _, err := appendActivity(ctx, tx, session, active, row, nil); err != nil {
+			return err
+		}
+		activity.Sequence++
+	}
+	if input.Kind == Active {
+		return nil
 	}
 	observed := NormalizeModelObservation(input.Client, input.Model, input.Effort)
 	modelReported := input.ModelReported || input.Model != ""
@@ -310,8 +366,17 @@ func (s *Store) observe(ctx context.Context, tx *sql.Tx, key [32]byte, session s
 	if err != nil || !inserted {
 		return err
 	}
+	if alias != "" && (input.Kind == Start || input.Kind == Dispatch) {
+		side := "start"
+		if input.Kind == Dispatch {
+			side = "dispatch"
+		}
+		if err := appendAgentLink(ctx, tx, session, activity.Sequence, side, alias, input.Fallback); err != nil {
+			return err
+		}
+	}
 	switch input.Kind {
-	case Start, Stop, Complete, Tool, Dispatch, Handoff:
+	case Start, Stop, Complete, Tool, Dispatch, Handoff, Interrupted:
 		return appendAgentSettings(ctx, tx, session, activity, observed, modelReported)
 	case ModelUsage:
 		if input.Actor != "" && input.Actor != input.Session && input.Actor == input.Usage.Thread {
@@ -406,7 +471,7 @@ func getSummary(ctx context.Context, tx *sql.Tx, id string) (Summary, error) {
 func (s *Store) List(ctx context.Context) ([]Summary, error) {
 	summaries := []Summary{}
 	err := s.operation(ctx, false, func(ctx context.Context, db *sql.DB, key [32]byte) error {
-		if _, err := s.maintain(ctx, db, s.now()); err != nil {
+		if err := s.maintainForRead(ctx, db); err != nil {
 			return err
 		}
 		rows, err := db.QueryContext(ctx, "SELECT "+summaryColumns+" FROM sessions ORDER BY last_activity DESC, id")
@@ -443,7 +508,7 @@ func (s *Store) ListPage(ctx context.Context, cursor, selected string) (SessionP
 	}
 	page := SessionPage{Sessions: make([]Summary, 0, limit)}
 	err = s.operation(ctx, false, func(ctx context.Context, db *sql.DB, _ [32]byte) error {
-		if _, err := s.maintain(ctx, db, s.now()); err != nil {
+		if err := s.maintainForRead(ctx, db); err != nil {
 			return err
 		}
 		return transact(ctx, db, func(tx *sql.Tx) error {
@@ -494,7 +559,7 @@ func (s *Store) ListPage(ctx context.Context, cursor, selected string) (SessionP
 func (s *Store) Read(ctx context.Context, id string, through *uint64) (View, error) {
 	var view View
 	err := s.operation(ctx, false, func(ctx context.Context, db *sql.DB, key [32]byte) error {
-		if _, err := s.maintain(ctx, db, s.now()); err != nil {
+		if err := s.maintainForRead(ctx, db); err != nil {
 			return err
 		}
 		return transact(ctx, db, func(tx *sql.Tx) error {
@@ -512,7 +577,7 @@ func (s *Store) Read(ctx context.Context, id string, through *uint64) (View, err
 			if cursor > summary.Through {
 				return ErrInvalidCursor
 			}
-			activity, events, err := readActivity(ctx, tx, id, cursor)
+			activity, events, fallback, err := readActivity(ctx, tx, id, cursor)
 			if err != nil {
 				return err
 			}
@@ -520,6 +585,7 @@ func (s *Store) Read(ctx context.Context, id string, through *uint64) (View, err
 			if err != nil {
 				return err
 			}
+			view.Fallback = fallback
 			view.Observed, err = readAgentSettings(ctx, tx, summary, cursor)
 			if err != nil {
 				return err

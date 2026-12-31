@@ -13,6 +13,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/belevtsev/agent-crew/visualizer/internal/recording"
 	"github.com/belevtsev/agent-crew/visualizer/internal/schedule"
 	"github.com/belevtsev/agent-crew/visualizer/internal/state"
 	"golang.org/x/sys/unix"
@@ -24,6 +25,8 @@ const (
 	planTitleSuffix = "\nplan-titles-v1"
 )
 
+var errUnexpectedFile = errors.New("Agent Crew cleanup path occupied by an unexpected file")
+
 type lifecycleJournal struct {
 	Generation string
 	Stopping   bool
@@ -31,6 +34,11 @@ type lifecycleJournal struct {
 }
 
 func newNativeJob(cfg schedule.Config) (cleanupJob, error) { return schedule.New(cfg) }
+func accountHome() (string, error)                         { return lookupHome() }
+
+func currentInstall(client recording.Client, executable func() (string, error)) (install, error) {
+	return findInstall(client, executable)
+}
 
 func (s *Service) job(generation string) (cleanupJob, error) {
 	return s.newJob(s.jobConfig(generation))
@@ -49,21 +57,33 @@ func (s *Service) discoverJob() (string, bool, error) {
 }
 
 func (s *Service) SetEnabled(ctx context.Context, enabled bool) (Status, error) {
-	return s.withSwitch(ctx, enabled, func() (Status, error) {
-		journal, err := s.journal()
-		if !enabled && (err != nil || journal.Generation == "") {
-			journal, err = s.recoverJournal(ctx, err)
-		}
-		if err != nil {
-			return Status{}, err
-		}
-
-		if enabled {
-			err = s.enable(ctx, journal)
-		} else {
-			err = s.disable(ctx, journal)
-		}
+	if !enabled {
+		return s.withSwitch(ctx, false, func() error {
+			journal, err := s.journal()
+			if err != nil || journal.Generation == "" {
+				journal, err = s.recoverJournal(ctx, err)
+			}
+			if err != nil {
+				return err
+			}
+			return s.disable(ctx, journal)
+		})
+	}
+	current, err := s.checkProfile()
+	if err != nil {
 		return s.switchResult(ctx, err)
+	}
+	return s.withSwitch(ctx, true, func() error {
+		status, err := s.Status(ctx)
+		if status.Recording == Unknown {
+			// Only an explicit deletion may repair a damaged switch.
+			return errors.Join(err, errors.New("could not verify the Agent Crew recording switch"))
+		}
+		journal, err := s.journal()
+		if err != nil {
+			return err
+		}
+		return s.enable(ctx, journal, current)
 	})
 }
 
@@ -71,61 +91,65 @@ func (s *Service) SetEnabled(ctx context.Context, enabled bool) (Status, error) 
 // the same lock as enable and disable. An old UI may reach this operation
 // after a different caller has already started a new generation.
 func (s *Service) RetryCleanup(ctx context.Context) (Status, error) {
-	return s.withSwitch(ctx, false, func() (Status, error) {
+	return s.withSwitch(ctx, false, func() error {
 		status, err := s.Status(ctx)
-		if err != nil || status.Enabled || status.CleanupConfirmed {
-			return status, err
+		if err != nil || status.Recording == On || status.Recording == Off || status.Recording == Paused {
+			return err
 		}
 		journal, err := s.journal()
 		if err == nil && journal.Generation == "" {
 			journal, err = s.recoverJournal(ctx, nil)
 		}
 		if err != nil || journal.Generation == "" {
-			return status, errors.Join(err, errors.New("could not verify the pending Agent Crew cleanup"))
+			return errors.Join(err, errors.New("could not verify the pending Agent Crew cleanup"))
 		}
 		observed, err := s.cleanupEvidence(ctx, journal.Generation, false)
 		if err != nil {
-			return status, err
+			return err
 		}
 		if observed.Active.Present() {
 			cfg := state.Config{Root: s.root, Generation: journal.Generation}
 			if err := state.CheckRecoverableOfficeActivation(ctx, cfg); err != nil {
-				return status, err
+				return err
 			}
 		}
-		return s.switchResult(ctx, s.disable(ctx, journal))
+		return s.disable(ctx, journal)
 	})
 }
 
-func (s *Service) withSwitch(ctx context.Context, create bool, operation func() (Status, error)) (Status, error) {
+// withSwitch changes the switch under its lock and reports the state after it.
+func (s *Service) withSwitch(ctx context.Context, create bool, operation func() error) (Status, error) {
 	if err := s.checkRoot(create); errors.Is(err, os.ErrNotExist) && !create {
 		// Status never creates the root. Mutation may recreate it for an
 		// owned job, then checks current evidence again under the switch lock.
 		if _, found, err := s.discoverJob(); err != nil || !found {
-			return Status{CleanupConfirmed: err == nil}, err
+			return s.switchResult(ctx, err)
 		}
 		if err := s.checkRoot(true); err != nil {
-			return Status{}, err
+			return s.switchResult(ctx, err)
 		}
 	} else if err != nil {
-		return Status{}, err
+		return s.switchResult(ctx, err)
 	}
-	unlock, err := s.lockSwitch(ctx)
+	unlock, err := s.lockSwitch(ctx, true)
 	if err != nil {
-		return Status{}, err
+		return s.switchResult(ctx, err)
 	}
 	defer unlock()
-	return operation()
+	return s.switchResult(ctx, operation())
 }
 
 func (s *Service) switchResult(ctx context.Context, err error) (Status, error) {
 	// Return observable state even when the manager fails or the caller
 	// cancels after a partial transition. Keep errors for the caller.
 	status, statusErr := s.Status(context.WithoutCancel(ctx))
+	if err != nil && status.Recording != On && status.Recording != Unknown {
+		status.Reason = ReasonFor(err)
+	}
 	return status, errors.Join(err, statusErr)
 }
 
-func (s *Service) enable(ctx context.Context, journal lifecycleJournal) error {
+func (s *Service) enable(ctx context.Context, journal lifecycleJournal, current install) error {
 	if journal.Generation == "" {
 		var err error
 		journal, err = s.recoverOrphan(ctx)
@@ -138,7 +162,7 @@ func (s *Service) enable(ctx context.Context, journal lifecycleJournal) error {
 		if err != nil {
 			return err
 		}
-		journal.Stopping = observed.RevokedGeneration == journal.Generation || observed.DeferredRevocation.Generation == journal.Generation
+		journal.Stopping = revoked(observed, journal.Generation)
 	}
 	if journal.Stopping {
 		if err := s.disable(ctx, journal); err != nil {
@@ -183,7 +207,10 @@ func (s *Service) enable(ctx context.Context, journal lifecycleJournal) error {
 		err = job.Install(ctx)
 	}
 	if err != nil {
-		return fmt.Errorf("could not confirm scheduled Agent Crew recording cleanup. Retry turning on recording: %w", err)
+		return fmt.Errorf("%w. Retry turning on recording: %w", errJob, err)
+	}
+	if err := s.saveBinding(cfg.Generation, current); err != nil {
+		return fmt.Errorf("could not save the Agent Crew installation record: %w", err)
 	}
 	return state.Commit(ctx, cfg)
 }
@@ -199,20 +226,53 @@ func (s *Service) disable(ctx context.Context, journal lifecycleJournal) error {
 		// fails. Retain the state revocation proof for a later retry.
 		journalErr = s.saveJournal(journal)
 	}
-	if err := s.purge(ctx, journal.Generation); err != nil {
-		return errors.Join(journalErr, fmt.Errorf("could not confirm Agent Crew recording deletion. Retry turning off recording: %w", err))
+	if err := s.stopGeneration(ctx, journal.Generation, cleanupJob.Remove); err != nil || journalErr != nil {
+		return errors.Join(journalErr, err)
+	}
+	return s.clearSwitch(ctx, journal.Generation)
+}
+
+// retire is disable for the hourly job itself. Ending the job also ends this
+// process, so that comes last, when nothing else is left to do.
+func (s *Service) retire(ctx context.Context, journal lifecycleJournal) error {
+	if !journal.Stopping {
+		journal.Stopping = true
+		if err := s.saveJournal(journal); err != nil {
+			return err
+		}
+	}
+	if err := s.stopGeneration(ctx, journal.Generation, cleanupJob.Unregister); err != nil {
+		return err
+	}
+	if err := s.clearSwitch(ctx, journal.Generation); err != nil {
+		return err
 	}
 	job, err := s.job(journal.Generation)
 	if err == nil {
-		err = job.Remove(ctx)
+		err = job.Bootout(context.WithoutCancel(ctx))
+	}
+	return err
+}
+
+func (s *Service) stopGeneration(ctx context.Context, generation string, remove func(cleanupJob, context.Context) error) error {
+	if err := s.purge(ctx, generation); err != nil {
+		return fmt.Errorf("could not confirm Agent Crew recording deletion. Retry turning off recording: %w", err)
+	}
+	job, err := s.job(generation)
+	if err == nil {
+		err = remove(job, ctx)
 	}
 	if err != nil {
-		return errors.Join(journalErr, fmt.Errorf("could not confirm removal of scheduled Agent Crew recording cleanup. Retry turning off recording: %w", err))
+		return fmt.Errorf("%w. Retry turning off recording: %w", errJob, err)
 	}
-	if journalErr != nil {
-		return journalErr
+	return nil
+}
+
+func (s *Service) clearSwitch(ctx context.Context, generation string) error {
+	if err := state.RetireSetupRevocation(ctx, s.root, generation); err != nil {
+		return err
 	}
-	if err := state.RetireSetupRevocation(ctx, s.root, journal.Generation); err != nil {
+	if err := s.removeInstallFiles(); err != nil {
 		return err
 	}
 	if err := s.removePrivateFile(workerName, 0o700); err != nil {
@@ -278,11 +338,11 @@ func (s *Service) recoverOrphan(ctx context.Context) (lifecycleJournal, error) {
 func (s *Service) orphanedJob() (string, bool, error) {
 	generation, found, err := s.discoverJob()
 	if err != nil {
-		return "", false, err
+		return "", false, fmt.Errorf("%w: %w", errJob, err)
 	}
 	worker := verifyPrivateFile(filepath.Join(s.root, workerName), 0o700)
 	if !errors.Is(worker, os.ErrNotExist) && (worker != nil || !found) {
-		return "", false, errors.Join(worker, errors.New("could not confirm scheduled Agent Crew recording cleanup"))
+		return "", false, errors.Join(worker, errJob)
 	}
 	return generation, found, nil
 }
@@ -344,7 +404,7 @@ func (s *Service) purge(ctx context.Context, generation string) error {
 func (s *Service) checkRoot(create bool) error {
 	info, err := os.Lstat(s.home)
 	if err != nil || !trustedDir(info, false) {
-		return errors.New("Agent Crew requires a user-owned home directory")
+		return fmt.Errorf("Agent Crew requires a user-owned home directory: %w", errStateDir)
 	}
 	parent := s.home
 	for i, name := range []string{".local", "state", "agent-crew-office", string(s.client)} {
@@ -363,7 +423,7 @@ func (s *Service) checkRoot(create bool) error {
 			return err
 		}
 		if !trustedDir(info, i >= 2) {
-			return errors.New("Agent Crew recording directories must be owned by this user and protected from writes by other users")
+			return errStateDir
 		}
 		parent = path
 	}
@@ -379,7 +439,8 @@ func trustedDir(info os.FileInfo, private bool) bool {
 	return ok && sys.Uid == uint32(os.Geteuid()) && mode&0o022 == 0 && (!private || mode == 0o700)
 }
 
-func (s *Service) lockSwitch(ctx context.Context) (func(), error) {
+// lockSwitch returns errBusy at once if it should not wait for another change.
+func (s *Service) lockSwitch(ctx context.Context, wait bool) (func(), error) {
 	fd, err := unix.Open(s.root, unix.O_RDONLY|unix.O_DIRECTORY|unix.O_NOFOLLOW|unix.O_CLOEXEC, 0)
 	if err != nil {
 		return nil, errors.New("could not open the Agent Crew control lock")
@@ -388,14 +449,14 @@ func (s *Service) lockSwitch(ctx context.Context) (func(), error) {
 	var info unix.Stat_t
 	if unix.Fstat(fd, &info) != nil || info.Uid != uint32(os.Geteuid()) || info.Mode&0o777 != 0o700 {
 		unlock()
-		return nil, errors.New("Agent Crew recording directory must be private to this user")
+		return nil, errStateDir
 	}
-	wait, cancel := context.WithTimeout(ctx, 10*time.Second)
+	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
 	ticker := time.NewTicker(10 * time.Millisecond)
 	defer ticker.Stop()
 	for {
-		if err := wait.Err(); err != nil {
+		if err := ctx.Err(); err != nil {
 			unlock()
 			return nil, err
 		}
@@ -407,8 +468,12 @@ func (s *Service) lockSwitch(ctx context.Context) (func(), error) {
 			unlock()
 			return nil, errors.New("could not lock the Agent Crew recording switch")
 		}
+		if !wait {
+			unlock()
+			return nil, errBusy
+		}
 		select {
-		case <-wait.Done():
+		case <-ctx.Done():
 		case <-ticker.C:
 		}
 	}
@@ -486,6 +551,11 @@ func (s *Service) publishPrivateFile(name string, mode uint32, source io.Reader)
 	if err := verifyPrivateFile(filepath.Join(s.root, name), mode); err != nil && !errors.Is(err, os.ErrNotExist) {
 		return err
 	}
+	return s.publishFile(name, mode, source)
+}
+
+// publishFile replaces whatever file or link has this name.
+func (s *Service) publishFile(name string, mode uint32, source io.Reader) error {
 	file, err := os.CreateTemp(s.root, ".office-")
 	if err != nil {
 		return err
@@ -520,13 +590,31 @@ func (s *Service) removePrivateFile(name string, mode uint32) error {
 	return syncDir(s.root)
 }
 
+// removeInstallFiles removes the installation record and interrupted copies
+// whatever their mode. The directory is private and links are not followed.
+func (s *Service) removeInstallFiles() error {
+	entries, err := os.ReadDir(s.root)
+	if err != nil {
+		return errors.New("could not list the Agent Crew recording directory")
+	}
+	for _, entry := range entries {
+		if entry.Name() != bindingName && !strings.HasPrefix(entry.Name(), ".office-") {
+			continue
+		}
+		if err := os.Remove(filepath.Join(s.root, entry.Name())); err != nil {
+			return err
+		}
+	}
+	return syncDir(s.root)
+}
+
 func verifyPrivateFile(path string, mode uint32) error {
 	var info unix.Stat_t
 	if err := unix.Lstat(path, &info); err != nil {
 		return err
 	}
 	if !privateFile(&info, mode) {
-		return errors.New("Agent Crew cleanup path occupied by an unexpected file")
+		return errUnexpectedFile
 	}
 	return nil
 }

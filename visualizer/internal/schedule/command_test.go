@@ -3,20 +3,68 @@ package schedule
 import (
 	"context"
 	"errors"
+	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
 	"time"
-
-	"github.com/belevtsev/agent-crew/visualizer/internal/nativeproc"
 )
 
 func TestMain(m *testing.M) {
-	if nativeproc.IsSupervisor(os.Args[1:]) {
-		os.Exit(nativeproc.RunSupervisor(os.Args[2:]))
+	if os.Getenv(deletedExecutable) != "" {
+		executable, err := os.Executable()
+		if err == nil {
+			err = os.Remove(executable)
+		}
+		if err == nil {
+			_, err = runManager(context.Background(), "/usr/bin/true")
+		}
+		if err != nil {
+			fmt.Println(err)
+			os.Exit(1)
+		}
+		os.Exit(0)
 	}
 	os.Exit(m.Run())
+}
+
+const deletedExecutable = "AGENT_CREW_TEST_DELETED_EXECUTABLE"
+
+// The hourly job deletes its own program before its last manager command.
+func TestManagerCommandRunsAfterItsOwnProgramIsDeleted(t *testing.T) {
+	source, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	program, err := os.ReadFile(source)
+	if err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(t.TempDir(), "crew")
+	if err := os.WriteFile(path, program, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	command := exec.Command(path)
+	command.Env = append(os.Environ(), deletedExecutable+"=1")
+	if out, err := command.CombinedOutput(); err != nil {
+		t.Fatalf("manager command failed without the program: %v, %s", err, out)
+	}
+	if _, err := os.Stat(path); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("the helper did not delete its program: %v", err)
+	}
+}
+
+// A process that leaves the command's group can still hold its output.
+func TestManagerCommandReportsUnconfirmedOutput(t *testing.T) {
+	s, program := managerCommand(t, `perl -MPOSIX -e 'POSIX::setsid(); sleep 4' &
+/bin/sleep 0.3
+printf 'foreground-response\n'`)
+	out, err := s.invoke(context.Background(), program, "show")
+	if out != "" || err == nil || !strings.Contains(err.Error(), "could not confirm") {
+		t.Fatalf("held output pipe returned %q, %v", out, err)
+	}
 }
 
 func managerCommand(t *testing.T, script string) (*Scheduler, string) {

@@ -10,6 +10,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"syscall"
 	"testing"
@@ -116,23 +117,58 @@ func TestCrewNativeSupervisorRunsOnlyTheFixture(t *testing.T) {
 	}
 }
 
-func buildCrewWithFakeOfficeJob(t *testing.T) string {
+type sourceEdit struct{ file, old, new string }
+
+// buildCrew builds the program with test-only source edits. Paths are relative
+// to this folder. Each edit must match, so a test cannot lose its seam.
+func buildCrew(t *testing.T, edits ...sourceEdit) string {
 	t.Helper()
 	fixture := t.TempDir()
 	crew := filepath.Join(fixture, "crew")
-	lifecycle, err := filepath.Abs("../../internal/office/lifecycle.go")
+	replaced := map[string]string{}
+	for _, edit := range edits {
+		path, err := filepath.Abs(edit.file)
+		if err != nil {
+			t.Fatal(err)
+		}
+		copied, seen := replaced[path]
+		if !seen {
+			copied = filepath.Join(fixture, strconv.Itoa(len(replaced))+".go")
+			replaced[path] = copied
+		} else {
+			path = copied
+		}
+		source, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if strings.Count(string(source), edit.old) != 1 {
+			t.Fatalf("the test overlay could not replace %q", edit.old)
+		}
+		if err := os.WriteFile(copied, []byte(strings.Replace(string(source), edit.old, edit.new, 1)), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	overlayData, err := json.Marshal(map[string]any{"Replace": replaced})
 	if err != nil {
 		t.Fatal(err)
 	}
-	source, err := os.ReadFile(lifecycle)
-	if err != nil {
+	overlay := filepath.Join(fixture, "overlay.json")
+	if err := os.WriteFile(overlay, overlayData, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	withFakeJob := strings.Replace(string(source), "return schedule.New(cfg)", "return officeTestJob{cfg}, nil", 1)
-	if withFakeJob == string(source) {
-		t.Fatal("the test overlay could not replace the scheduler")
+	if output, err := exec.Command("go", "build", "-overlay="+overlay, "-o", crew, ".").CombinedOutput(); err != nil {
+		t.Fatalf("build crew with test edits: %v\n%s", err, output)
 	}
-	withFakeJob += `
+	return crew
+}
+
+const lifecycleSource = "../../internal/office/lifecycle.go"
+
+func buildCrewWithFakeOfficeJob(t *testing.T) string {
+	t.Helper()
+	return buildCrew(t, sourceEdit{lifecycleSource, "{ return schedule.New(cfg) }", `{ return officeTestJob{cfg}, nil }
+
 type officeTestJob struct{ config schedule.Config }
 func (officeTestJob) Install(context.Context) error { return errors.New("test should never install a job") }
 func (j officeTestJob) Remove(context.Context) error {
@@ -148,23 +184,32 @@ func (j officeTestJob) Remove(context.Context) error {
 	}
 	return errors.New("fixture manager lost the first acknowledgement")
 }
-`
-	replace := filepath.Join(fixture, "lifecycle.go")
-	if err := os.WriteFile(replace, []byte(withFakeJob), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	overlayData, err := json.Marshal(map[string]any{"Replace": map[string]string{lifecycle: replace}})
+func (officeTestJob) Verify(context.Context) error     { return errors.New("cleanup timer is inactive") }
+func (officeTestJob) Unregister(context.Context) error { return errors.New("only the hourly job unregisters itself") }
+func (officeTestJob) Bootout(context.Context) error    { return errors.New("only the hourly job ends itself") }
+`})
+}
+
+// seedActiveOffice leaves Claude recording on for the plugin in this home.
+func seedActiveOffice(t *testing.T, home string) string {
+	t.Helper()
+	root := filepath.Join(home, ".local", "state", "agent-crew-office", "claude")
+	seedOfficeRecording(t, root, recording.Claude)
+	cfg, err := state.Load(context.Background(), root)
 	if err != nil {
 		t.Fatal(err)
 	}
-	overlay := filepath.Join(fixture, "overlay.json")
-	if err := os.WriteFile(overlay, overlayData, 0o600); err != nil {
+	writeOfficeFixture(t, root, "cleanup.generation", "active\n"+cfg.Generation)
+	const installedAt = "2026-12-31T09:18:09.182Z"
+	config := filepath.Join(home, ".claude")
+	if err := os.MkdirAll(filepath.Join(config, "plugins"), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	if output, err := exec.Command("go", "build", "-overlay="+overlay, "-o", crew, ".").CombinedOutput(); err != nil {
-		t.Fatalf("build crew with test scheduler: %v\n%s", err, output)
-	}
-	return crew
+	writeOfficeFixture(t, filepath.Join(config, "plugins"), "installed_plugins.json",
+		fmt.Sprintf(`{"version":2,"plugins":{"agent-crew@agent-crew":[{"scope":"user","installedAt":%q}]}}`, installedAt))
+	writeOfficeFixture(t, root, "install.binding",
+		fmt.Sprintf(`{"version":1,"generation":%q,"client":"claude","config":%q,"claude":[{"scope":"user","installed_at":%q}]}`, cfg.Generation, config, installedAt))
+	return root
 }
 
 func TestCrewNativeOfficeCanFinishCleanupAfterMissingJournal(t *testing.T) {
@@ -324,12 +369,14 @@ func TestCrewNativeOfficeGuardedCleanup(t *testing.T) {
 				}
 				retry := callOfficeTestCommand(t, crew, home, client, "retry-cleanup")
 				if scenario == "stale" {
-					if retry["enabled"] != true || retry["cleanupConfirmed"] != true {
-						t.Errorf("stale retry did not return the current switch: %#v", retry)
-					}
-					status := callOfficeTestCommand(t, crew, home, client, "status")
-					if status["enabled"] != true {
-						t.Errorf("stale retry changed an active switch: %#v", status)
+					// This program is not in a plugin folder.
+					for name, status := range map[string]map[string]any{
+						"retry": retry, "status": callOfficeTestCommand(t, crew, home, client, "status"),
+					} {
+						if status["recording"] != "paused" || status["reason"] != "install_unverified" ||
+							status["enabled"] != false || status["cleanupConfirmed"] != false {
+							t.Errorf("%s of a stale window did not report the paused switch: %#v", name, status)
+						}
 					}
 					if _, err := os.Stat(filepath.Join(root, state.DatabaseName)); err != nil {
 						t.Errorf("stale retry touched the live database: %v", err)

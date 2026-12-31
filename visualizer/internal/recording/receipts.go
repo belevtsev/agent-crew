@@ -42,10 +42,24 @@ func (s *Store) issueEnrollment(ctx context.Context, client Client, session, tur
 		if err != nil {
 			return err
 		}
-		id := identity(key, "session", string(client), session)
 		return transact(ctx, db, func(tx *sql.Tx) error {
+			id, err := boundSession(ctx, tx, key, client, session, call, now)
+			if err != nil {
+				return err
+			}
+			summary, err := getSummary(ctx, tx, id)
+			if err != nil && !errors.Is(err, ErrNotFound) {
+				return err
+			}
+			if err == nil && !summary.Ended {
+				last, err := latestPlanRevision(ctx, tx, id)
+				if err != nil {
+					return err
+				}
+				return RevisionError{Reason: ErrAlreadyRecorded, Last: last}
+			}
 			var pendingUntil int64
-			err := tx.QueryRowContext(ctx, "SELECT expires_at FROM admissions WHERE id=? AND eligible=1", id).Scan(&pendingUntil)
+			err = tx.QueryRowContext(ctx, "SELECT expires_at FROM admissions WHERE id=? AND eligible=1", id).Scan(&pendingUntil)
 			if errors.Is(err, sql.ErrNoRows) {
 				return ErrNotEligible
 			}

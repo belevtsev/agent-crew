@@ -115,7 +115,7 @@ func TestWirePlanRejectsUnknownOffAndUntrustedCodexCalls(t *testing.T) {
 		officeTool("plan", planInput, strings.Replace(planCodexRoot, `"callId":"call"`, `"callId":"call","callId":"another"`, 1)),
 	)
 	for index, reply := range replies[1:] {
-		if !officeError(reply) || strings.Contains(fmt.Sprint(reply), planTitle) {
+		if !noReceipt(reply) || strings.Contains(fmt.Sprint(reply), planTitle) {
 			t.Errorf("untrusted request %d issued a receipt or leaked input: %#v", index, reply)
 		}
 	}
@@ -140,7 +140,11 @@ func TestWirePlanRejectsUnknownOffAndUntrustedCodexCalls(t *testing.T) {
 			if test.toolCount >= 0 && len(tools) != test.toolCount {
 				t.Errorf("plan must be absent, got %d tools", len(tools))
 			}
-			if !officeError(replies[2]) || strings.Contains(fmt.Sprint(replies[2]), planTitle) {
+			refused := noReceipt
+			if test.toolCount >= 0 { // The tool does not exist for this client.
+				refused = officeError
+			}
+			if !refused(replies[2]) || strings.Contains(fmt.Sprint(replies[2]), planTitle) {
 				t.Errorf("unexpected receipt or leaked plan: %#v", replies[2])
 			}
 		})
@@ -238,7 +242,7 @@ func TestWirePlanIssuerErrorsAndInactiveClaudeDoNotExposeInput(t *testing.T) {
 	} {
 		enabled = test.on
 		reply := officeWire(t, opts, planClaudeInit, officeTool("plan", planInput, test.meta))[1]
-		if !officeError(reply) || strings.Contains(fmt.Sprint(reply), planTitle) || strings.Contains(fmt.Sprint(reply), planSuccess) {
+		if !noReceipt(reply) || strings.Contains(fmt.Sprint(reply), planTitle) || strings.Contains(fmt.Sprint(reply), planSuccess) {
 			t.Errorf("an unavailable plan must not issue a marker or reflect input: %#v", reply)
 		}
 	}

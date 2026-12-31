@@ -283,23 +283,36 @@ func TestReplayTracksTurnStopsAndExplicitCompletion(t *testing.T) {
 		{Sequence: 6, ID: "confirm-complete", Kind: AgentCompleted, AgentID: "a"},
 		{Sequence: 7, ID: "stop-after-complete", Kind: AgentStopped, AgentID: "a"},
 		{Sequence: 8, ID: "repeat-complete", Kind: AgentCompleted, AgentID: "a"},
+		{Sequence: 9, ID: "resume-after-complete", Kind: AgentStarted, AgentID: "a"},
 	})
-	for index, status := range []Status{Started, Stopped, Started, Stopped, Completed, Completed} {
+	for index, status := range []Status{Started, Stopped, Started, Stopped, Completed, Completed, Completed, Completed, Started} {
 		assertSnapshot(t, log.At(uint64(index+1)), Snapshot{
 			Agents: []Agent{{ID: "a", Status: status, StartObserved: true}},
 		})
 	}
-	conflicted := Snapshot{
-		Agents: []Agent{{ID: "a", Status: Conflicting, StartObserved: true}},
-		Issues: []Issue{{
-			Kind: ConflictingStatus, From: 7, Through: 7, EventID: "stop-after-complete", AgentID: "a",
-		}},
-	}
-	assertSnapshot(t, log.At(7), conflicted)
-	assertSnapshot(t, log.At(8), conflicted)
 	assertSnapshot(t, log.At(2), Snapshot{
 		Agents: []Agent{{ID: "a", Status: Stopped, StartObserved: true}},
 	})
+}
+
+func TestReplayInterruptsOnlyKnownStartedAgents(t *testing.T) {
+	log := newLog(t, []Event{
+		{Sequence: 1, ID: "unknown", Kind: AgentInterrupted, AgentID: "b"},
+		{Sequence: 2, ID: "start", Kind: AgentStarted, AgentID: "a"},
+		{Sequence: 3, ID: "interrupt", Kind: AgentInterrupted, AgentID: "a"},
+		{Sequence: 4, ID: "active", Kind: AgentActive, AgentID: "a"},
+		{Sequence: 5, ID: "stop", Kind: AgentStopped, AgentID: "a"},
+		{Sequence: 6, ID: "late-interrupt", Kind: AgentInterrupted, AgentID: "a"},
+		{Sequence: 7, ID: "next-turn", Kind: AgentActive, AgentID: "a"},
+	})
+	assertSnapshot(t, log.At(1), Snapshot{})
+	for index, status := range []Status{Started, Interrupted, Started, Stopped, Stopped, Started} {
+		assertSnapshot(t, log.At(uint64(index+2)), Snapshot{
+			Agents: []Agent{{ID: "a", Status: status, StartObserved: true}},
+		})
+	}
+	moved := newLog(t, []Event{{Sequence: 1, ID: "active", Kind: AgentActive, AgentID: "a", Role: "coder"}})
+	assertSnapshot(t, moved.At(1), Snapshot{Agents: []Agent{{ID: "a", Role: "coder", Status: Started}}})
 }
 
 func TestReplayReportsContradictoryMetadataAndOutcome(t *testing.T) {
@@ -315,12 +328,11 @@ func TestReplayReportsContradictoryMetadataAndOutcome(t *testing.T) {
 		Agents: []Agent{
 			{ID: "a", Status: Started, StartObserved: true},
 			{ID: "b", Status: Started, StartObserved: true},
-			{ID: "child", Status: Conflicting, StartObserved: true},
+			{ID: "child", Status: Started, StartObserved: true},
 		},
 		Issues: []Issue{
 			{Kind: ConflictingRole, From: 5, Through: 5, EventID: "done", AgentID: "child"},
 			{Kind: ConflictingParent, From: 5, Through: 5, EventID: "done", AgentID: "child"},
-			{Kind: ConflictingStatus, From: 6, Through: 6, EventID: "later", AgentID: "child"},
 		},
 	})
 }

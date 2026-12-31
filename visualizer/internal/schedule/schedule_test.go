@@ -623,8 +623,10 @@ func TestConcurrentRemovalReportsBusyDuringInstall(t *testing.T) {
 	requireAbsent(t, files)
 }
 
+// macOS can prove ownership without the definition. See
+// TestLaunchdJobWithoutDefinitionIsOwned.
 func TestConfirmRemovalRejectsLoadedJobWithoutArtifacts(t *testing.T) {
-	for _, platform := range []string{"darwin", "linux"} {
+	for _, platform := range []string{"linux"} {
 		for _, removeDirectory := range []bool{false, true} {
 			t.Run(platform+"/directoryRemoved="+strconv.FormatBool(removeDirectory), func(t *testing.T) {
 				ctx := context.Background()

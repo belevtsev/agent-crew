@@ -42,14 +42,30 @@ func codexTool(envelope object, in *recording.Input) {
 		if target := result.string("agent_id"); codexAgentID.MatchString(target) && target != in.Actor {
 			in.Kind, in.Target = recording.Dispatch, target
 			args := readObject(envelope["tool_input"])
-			if args.string("agent_type") == "default" &&
-				(envelope["error"] == nil || literal(envelope["error"], "null")) &&
+			if args.string("agent_type") == "default" && succeeded(envelope) &&
 				(result["isError"] == nil || literal(result["isError"], "false")) {
 				first, _, _ := strings.Cut(args.string("message"), "\n")
 				if role, ok := strings.CutPrefix(first, "Agent Crew role: "); ok {
 					in.TargetRole = recording.CodexFallbackRole(role)
 				}
 			}
+		}
+	case "collaborationspawn_agent":
+		path := codexCoordinationResult(envelope["tool_response"]).string("task_name")
+		if succeeded(envelope) && strings.HasPrefix(path, codexRootPath) {
+			in.Kind, in.AgentPath = recording.Dispatch, path
+			in.Fallback = defaultAgent(readObject(envelope["tool_input"])) && fallbackTaskRole(path[strings.LastIndexByte(path, '/')+1:]) != ""
+		}
+	case "collaborationsend_message", "collaborationfollowup_task":
+		var result *string
+		target := readObject(envelope["tool_input"]).string("target")
+		if succeeded(envelope) && json.Unmarshal(envelope["tool_response"], &result) == nil && result != nil && target != "" {
+			in.Kind, in.AgentPath = recording.Handoff, target
+		}
+	case "collaborationinterrupt_agent":
+		target := readObject(envelope["tool_input"]).string("target")
+		if succeeded(envelope) && codexCoordinationResult(envelope["tool_response"]).string("previous_status") == "running" && target != "" {
+			in.Kind, in.AgentPath = recording.Interrupted, target
 		}
 	case codexHandoff:
 		result := codexCoordinationResult(envelope["tool_response"])
@@ -68,6 +84,10 @@ func codexTool(envelope object, in *recording.Input) {
 			}
 		}
 	}
+}
+
+func succeeded(envelope object) bool {
+	return envelope["error"] == nil || literal(envelope["error"], "null")
 }
 
 func codexCoordinationResult(result json.RawMessage) object {

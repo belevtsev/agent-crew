@@ -35,11 +35,12 @@ func loadRolePresets() map[Client]map[string][2]string {
 
 // AgentSettings uses the actor's observed settings at this playback cursor.
 // A matching role preset can supply effort only when effort was not reported.
+// A fallback worker runs a default agent, which has no role preset.
 func (v View) AgentSettings(agent replay.Agent) AgentSettings {
 	observed := v.Observed[agent.ID]
 	observed = NormalizeModelObservation(v.Session.Client, observed.Model, observed.Effort)
 	settings := AgentSettings{Model: observed.Model, Effort: observed.Effort}
-	if settings.Model == "" || settings.Effort != "" {
+	if settings.Model == "" || settings.Effort != "" || v.Fallback[agent.ID] {
 		return settings
 	}
 	preset := rolePresets[v.Session.Client][agent.Role]

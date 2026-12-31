@@ -1,6 +1,6 @@
 module github.com/belevtsev/agent-crew/visualizer
 
-go 1.22
+go 1.27.5
 
 require (
 	golang.org/x/sys v0.22.0

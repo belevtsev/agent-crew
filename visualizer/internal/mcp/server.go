@@ -12,12 +12,15 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/belevtsev/agent-crew/visualizer/internal/contract"
+	"github.com/belevtsev/agent-crew/visualizer/internal/office"
 	"github.com/belevtsev/agent-crew/visualizer/internal/recording"
+	"github.com/belevtsev/agent-crew/visualizer/internal/state"
 )
 
 const (
 	serverName     = "agent_crew"
-	marker         = "agent-crew:enrollment-accepted:v1"
+	marker         = contract.BeginReceipt
 	newestVersion  = "2025-11-25"
 	maxFrame       = 64 * 1024
 	maxCorrelation = 512
@@ -51,10 +54,12 @@ type Options struct {
 }
 
 type connection struct {
+	ctx        context.Context
 	negotiated bool
 	ready      bool
 	clientName string
 	options    Options
+	cleanup    cleanupCheck
 }
 
 // Serve handles one MCP connection until EOF. It never logs client input.
@@ -67,7 +72,9 @@ func Serve(input io.Reader, output io.Writer) error {
 func ServeConfigured(input io.Reader, output io.Writer, options Options) error {
 	reader := bufio.NewReaderSize(input, maxFrame+1)
 	encoder := json.NewEncoder(output)
-	connection := connection{options: options}
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	connection := connection{ctx: ctx, options: options}
 	for {
 		frame, err := reader.ReadSlice('\n')
 		switch {
@@ -174,6 +181,8 @@ func (c *connection) handleTools(reply *response, method string, args map[string
 			"name":        "begin",
 			"description": "Request workflow visualizer enrollment for the current new session. The host decides whether recording starts.",
 			"inputSchema": objectSchema(nil),
+			// Codex asks for approval unless a tool declares these.
+			"annotations": map[string]bool{"readOnlyHint": false, "destructiveHint": false, "openWorldHint": false, "idempotentHint": true},
 		}}
 		if c.hasPlan() {
 			tools = append(tools, planTool())
@@ -210,11 +219,7 @@ func (c *connection) handleTools(reply *response, method string, args map[string
 		if len(input) != 0 {
 			return reply.fail(-32602, "This tool accepts no arguments")
 		}
-		text, err := c.enroll(args["_meta"])
-		if err != nil {
-			text = "Enrollment unavailable. Start a new session with the Agent Crew visualizer enabled."
-		}
-		reply.Result = textToolResult(text, err != nil)
+		reply.Result = textToolResult(c.begin(args["_meta"]), false)
 	default:
 		return reply.fail(-32601, "Method not found")
 	}
@@ -291,33 +296,49 @@ func hasOnlyFields(fields map[string]json.RawMessage, allowed ...string) bool {
 	return true
 }
 
-func (c *connection) enroll(metadata json.RawMessage) (string, error) {
-	if c.options.CheckActive != nil {
-		if err := c.options.CheckActive(); err != nil {
-			return "", err
-		}
+// begin answers in words that tell the model whether to publish a plan. A
+// session that is not recorded is no reason to stop the workflow.
+func (c *connection) begin(metadata json.RawMessage) string {
+	if c.status().Recording != office.On {
+		return contract.BeginNotRunning
 	}
+	receipt, err := c.enroll(metadata)
+	var refused recording.RevisionError
+	switch {
+	case err == nil && validReceipt(receipt):
+		return marker + ":" + receipt
+	case errors.Is(err, state.ErrInactive):
+		return contract.BeginNotRunning
+	case errors.Is(err, recording.ErrAlreadyRecorded) && errors.As(err, &refused):
+		return contract.BeginAlreadyRecorded(refused.Last)
+	}
+	return contract.BeginNotEligible
+}
+
+// status returns the switch state for tool calls from the model.
+func (c *connection) status() office.Status {
+	if c.options.CheckActive != nil && c.options.CheckActive() != nil {
+		return office.Status{Recording: office.Unknown}
+	}
+	if c.options.Office == nil {
+		return office.Status{Recording: office.On, PlanTitlesAuthorized: true}
+	}
+	status, _ := c.options.Office.Status(c.ctx)
+	return status
+}
+
+func (c *connection) enroll(metadata json.RawMessage) (string, error) {
 	meta, ok := objectFields(metadata)
 	if !ok {
 		return "", errors.New("missing native call correlation")
 	}
-	var receipt string
-	var err error
 	switch {
 	case c.options.IssueCodexReceipt != nil:
-		receipt, err = c.enrollCodex(meta)
+		return c.enrollCodex(meta)
 	case c.options.IssueClaudeReceipt != nil:
-		receipt, err = c.enrollClaude(meta)
-	default:
-		return "", errors.New("native enrollment is unavailable")
+		return c.enrollClaude(meta)
 	}
-	if err != nil {
-		return "", err
-	}
-	if !validReceipt(receipt) {
-		return "", errors.New("invalid enrollment receipt")
-	}
-	return marker + ":" + receipt, nil
+	return "", errors.New("native enrollment is unavailable")
 }
 
 func (c *connection) enrollCodex(meta map[string]json.RawMessage) (string, error) {
@@ -325,14 +346,8 @@ func (c *connection) enrollCodex(meta map[string]json.RawMessage) (string, error
 	if err != nil {
 		return "", err
 	}
-	if c.options.Office != nil {
-		if !c.hasOffice() {
-			return "", errors.New("invalid Codex client")
-		}
-		status, err := c.options.Office.Status(context.Background())
-		if err != nil || !status.Enabled {
-			return "", errors.New("Codex visualization is unavailable")
-		}
+	if c.options.Office != nil && !c.hasOffice() {
+		return "", errors.New("invalid Codex client")
 	}
 	return c.options.IssueCodexReceipt(binding)
 }

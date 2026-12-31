@@ -197,6 +197,18 @@ jobs:
               echo
               echo "    $INSTALLER_SHA  install.sh"
               echo "    $ARCHIVE_SHA  agent-crew.tar.gz"
+              echo
+              echo '## Upgrading from v2.3.0 or earlier'
+              echo
+              echo 'The skills `coding-team`, `coding-teams`, `team-audit`, `archify`, `test-first` and `clarify` are gone. Agent Crew does their work. Update saved prompts that name them.'
+              echo
+              echo 'If `AGENTS.md` or `CLAUDE.md` tells the main session to use `coding-team`, replace that line with:'
+              echo
+              echo '```markdown'
+              echo 'In the main session, use the Agent Crew skill for any change to behavior. Specialists follow their assignment and do not start it again.'
+              echo '```'
+              echo
+              echo 'Agent Crew can now start by itself for an audit or a requirements interview. Before, `team-audit` and `clarify` ran only when you asked for them.'
             } > notes.md
             release=$(gh api --method POST "$repo/releases" -f tag_name="$VERSION" \
               -f target_commitish="$GITHUB_SHA" -f name="$VERSION" -F body=@notes.md \

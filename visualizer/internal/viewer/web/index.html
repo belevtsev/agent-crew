@@ -52,10 +52,11 @@
   <main id="workspace" class="frame" tabindex="-1">
     <section id="visualization-feedback" class="visualization-feedback" aria-label="Visualization settings" hidden>
       <div id="visualization-confirm" hidden>
-        <p>Turning off visualization deletes recordings on this installation.</p>
+        <p>Delete all saved Codex recordings on this Mac account? This cannot be undone.</p>
         <button id="visualization-disable" class="secondary-button" type="button">Turn off and delete recordings</button>
         <button id="visualization-cancel" class="secondary-button" type="button">Cancel</button>
       </div>
+      <p id="visualization-warning" role="status" hidden></p>
       <output id="visualization-notice" role="status" hidden></output>
     </section>
     <section id="connection" class="connection" aria-labelledby="connection-heading">
@@ -66,6 +67,7 @@
         <button id="retry-view" class="secondary-button" type="button" hidden>Retry activity</button>
         <div id="visualization-inactive-slot">
           <button id="visualization-toggle" class="secondary-button" type="button" hidden>Enable visualization</button>
+          <button id="visualization-delete" class="secondary-button" type="button" hidden>Delete recordings</button>
         </div>
         <noscript><p>Enable JavaScript in your browser to use the workflow visualizer.</p></noscript>
       </div>
@@ -78,7 +80,7 @@
               <h2 id="office-heading"><svg class="pixel-icon" viewBox="0 0 16 16" fill="currentColor" shape-rendering="crispEdges" aria-hidden="true" focusable="false"><path d="M1 2h14v10H9v2h3v1H4v-1h3v-2H1zm2 2v6h10V4z"/></svg>Workspace</h2>
               <dl id="office-stats" class="office-stats" aria-label="Recorded session totals">
                 <div><dt>Agents</dt><dd id="game-agents">—</dd></div>
-                <div><dt>Completed</dt><dd id="game-completed">—</dd></div>
+                <div><dt>Finished</dt><dd id="game-finished">—</dd></div>
                 <div><dt id="game-handoff-label">Handoffs</dt><dd id="game-handoffs">—</dd></div>
                 <div id="recorded-token-stat" title="Total tokens reported in this recording. Usage may be partial." hidden><dt>Recorded tokens</dt><dd id="game-tokens"></dd></div>
               </dl>

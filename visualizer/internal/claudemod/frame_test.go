@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"image"
+	"image/color"
 	"image/png"
 	"os"
 	"slices"
@@ -59,7 +60,7 @@ func TestBuildFrameUsesClaudeMetadata(t *testing.T) {
 	r := &frameReader{sessions: []recording.Summary{
 		{ID: "private-codex-id", Client: recording.Codex}, claude,
 	}, view: view}
-	frame, err := BuildFrame(context.Background(), r)
+	frame, _, err := BuildFrame(context.Background(), r, "", "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -122,7 +123,7 @@ func TestBuildFrameUsesClaudeMetadata(t *testing.T) {
 	r.view.Activity = []recording.Activity{
 		view.Activity[0], view.Activity[1], view.Activity[3], view.Activity[4], view.Activity[5], view.Activity[6],
 	}
-	known, err := BuildFrame(context.Background(), r)
+	known, _, err := BuildFrame(context.Background(), r, "", "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -135,11 +136,11 @@ func TestBuildFrameUsesClaudeMetadata(t *testing.T) {
 		{Kind: string(recording.Handoff), Actor: "private-reviewer-id", Target: "private-coder-id"},
 		view.Activity[5], view.Activity[6],
 	}
-	reversed, err := BuildFrame(context.Background(), r)
+	reversed, _, err := BuildFrame(context.Background(), r, "", "")
 	if err != nil {
 		t.Fatal(err)
 	}
-	before, after := decodeOfficePNG(t, frame), decodeOfficePNG(t, reversed)
+	before, after := decodeOfficePNG(t, *frame), decodeOfficePNG(t, *reversed)
 	regions := workerBadgeRegions()
 	for _, count := range requireOfficeChangesWithin(t, before, after, regions[1], regions[3]) {
 		if count == 0 {
@@ -155,7 +156,7 @@ func TestBuildFrameUsesClaudeMetadata(t *testing.T) {
 
 func TestBuildFrameEmptyAndReadFailure(t *testing.T) {
 	r := &frameReader{sessions: []recording.Summary{{ID: "private-codex-id", Client: recording.Codex}}}
-	frame, err := BuildFrame(context.Background(), r)
+	frame, _, err := BuildFrame(context.Background(), r, "", "")
 	if err != nil || r.readID != "" || frame.Text != "No recorded Claude workflows yet." {
 		t.Fatalf("empty Claude office: text %q, read %q, error %v", frame.Text, r.readID, err)
 	}
@@ -164,7 +165,7 @@ func TestBuildFrameEmptyAndReadFailure(t *testing.T) {
 	}
 
 	r.err = errors.New("read failed")
-	_, err = BuildFrame(context.Background(), r)
+	_, _, err = BuildFrame(context.Background(), r, "", "")
 	if !errors.Is(err, r.err) {
 		t.Fatalf("error = %v, want %v", err, r.err)
 	}
@@ -712,11 +713,11 @@ func claudeOfficeFixture(workers []replay.Agent) *frameReader {
 
 func buildOfficeFixture(t *testing.T, reader *frameReader) Frame {
 	t.Helper()
-	frame, err := BuildFrame(context.Background(), reader)
+	frame, _, err := BuildFrame(context.Background(), reader, "", "")
 	if err != nil {
 		t.Fatal(err)
 	}
-	return frame
+	return *frame
 }
 
 func requireOfficeDesks(t *testing.T, frame Frame, want []string) {
@@ -725,5 +726,73 @@ func requireOfficeDesks(t *testing.T, frame Frame, want []string) {
 	lines := strings.Split(frame.Text, "\n")
 	if len(lines) <= len(want) || strings.Join(lines[:len(want)+1], "\n") != expected {
 		t.Errorf("unexpected desks:\n%s\nWant desks:\n%s", frame.Text, expected)
+	}
+}
+
+func TestEveryStatusReachesWireAndFrame(t *testing.T) {
+	app, err := os.ReadFile("../viewer/web/app.js")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		status      replay.Status
+		wire, label string
+	}{
+		{replay.Started, "started", "Started"},
+		{replay.Stopped, "stopped", "Stopped"},
+		{replay.Completed, "completed", "Completed"},
+		{replay.Interrupted, "interrupted", "Interrupted"},
+		{replay.EndNotObserved, "end_not_observed", "End not observed"},
+	} {
+		reader := claudeOfficeFixture([]replay.Agent{{ID: "worker", Role: "coder", Status: tc.status, StartObserved: true}})
+		visible := buildOfficeFixture(t, reader)
+		reader.view.Activity = append(reader.view.Activity,
+			recording.Activity{Kind: string(recording.Active), Actor: "worker"}, recording.Activity{Kind: string(recording.ModelUsage)})
+		wire, err := viewer.AppView(context.Background(), reader, reader.view.Session.ID, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		encoded, err := json.Marshal(wire)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !strings.Contains(string(encoded), `"status":"`+tc.wire+`"`) || strings.Contains(string(encoded), `"kind":"active"`) {
+			t.Errorf("wire view of %q = %s", tc.wire, encoded)
+		}
+		frame := buildOfficeFixture(t, reader)
+		if !strings.Contains(frame.Text, "Coder: "+tc.label) {
+			t.Errorf("frame text for %q = %q", tc.wire, frame.Text)
+		}
+		if frame.Text != visible.Text || !bytes.Equal(frame.PNG, visible.PNG) {
+			t.Errorf("hidden rows changed the frame for %q", tc.wire)
+		}
+		if !strings.Contains(string(app), `["`+tc.wire+`", "`+tc.label+`"]`) || strings.Count(string(app), `"`+tc.wire+`"`) < 3 {
+			t.Errorf("browser office does not name, show and count %q", tc.wire)
+		}
+	}
+}
+
+func TestBuildFrameNamesInterruptions(t *testing.T) {
+	reader := claudeOfficeFixture([]replay.Agent{
+		{ID: "caller", Role: "architect", Status: replay.Started, StartObserved: true},
+		{ID: "worker", Role: "coder", Status: replay.Interrupted, StartObserved: true},
+	})
+	reader.view.Activity = []recording.Activity{{Kind: string(recording.Interrupted), Actor: "caller", Target: "worker"}}
+	frame := buildOfficeFixture(t, reader)
+	for _, want := range []string{"Architect: Started · Interrupt sent", "Coder: Interrupted · Interrupt received", "Last activity: Agent interrupted"} {
+		if !strings.Contains(frame.Text, want) {
+			t.Errorf("frame text %q does not contain %q", frame.Text, want)
+		}
+	}
+}
+
+func TestBuildFrameDimsWorkersThatEndedWithoutAResult(t *testing.T) {
+	for _, status := range []replay.Status{replay.Interrupted, replay.EndNotObserved, replay.Started} {
+		reader := claudeOfficeFixture([]replay.Agent{{ID: "worker", Role: "coder", Status: status, StartObserved: true}})
+		seat := newStation(viewer.OfficeSeatLocations()[0], "Coder", statusLabel(status))
+		border := color.RGBAModel.Convert(decodeOfficePNG(t, buildOfficeFixture(t, reader)).At(seat.tag.Min.X, seat.tag.Min.Y))
+		if active := border == shade(0xa3e9f3); active != (status == replay.Started) {
+			t.Errorf("desk of a worker with status %q has the active color: %t", statusLabel(status), active)
+		}
 	}
 }

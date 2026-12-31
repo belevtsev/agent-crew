@@ -78,10 +78,12 @@ jobs:
           # shellcheck disable=SC2086 # The list is split into test names.
           python -m unittest -v $modules
       - name: Check the visualizer Go module
-        if: matrix.part == 'rest'
+        # The output is absent for a documentation-only pull request.
+        if: steps.offline_tests.outputs.real_plugin_build == 'true'
         shell: bash
         env:
           GOTOOLCHAIN: local
+          AGENT_CREW_REQUIRE_NODE: '1'
         run: |
           go -C visualizer mod download
           go -C visualizer mod verify

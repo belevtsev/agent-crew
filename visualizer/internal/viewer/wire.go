@@ -89,7 +89,7 @@ func viewFrom(view recording.View) viewData {
 	latest := make(map[string]recording.Activity)
 	var lastKind string
 	for _, item := range view.Activity {
-		if item.Kind == string(recording.ModelUsage) {
+		if item.Hidden() {
 			continue
 		}
 		if item.Sequence <= view.Through {
@@ -150,6 +150,15 @@ func OfficeActivityBadge(agent replay.Agent, latest recording.Activity, sessionE
 	return "", ""
 }
 
+// truncate leaves a suffix of the activity in the view.
+func (view *viewData) truncate(activity []activityData) {
+	if !view.ActivityTruncated {
+		view.ActivityTruncated = true
+		view.preserveAgentOrdinals()
+	}
+	view.Activity = activity
+}
+
 // Keep characters and duplicate role labels in encounter order when earlier
 // events are outside the returned suffix.
 func (view *viewData) preserveAgentOrdinals() {
@@ -183,6 +192,10 @@ func agentStatus(status replay.Status) string {
 		return "completed"
 	case replay.Conflicting:
 		return "conflicting"
+	case replay.Interrupted:
+		return "interrupted"
+	case replay.EndNotObserved:
+		return "end_not_observed"
 	default:
 		return "unknown"
 	}

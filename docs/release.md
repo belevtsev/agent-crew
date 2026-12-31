@@ -50,6 +50,14 @@ Preflight requires the exact repository root and full SHA. It checks the index, 
 
 Each archive may contain at most 500 regular members, 14,000,000 compressed bytes and 16,000,000 expanded bytes. Duplicate entries are rejected. The installer and ordinary files each have a 1,000,000-byte limit, the role table 100,000 bytes and each pinned Archify runtime 6,000,000 bytes.
 
+The integrated visualizer plugin is not part of the release. When the candidate changes `visualizer/`, CI does not cover its browser office or real `launchd`. Before approval, run the WebKit scenarios on a Mac with a GUI session.
+
+```sh
+AGENT_CREW_WEBKIT_TEST=1 go -C visualizer test -timeout 20m -count=1 ./internal/viewer
+```
+
+Then, with the maintainer's approval, run one cycle on a real Mac with an unmodified build in the maintainer's own profile: turn recording on, record a session, wait for one scheduled cleanup run, turn recording off, and confirm that the job and recording folder are gone. Also uninstall with recording on and no saved recordings, and confirm that the job removes itself. Turning off deletes that client's recordings. Record what was not run as unverified.
+
 ## 3. Publish and verify
 
 After release approval, confirm the working tree, reviewed commit and remote `main` tip still agree. Restrict dispatch and the `release` environment to trusted maintainers. Submit the full approved commit SHA.

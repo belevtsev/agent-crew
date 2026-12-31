@@ -106,6 +106,13 @@ class RoutingTests(unittest.TestCase):
                              "pause the affected work", "optional skill", "manual-only"):
                     self.assertIn(rule, prompt, native)
 
+    def test_audit_starts_for_requests_that_never_say_audit(self):
+        for client in build.PLATFORMS:
+            with self.subTest(client=client):
+                guide = self.payload[f"{client}/skills/agent-crew/references/audit.md"].decode()
+                self.assertIn("Start only when the user asks to audit, measure, compare or triage evidence.", guide)
+                self.assertNotIn("explicit audit request", guide)
+
     def test_github_examples_match_interactive_view(self):
         expected = routing_examples.render()
         self.assertEqual(expected, build.read(build.ROOT / "docs/skill-routing.md"))

@@ -8,11 +8,15 @@ import (
 	"github.com/belevtsev/agent-crew/visualizer/internal/replay"
 )
 
-func readActivity(ctx context.Context, tx *sql.Tx, id string, cursor uint64) ([]Activity, []replay.Event, error) {
+func readActivity(ctx context.Context, tx *sql.Tx, id string, cursor uint64) ([]Activity, []replay.Event, map[string]bool, error) {
+	recipients, fallback, err := readAgentLinks(ctx, tx, id, cursor)
+	if err != nil {
+		return nil, nil, nil, err
+	}
 	rows, err := tx.QueryContext(ctx, `SELECT sequence, at, kind, actor, parent, target, role, tool, tool_phase, text, source
 FROM activity WHERE session_id=? AND sequence<=? ORDER BY sequence`, id, cursor)
 	if err != nil {
-		return nil, nil, databaseError(ctx, "cannot load recording activity")
+		return nil, nil, nil, databaseError(ctx, "cannot load recording activity")
 	}
 	defer rows.Close()
 	activity := []Activity{}
@@ -22,13 +26,19 @@ FROM activity WHERE session_id=? AND sequence<=? ORDER BY sequence`, id, cursor)
 		var at int64
 		var source string
 		if err := rows.Scan(&a.Sequence, &at, &a.Kind, &a.Actor, &a.Parent, &a.Target, &a.Role, &a.Tool, &a.ToolPhase, &a.Text, &source); err != nil {
-			return nil, nil, databaseError(ctx, "cannot read recording activity")
+			return nil, nil, nil, databaseError(ctx, "cannot read recording activity")
 		}
 		a.At = time.Unix(0, at).UTC()
 		var targetRole string
 		if Kind(a.Kind) == assignedDispatch {
 			targetRole = CodexFallbackRole(a.Role)
 			a.Kind, a.Role = string(Dispatch), ""
+			if targetRole != "" {
+				fallback[a.Target] = true
+			}
+		}
+		if recipient := recipients[a.Sequence]; recipient != "" {
+			a.Target = recipient
 		}
 		activity = append(activity, a)
 		event := replay.Event{
@@ -37,14 +47,18 @@ FROM activity WHERE session_id=? AND sequence<=? ORDER BY sequence`, id, cursor)
 		if Kind(a.Kind) == Dispatch && a.Target != "" {
 			event.Kind, event.AgentID, event.ParentID, event.Role = replay.AgentLinked, a.Target, a.Actor, targetRole
 		}
+		if Kind(a.Kind) == Interrupted {
+			// The caller is not evidence of the worker's parent or role.
+			event.AgentID, event.ParentID, event.Role = a.Target, "", ""
+		}
 		if event.Kind != 0 {
 			events = append(events, event)
 		}
 	}
 	if rows.Err() != nil {
-		return nil, nil, databaseError(ctx, "cannot finish reading recording activity")
+		return nil, nil, nil, databaseError(ctx, "cannot finish reading recording activity")
 	}
-	return activity, events, nil
+	return activity, events, fallback, nil
 }
 
 func replayKind(kind Kind) replay.Kind {
@@ -55,6 +69,10 @@ func replayKind(kind Kind) replay.Kind {
 		return replay.AgentStopped
 	case Complete:
 		return replay.AgentCompleted
+	case Interrupted:
+		return replay.AgentInterrupted
+	case Active:
+		return replay.AgentActive
 	default:
 		return 0
 	}
@@ -90,6 +108,13 @@ func projectView(summary Summary, cursor uint64, activity []Activity, events []r
 			last = activity[len(activity)-2]
 		}
 		summary.LastActivity = last.At
+	}
+	if summary.Ended {
+		for i := range snapshot.Agents {
+			if snapshot.Agents[i].Status == replay.Started {
+				snapshot.Agents[i].Status = replay.EndNotObserved
+			}
+		}
 	}
 	return View{Session: summary, Through: cursor, Snapshot: snapshot, Activity: activity}, nil
 }

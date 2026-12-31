@@ -11,6 +11,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"github.com/belevtsev/agent-crew/visualizer/internal/contract"
 	"github.com/belevtsev/agent-crew/visualizer/internal/recording"
 )
 
@@ -20,7 +21,7 @@ const (
 	BeginTool               = "mcp__agent_crew__begin"
 	ClaudeBeginTool         = "mcp__plugin_agent-crew-visualizer_agent_crew__begin"
 	PluginClaudeBeginTool   = "mcp__plugin_agent-crew_agent_crew__begin"
-	BeginReceipt            = "agent-crew:enrollment-accepted:v1"
+	BeginReceipt            = contract.BeginReceipt
 	claudeBeginServer       = "plugin:agent-crew-visualizer:agent_crew"
 	pluginClaudeBeginServer = "plugin:agent-crew:agent_crew"
 )
@@ -64,16 +65,16 @@ func decode(client recording.Client, stream io.Reader, detailed bool) (recording
 // DecodeObservation exposes an unverified enrollment candidate separately from
 // recording input. When a candidate is present, the returned input is empty.
 func DecodeObservation(client recording.Client, stream io.Reader, detailed bool) (recording.Input, *EnrollmentCandidate, error) {
-	return decodeObservation(client, stream, detailed, ClaudeBeginTool, claudeBeginServer)
+	return decodeObservation(client, stream, detailed, ClaudeBeginTool, claudeBeginServer, readTranscriptHead)
 }
 
 // DecodePluginObservation accepts the native Agent Crew plugin registration
 // and projects only workflow metadata.
 func DecodePluginObservation(client recording.Client, stream io.Reader) (recording.Input, *EnrollmentCandidate, error) {
-	return decodeObservation(client, stream, false, PluginClaudeBeginTool, pluginClaudeBeginServer)
+	return decodeObservation(client, stream, false, PluginClaudeBeginTool, pluginClaudeBeginServer, readTranscriptHead)
 }
 
-func decodeObservation(client recording.Client, stream io.Reader, detailed bool, claudeToolName, claudeServer string) (recording.Input, *EnrollmentCandidate, error) {
+func decodeObservation(client recording.Client, stream io.Reader, detailed bool, claudeToolName, claudeServer string, transcript headReader) (recording.Input, *EnrollmentCandidate, error) {
 	if client != recording.Codex && client != recording.Claude {
 		return recording.Input{}, nil, ErrIgnored
 	}
@@ -99,6 +100,10 @@ func decodeObservation(client recording.Client, stream io.Reader, detailed bool,
 	if in.Session == "" {
 		return recording.Input{}, nil, ErrIgnored
 	}
+	if client == recording.Claude && noActorID(envelope) {
+		// "claude --agent" gives the main session an agent type.
+		in.Role = ""
+	}
 
 	event := envelope.string("hook_event_name")
 	switch event {
@@ -106,21 +111,31 @@ func decodeObservation(client recording.Client, stream io.Reader, detailed bool,
 		if client != recording.Codex {
 			return recording.Input{}, nil, ErrIgnored
 		}
+		// The sample carries an explicit child ID. Thread IDs alone can
+		// also describe root work, so they cannot establish attribution.
+		child := envelope.string("kind") == "sampling" && codexAgentID.MatchString(in.Actor) && in.Actor == envelope.token("thread_id") &&
+			in.Actor != in.Session && envelope.token("agent_type") != ""
+		// A cancelled request may report the end of a turn, not its work.
+		status := envelope.string("status")
+		running := child && status != "" && status != "cancelled"
 		usage, ok := codexUsage(envelope)
 		if !ok {
+			if running && in.Turn != "" {
+				return recording.Input{Client: client, Session: in.Session, Kind: recording.Active, Actor: in.Actor, Turn: in.Turn}, nil, nil
+			}
 			return recording.Input{}, nil, ErrIgnored
 		}
 		report := recording.Input{Client: client, Session: in.Session, Kind: recording.ModelUsage, Usage: &usage}
-		// The sample carries an explicit child ID. Thread IDs alone can
-		// also describe root work, so they cannot establish attribution.
-		if envelope.string("kind") == "sampling" && codexAgentID.MatchString(in.Actor) && in.Actor == usage.Thread &&
-			in.Actor != in.Session && envelope.token("agent_type") != "" {
+		if child {
 			report.Actor = in.Actor
 			captureModelSettings(envelope, &report)
 		}
+		if running {
+			report.Turn = in.Turn
+		}
 		return report, nil, nil
 	case "SessionStart":
-		if !rootContext(envelope) {
+		if !rootContext(client, envelope) {
 			return recording.Input{}, nil, ErrIgnored
 		}
 		switch envelope.string("source") {
@@ -130,6 +145,9 @@ func decodeObservation(client recording.Client, stream io.Reader, detailed bool,
 			in.Kind = recording.Compact
 		default:
 			in.Kind = recording.Resume
+			if client == recording.Claude && envelope.string("source") == "clear" {
+				in.Kind = recording.Startup
+			}
 		}
 	case "SubagentStart", "SubagentStop":
 		if in.Actor == "" {
@@ -138,17 +156,20 @@ func decodeObservation(client recording.Client, stream io.Reader, detailed bool,
 		in.Kind = recording.Start
 		if event == "SubagentStop" {
 			in.Kind = recording.Stop
+			in.Untyped = client == recording.Claude && envelope.string("agent_type") == ""
+		} else if client == recording.Codex {
+			linkCodexStart(envelope, &in, transcript)
 		}
 		if client == recording.Codex || event == "SubagentStop" {
 			captureModelSettings(envelope, &in)
 		}
 	case "Stop":
-		if !rootContext(envelope) {
+		if !rootContext(client, envelope) {
 			return recording.Input{}, nil, ErrIgnored
 		}
 		in.Kind = recording.TurnEnd
 	case "SessionEnd":
-		if !rootContext(envelope) {
+		if !rootContext(client, envelope) {
 			return recording.Input{}, nil, ErrIgnored
 		}
 		in.Kind = recording.SessionEnd
@@ -214,8 +235,11 @@ func agentRole(client recording.Client, role string) string {
 	}
 }
 
-func rootContext(envelope object) bool {
+func rootContext(client recording.Client, envelope object) bool {
 	for _, field := range []string{"agent_id", "agent_type", "parent_agent_id", "parent_tool_use_id"} {
+		if field == "agent_type" && client == recording.Claude {
+			continue
+		}
 		if raw := envelope[field]; raw != nil && !literal(raw, "null") {
 			return false
 		}
@@ -246,9 +270,26 @@ func toolObservation(envelope object, event string, in *recording.Input) {
 	}
 }
 
+// toolBinding reports which session the main agent's call belongs to. The
+// server that answers the call can hold an older session ID.
+func toolBinding(envelope object, in recording.Input, claudeServer string) (recording.Input, *EnrollmentCandidate, error) {
+	if !rootContext(in.Client, envelope) || !pluginServer(envelope, claudeServer) {
+		return recording.Input{}, nil, ErrIgnored
+	}
+	return recording.Input{Client: in.Client, Kind: recording.ToolBinding, Session: in.Session, Call: in.Call}, nil, nil
+}
+
+func pluginServer(envelope object, name string) bool {
+	provenance := readObject(envelope["mcp_server"])
+	return provenance.string("name") == name && provenance.string("source") == "plugin"
+}
+
 func enrollment(envelope object, event string, in recording.Input, claudeToolName, claudeServer string) (recording.Input, *EnrollmentCandidate, error) {
+	if event == "PreToolUse" && in.Client == recording.Claude && in.Tool == claudeToolName {
+		return toolBinding(envelope, in, claudeServer)
+	}
 	args := readObject(envelope["tool_input"])
-	if event != "PostToolUse" || !rootContext(envelope) || args == nil || len(args) != 0 || envelope["error"] != nil {
+	if event != "PostToolUse" || !rootContext(in.Client, envelope) || args == nil || len(args) != 0 || envelope["error"] != nil {
 		return recording.Input{}, nil, ErrIgnored
 	}
 	in.Project = envelope.string("cwd")
@@ -264,8 +305,7 @@ func enrollment(envelope object, event string, in recording.Input, claudeToolNam
 		}
 		result = response["content"]
 	} else {
-		provenance := readObject(envelope["mcp_server"])
-		if in.Tool != claudeToolName || provenance.string("name") != claudeServer || provenance.string("source") != "plugin" {
+		if in.Tool != claudeToolName || !pluginServer(envelope, claudeServer) {
 			return recording.Input{}, nil, ErrIgnored
 		}
 	}

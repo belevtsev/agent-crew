@@ -258,6 +258,26 @@ class NativeFixtureTests(unittest.TestCase):
         scenarios = json.loads((TOOLS.parent / "evals/scenarios.json").read_text())["scenarios"]
         self.assertEqual({case["skill"] for case in scenarios}, {"agent-crew"})
 
+    def test_reusable_scenarios_name_the_guide_for_every_request_kind(self):
+        scenarios = json.loads((TOOLS.parent / "evals/scenarios.json").read_text())["scenarios"]
+        skill = TOOLS.parent / "skills/agent-crew"
+        for case in scenarios:
+            with self.subTest(scenario=case["id"]):
+                path, _, step = case.get("guide", "").partition("#")
+                self.assertTrue((skill / path).is_file(), f"missing guide: {path!r}")
+                if step:
+                    self.assertIn(f"\n## {step[0]}. {step[2:].capitalize()}\n", (skill / path).read_text())
+        kinds = {
+            "change": "SKILL.md", "plan": "SKILL.md#2-plan", "review": "SKILL.md#5-review",
+            "batch": "references/batch.md", "interview": "references/clarify.md", "audit": "references/audit.md",
+            "test-first": "references/test-first.md", "diagram": "references/assignments.md",
+        }
+        for kind, guide in kinds.items():
+            with self.subTest(kind=kind):
+                self.assertIn(guide, {case.get("guide") for case in scenarios})
+        self.assertTrue(any(case.get("guide") == kinds["audit"] and "audit" not in (case["id"] + case["prompt"]).lower()
+                            for case in scenarios))
+
     def test_one_slot_is_visible_before_the_assignment(self):
         for client in ("codex", "claude"):
             for case in (CASES["audit"], CASES["high-risk"], DIRECT_CASES["direct-high-risk"]):

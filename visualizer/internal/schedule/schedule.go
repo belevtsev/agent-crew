@@ -47,9 +47,16 @@ type Scheduler struct {
 }
 
 var (
-	labelPattern        = regexp.MustCompile(`^[a-z0-9]([a-z0-9.-]{0,126}[a-z0-9])?$`)
-	generationPattern   = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$`)
-	errIncomplete       = errors.New("cleanup job files are incomplete")
+	labelPattern      = regexp.MustCompile(`^[a-z0-9]([a-z0-9.-]{0,126}[a-z0-9])?$`)
+	generationPattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$`)
+	errIncomplete     = errors.New("cleanup job files are incomplete")
+
+	// ErrUnsafeFolder reports a scheduler folder that other users can change.
+	ErrUnsafeFolder = errors.New("unsafe scheduler directory")
+	// ErrUnverified reports that the manager did not answer or described a
+	// job that is not ours. It says nothing about whether our job runs.
+	ErrUnverified = errors.New("cleanup job could not be verified")
+
 	discoveryGeneration = regexp.MustCompile(`^[0-9a-f]{32}$`)
 )
 
@@ -63,8 +70,7 @@ func DiscoverGeneration(cfg Config) (generation string, found bool, err error) {
 	if cfg.Platform != "darwin" {
 		return "", false, nil
 	}
-	const placeholder = "00000000000000000000000000000000"
-	cfg.Generation = placeholder
+	cfg.Generation = noGeneration
 	s, err := New(cfg)
 	if err != nil {
 		return "", false, err
@@ -75,7 +81,11 @@ func DiscoverGeneration(cfg Config) (generation string, found bool, err error) {
 	} else if err != nil {
 		return "", false, err
 	}
-	err = s.withDirectory(context.Background(), false, nil, func() error {
+	// The definition is published complete, so reading it needs no lock.
+	err = func() error {
+		if err := secureDirectory(s.dir, false); err != nil {
+			return err
+		}
 		witness, err := os.Lstat(artifact.path)
 		if errors.Is(err, os.ErrNotExist) {
 			return nil
@@ -101,19 +111,19 @@ func DiscoverGeneration(cfg Config) (generation string, found bool, err error) {
 			return err
 		}
 		const field = "<string>--generation</string><string>"
-		prefix, _, ok := strings.Cut(artifact.contents, field+placeholder+"</string>")
+		prefix, _, ok := strings.Cut(artifact.contents, field+noGeneration+"</string>")
 		if !ok || len(data) != len(artifact.contents) {
 			return unowned
 		}
 		start := len(prefix) + len(field)
-		cfg.Generation = string(data[start : start+len(placeholder)])
-		if cfg.Generation == placeholder || !discoveryGeneration.MatchString(cfg.Generation) ||
+		cfg.Generation = string(data[start : start+len(noGeneration)])
+		if cfg.Generation == noGeneration || !discoveryGeneration.MatchString(cfg.Generation) ||
 			launchdFiles(s.dir, cfg)[0].contents != string(data) {
 			return unowned
 		}
 		generation, found = cfg.Generation, true
 		return nil
-	})
+	}()
 	return generation, found, err
 }
 
@@ -235,6 +245,13 @@ func (s *Scheduler) install(ctx context.Context) error {
 	if before.timer == active && before.worker != unresolved && len(existing) == len(s.files) {
 		return nil
 	}
+	if s.platform == "darwin" && before.timer == active && len(existing) == 0 {
+		// The running job lost its definition. Replace it.
+		if err := s.stop(ctx, existing, false); err != nil {
+			return err
+		}
+		before.timer = inactive
+	}
 	if before.timer != active && !stopped(before.timer) {
 		return errors.New("cleanup timer is changing state; retry installation")
 	}
@@ -284,12 +301,13 @@ func (s *Scheduler) install(ctx context.Context) error {
 	return err
 }
 
-// Verify checks the exact owned files and active job in the user manager.
+// Verify checks the exact owned files and active job in the user manager. It
+// takes no lock, so a slow manager cannot make another change fail as busy.
 func (s *Scheduler) Verify(ctx context.Context) error {
 	if err := s.checkExecutable(); err != nil {
 		return err
 	}
-	return s.withDirectory(ctx, false, func() error { return errIncomplete }, func() error { return s.verify(ctx) })
+	return s.verify(ctx)
 }
 
 func (s *Scheduler) verify(ctx context.Context) error {
@@ -337,7 +355,7 @@ func (s *Scheduler) VerifyRemoval(ctx context.Context) error {
 func (s *Scheduler) Remove(ctx context.Context) error {
 	confirmMissing := func() error {
 		if s.confirmRemoval {
-			if _, err := s.inspect(ctx, nil); err != nil {
+			if err := s.stop(ctx, nil, true); err != nil {
 				return fmt.Errorf("cannot confirm removal of cleanup job %q; check the user service manager and retry disable: %w", s.label, err)
 			}
 		}
@@ -360,6 +378,36 @@ func (s *Scheduler) Remove(ctx context.Context) error {
 		return s.reload(ctx)
 	})
 }
+
+// Unregister deletes the owned definition but leaves the loaded job, so the
+// job itself can call it. Bootout then ends that job.
+func (s *Scheduler) Unregister(ctx context.Context) error {
+	missing := func() error {
+		_, err := s.inspect(ctx, nil)
+		return err
+	}
+	return s.withDirectory(ctx, false, missing, func() error {
+		present, err := s.checkFiles()
+		if err != nil {
+			return err
+		}
+		if s.platform == "darwin" {
+			_, err = s.inspect(ctx, present)
+		} else {
+			err = s.stop(ctx, present, false)
+		}
+		if err != nil {
+			return err
+		}
+		if err := removeArtifacts(s.files); err != nil {
+			return err
+		}
+		return s.reload(ctx)
+	})
+}
+
+// Bootout stops a job that Unregister left without a definition.
+func (s *Scheduler) Bootout(ctx context.Context) error { return s.stop(ctx, nil, false) }
 
 func (s *Scheduler) checkExecutable() error {
 	info, err := os.Lstat(s.binary)

@@ -27,10 +27,12 @@ class NativeCoordinationTests(unittest.TestCase):
                     ("Audit our CI and recommend improvements", "references/audit.md"),
                     ("Implement both independent tickets", "references/batch.md"),
                     ("Reproduce the bug with a failing test, then fix it", "references/test-first.md"),
+                    ("Draw the order retry flow", "references/assignments.md"),
                 ):
                     with self.subTest(request=request):
                         self.assertRegex(first_step, rf"(?m)^- “{re.escape(request)}”.*"
                                                      rf"\]\({re.escape(route)}\)$")
+                self.assertIn(f"[`{build.native(client, 'diagram_writer')}`, no plan]", first_step)
                 self.assertRegex(first_step, r"(?m)^.*Plan, review, status and explicit no-write requests "
                                              r"stay read-only.*before.*implementation.*$")
                 self.assertRegex(first_step, r"(?m)^.*test proposal.*unrun.*$")
@@ -361,5 +363,5 @@ class NativeCoordinationTests(unittest.TestCase):
             with self.subTest(client=client):
                 entry = self.files[f"{client}/skills/agent-crew/SKILL.md"].decode()
                 heading = entry.split("---", 2)[1]
-                for word in ("feature", "bug", "batch", "plan", "review", "interview", "audit", "TDD", "Skip"):
+                for word in ("feature", "bug", "batch", "plan", "review", "interview", "audit", "diagram", "TDD", "Skip"):
                     self.assertIn(word, heading)

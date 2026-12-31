@@ -1,5 +1,5 @@
 // The viewer uses only the MCP Apps iframe bridge. The parent may be an opaque sandbox proxy.
-function createTransport({ refresh, setOfficeStatus, showConnection }) {
+function createTransport({ setOfficeStatus, showConnection, clearOffice }) {
   const host = window.parent;
   const requests = new Map();
   let requestNumber = 0;
@@ -10,6 +10,7 @@ function createTransport({ refresh, setOfficeStatus, showConnection }) {
   let checking;
   let changing = false;
   let status = null;
+  let missedReply = false;
   let sizeObserver;
 
   function send(message) {
@@ -63,6 +64,7 @@ function createTransport({ refresh, setOfficeStatus, showConnection }) {
     if (result?.isError || !result?.structuredContent) {
       const error = new Error("Office tool failed");
       error.code = result?.structuredContent?.code;
+      error.reason = result?.structuredContent?.reason;
       throw error;
     }
     return result.structuredContent;
@@ -73,13 +75,13 @@ function createTransport({ refresh, setOfficeStatus, showConnection }) {
     setOfficeStatus(value);
   }
 
+  // These refusals follow the recording switch, so only its status explains them.
+  const statusCodes = ["disabled", "paused", "unavailable"];
+
   async function read(name, args, signal) {
     try { return await call(name, args, signal); }
     catch (error) {
-      if (error.code === "disabled" && !signal.aborted) {
-        reportStatus({ enabled: false });
-        checkStatus();
-      }
+      if (statusCodes.includes(error.code) && !signal.aborted) checkStatus();
       throw error;
     }
   }
@@ -115,16 +117,22 @@ function createTransport({ refresh, setOfficeStatus, showConnection }) {
     clearTimeout(statusTimer);
     const controller = new AbortController();
     checking = controller;
-    const timeout = setTimeout(() => controller.abort(), 3200);
+    const timeout = setTimeout(() => controller.abort(), 8000);
     try {
       if (!initialized) await initialize(controller.signal);
       const value = await call("office_status", {}, controller.signal);
       if (checking === controller && !document.hidden) {
         if (typeof value.enabled !== "boolean") throw new Error("Office status unavailable");
+        missedReply = false;
         reportStatus(value);
       }
     } catch {
-      if (checking === controller && !document.hidden) reportStatus(null);
+      if (checking === controller && !document.hidden) {
+        // One missing reply can be a slow one. It says nothing about the switch.
+        const slow = controller.signal.aborted && !missedReply;
+        missedReply = controller.signal.aborted;
+        if (!slow || !status) reportStatus(null);
+      }
     } finally {
       clearTimeout(timeout);
       if (checking === controller) {
@@ -138,7 +146,6 @@ function createTransport({ refresh, setOfficeStatus, showConnection }) {
     clearTimeout(statusTimer);
     checking?.abort();
     checking = null;
-    reportStatus(null);
   }
 
   function close() {
@@ -146,21 +153,23 @@ function createTransport({ refresh, setOfficeStatus, showConnection }) {
     sizeObserver?.disconnect();
     window.removeEventListener("message", receive);
     suspend();
+    reportStatus(null);
+    clearOffice();
   }
 
   async function changeOffice(name, args, verify) {
     changing = true;
     suspend();
+    // The change can delete what the office shows, whatever its reply says.
+    reportStatus(null);
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 6500);
-    let observedStatus;
     try {
-      observedStatus = verify(await call(name, args, controller.signal));
+      verify(await call(name, args, controller.signal));
     } finally {
       clearTimeout(timeout);
       changing = false;
-      if (observedStatus && !closed && !document.hidden) reportStatus(observedStatus);
-      checkStatus();
+      await checkStatus();
     }
   }
 
@@ -177,7 +186,7 @@ function createTransport({ refresh, setOfficeStatus, showConnection }) {
     },
     resume: checkStatus,
     suspend,
-    available: () => initialized && !closed && status?.enabled === true && !changing,
+    available: () => initialized && !closed && status?.recording === "on",
     async sessions(signal, cursor, selected) {
       const args = {};
       if (cursor) args.cursor = cursor;
@@ -200,7 +209,6 @@ function createTransport({ refresh, setOfficeStatus, showConnection }) {
         if (typeof value.enabled !== "boolean" || typeof value.cleanupConfirmed !== "boolean") {
           throw new Error("Office cleanup status unavailable");
         }
-        return value;
       });
     },
   };

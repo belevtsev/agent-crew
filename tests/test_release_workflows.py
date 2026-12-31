@@ -408,11 +408,11 @@ class PublicationTests(unittest.TestCase):
                 release["assets"].append(dict(name=name, state="uploaded", digest="sha256:" + self.env[key]))
         self.candidate["body"] = "Previous release {PREVIOUS} {PREVIOUS_SCRIPT} {PREVIOUS_ARCHIVE}".format(**self.env)
 
-    def publish(self, latest, *, published=None):
+    def publish(self, latest, *, published=None, new=False):
         if published is None:
             published = dict(self.candidate, draft=False, immutable=True)
         env = {**self.env, "CANDIDATE": json.dumps(self.candidate), "LATEST": json.dumps(latest),
-               "PUBLISHED": json.dumps(published)}
+               "PUBLISHED": json.dumps(published), "NEW": str(int(new))}
         substitute = r'''
 sha256sum() { shasum -a 256 "$@"; }
 sleep() { :; }
@@ -429,7 +429,12 @@ gh() {
         *'/actions/workflows/ci.yml/runs?'*)
             jq -nc --arg sha "$GITHUB_SHA" '{workflow_runs:[{head_sha:$sha,status:"completed",conclusion:"success"}]}' ;;
         *'/git/matching-refs/tags/'*) jq -nc --arg ref "refs/tags/$VERSION" '[{ref:$ref}]' ;;
-        '--paginate repos/belevtsev/agent-crew/releases') jq -nc --argjson c "$CANDIDATE" '[$c]' ;;
+        '--paginate repos/belevtsev/agent-crew/releases')
+            if [ "$NEW" = 1 ] && [ ! -e created ]; then echo '[]'
+            else jq -nc --argjson c "$CANDIDATE" '[$c]'; fi ;;
+        "--method POST repos/belevtsev/agent-crew/releases -f tag_name=$VERSION "*' -F body=@notes.md '*)
+            printf '%s\n' "$(<notes.md)" >created
+            echo "$CANDIDATE" ;;
         'repos/belevtsev/agent-crew/releases/42') echo "$CANDIDATE" ;;
         'repos/belevtsev/agent-crew/releases/latest')
             if [ -e promoted ]; then echo "$PUBLISHED"; else echo "$LATEST"; fi ;;
@@ -437,7 +442,7 @@ gh() {
     esac
 }
 '''
-        for name in ("calls", "promoted"):
+        for name in ("calls", "promoted", "created"):
             (self.root / name).unlink(missing_ok=True)
         step = next(step for step in workflow("release")["jobs"]["publish"]["steps"] if "run" in step)
         result = subprocess.run(["/bin/bash", "-c", substitute + step["run"]], env=env, cwd=self.root,
@@ -445,6 +450,24 @@ gh() {
         calls = (self.root / "calls").read_text().splitlines()
         writes = [call for call in calls if call.startswith(("--method ", "upload"))]
         return result, calls, writes
+
+    def test_new_release_notes_tell_users_how_to_replace_retired_skills(self):
+        result, _, writes = self.publish(self.previous, new=True)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual(len(writes), 2)
+        notes = (self.root / "created").read_text()
+        _, heading, upgrade = notes.partition("\n## Upgrading from v2.3.0 or earlier\n")
+        self.assertTrue(heading, notes)
+        for name in ("coding-team", "coding-teams", "team-audit", "archify", "test-first", "clarify"):
+            self.assertIn(f"`{name}`", upgrade)
+        # Keep this equal to the line under "Use the team by default" in the installation guide.
+        self.assertIn("\n```markdown\nIn the main session, use the Agent Crew skill for any change to behavior. "
+                      "Specialists follow their assignment and do not start it again.\n```\n", upgrade)
+        self.assertIn("\nAgent Crew can now start by itself for an audit or a requirements interview. "
+                      "Before, `team-audit` and `clarify` ran only when you asked for them.\n", upgrade)
+        # A later attempt reads the predecessor from exactly this line.
+        self.assertEqual([line for line in notes.splitlines() if line.startswith("Previous release ")],
+                         [self.candidate["body"]])
 
     def test_predecessor_with_another_archive_name_blocks_promotion(self):
         self.previous["assets"][1]["name"] = "other.tar.gz"

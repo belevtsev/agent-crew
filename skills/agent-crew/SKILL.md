@@ -1,18 +1,19 @@
 ---
 name: agent-crew
-description: Coordinate features, bug fixes, multi-story batches, plans, reviews, requirements interviews, audits and TDD. Skip for unrelated questions.
+description: Coordinate features, bug fixes, story batches, plans, reviews, requirements interviews, audits, diagrams and TDD. Skip unrelated questions.
 ---
 
 # Agent Crew
 
 Infer intent. Plan, review, status and explicit no-write requests stay read-only and take precedence before implementation. Plan and implement on request.
 
-- “Help me settle the acceptance criteria” → [read-only interview](references/clarify.md)
-- “Audit our CI and recommend improvements” → [read-only audit](references/audit.md)
+- “Help me settle the acceptance criteria” → [interview](references/clarify.md)
+- “Audit our CI and recommend improvements” → [audit](references/audit.md)
 - “Implement both independent tickets” → [batch](references/batch.md)
-- “Reproduce the bug with a failing test, then fix it” → [focused test-first work](references/test-first.md)
+- “Reproduce the bug with a failing test, then fix it” → [test-first](references/test-first.md)
+- “Draw the order retry flow” → [`diagram_writer`, no plan](references/assignments.md)
 
-Batch stories or repositories, even with dependencies. Single changes with substeps use the steps below. For status, report from evidence and stop. Keep test proposals read-only and mark them unrun. Use guides here and never invoke another Agent Crew skill.
+Batch stories or repositories, even with dependencies. Single changes with substeps use these steps. For status, report from evidence and stop. Keep test proposals read-only and mark them unrun. Use guides and never invoke another Agent Crew skill.
 
 Use [review policy](references/review-policy.md) first and [routing](references/skill-routing.md) for each affected directory and stage. [Dispatch native subagents](references/assignments.md). Share six open slots or the client's lower limit. Freeze and check identity read-only. Delegate all patch writing, candidate edits, implementation checks and fixes.
 
@@ -20,7 +21,7 @@ Use [review policy](references/review-policy.md) first and [routing](references/
 
 Only bounded read-only intake (`lookup`, `context_explorer`, `jira`, `github`) may precede stating observable criteria. Read affected code and any requirements brief. For outcome, shared contract or authorization decisions, ask, name your default and wait. If no one can answer, use only a reversible default and disclose it. Hold unresolved contracts or permissions.
 
-Standalone reviews honor supplied scope and choices. For materially different scopes plausible from the PR or diff, ask one question with 2–3 tailored options, recommended first, and wait. If no one can answer, use the recommended scope and disclose it. State scope and criteria before dispatch.
+Standalone reviews honor supplied scope and choices. If the PR or diff allows materially different scopes, ask one question with 2–3 tailored options, recommended first, and wait. If no one can answer, use the recommended scope and disclose it. State scope and criteria before dispatch.
 
 ## 2. Plan
 
@@ -30,7 +31,7 @@ Before edits [check baseline](references/review.md). For Simple edits, skip the 
 
 ## 3. Implement
 
-Follow policy ownership. Use [test-first](references/test-first.md) for behavior changes and `debugger` for unexplained failures. Assign docs to `docs_writer` and requested diagrams to `diagram_writer` before freeze.
+Follow policy ownership. Use [test-first](references/test-first.md) for behavior changes and `debugger` for unexplained failures. Assign docs and requested diagrams before freeze.
 
 ## 4. Verify
 

@@ -29,10 +29,10 @@ PLAN_TOOL = {
     "codex": "mcp__agent_crew__plan",
     "claude": "mcp__plugin_agent-crew_agent_crew__plan",
 }
-COMMON_HOOKS = ("SessionStart", "SessionEnd", "UserPromptSubmit", "PreToolUse", "PostToolUse",
-                "SubagentStart", "SubagentStop", "Stop")
+COMMON_HOOKS = ("SessionStart", "SessionEnd", "PreToolUse", "PostToolUse", "SubagentStart",
+                "SubagentStop", "Stop")
 HOOKS = {
-    "codex": (*COMMON_HOOKS, "Interrupt", "PostModelRequest"),
+    "codex": (*COMMON_HOOKS, "PostModelRequest"),
     "claude": (*COMMON_HOOKS, "PostToolUseFailure"),
 }
 NATIVE_ONLY_ROLE = "jira_writer"
@@ -55,14 +55,19 @@ CODEX_DISPATCH = """Use Codex `spawn_agent`. Prefer the exact named native role 
 the handoff with `fork_turns="none"`. Omit `model` and `reasoning_effort` to use the
 role's native settings. Confirm the tools and settings required for the assignment.
 
-If the named native role is unavailable, use the packaged instructions for eligible
-roles at `roles/<canonical_role>.md` beside this reference. Use `agent_type="default"`
-and `fork_turns="none"` and omit model and effort overrides. Start the message with the exact line
-`Agent Crew role: <canonical_role>`, replacing the placeholder with the canonical
-role ID. Then include the entire packaged role instructions and the scoped handoff.
+If the named native role is unavailable, use the built-in agent for eligible roles. Pass
+`fork_turns="none"`, the role's `model` and `reasoning_effort` from the [role table](roles.tsv)
+and, if the tool offers them, `agent_type="default"` and
+`task_name="agent_crew_<canonical_role>__<label>"`. Use a new label of 1–40 lowercase
+letters, digits or underscores each time. Start the message with the exact line
+`Agent Crew role: <canonical_role>`. Replace each placeholder with the canonical role ID.
+Then give the absolute path of `roles/<canonical_role>.md` beside this reference, to be read
+in full before any work, and the scoped handoff. Paste the full text only if the agent cannot
+read the file. If the client refuses or lacks the model or effort setting, hold `architect`,
+`reviewer` and `risk_reviewer` until the user approves the settings that would apply.
 Tell the user which assignment used the built-in fallback. Report its actual model and effort
-when confirmed by the client and mark unknown values as unavailable. The role table
-lists native settings. Keep the permissions and action limits in the role and handoff.
+when confirmed by the client and mark unknown values as unavailable.
+Keep the permissions and action limits in the role and handoff.
 Hold the assignment if the built-in agent cannot meet a required boundary. For
 `jira_writer`, hold when the named role is unavailable because the assignment requires
 shell, apps and plugins to be disabled.
@@ -92,7 +97,8 @@ def add_enrollment(contents: bytes, client: str) -> bytes:
     )
     plan = (
         "\nOnly the top-level Coordinator publishes an actual workflow plan. "
-        "After `begin` succeeds with an `agent-crew:enrollment-accepted:v1:` receipt, "
+        "After `begin` returns an `agent-crew:enrollment-accepted:v1:` receipt "
+        "or says this session is already recorded, "
         "publish the first snapshot as soon as a plan is available, including when it is created after enrollment. "
         f"Use `{PLAN_TOOL[client]}` if available. "
         "Send only `revision`, a positive, increasing safe integer for the enrolled thread, "
@@ -100,7 +106,8 @@ def add_enrollment(contents: bytes, client: str) -> bytes:
         "Each step has a single-line `title` of at most 80 Unicode characters and a `status` "
         "of `pending`, `in_progress`, `completed`, `blocked`, or `skipped`. "
         "Write short titles without commands, excerpts, or private details. "
-        "Use the receipt only to recognize accepted enrollment. "
+        "Use the receipt or reported revision only to recognize enrollment. "
+        "Always send a revision higher than the last accepted one. "
         "Send the complete snapshot again on step status changes, other meaningful changes and completion. "
         "Skip publishing in delegated agents, when recording is disabled, after failed enrollment, "
         "or when there is no plan or the plan cannot fit safely. "
@@ -150,6 +157,16 @@ def package_codex_routing(files: dict[str, bytes], payload: dict[str, bytes]) ->
         "unavailable. Preserve the policy's role and separation requirements when using fallback. Hold native model "
         "or effort substitutions until rerun as configured or granted specific user approval.",
     )
+    replace_text(
+        files, f"{references}/review-policy.md", "Hold if the required writer is unavailable.",
+        "If the required writer is unavailable, apply the [assignment rules](assignments.md) "
+        "and hold only when they require it.",
+    )
+    replace_text(
+        files, f"{references}/findings.md", "Hold the affected repair when its required writer is unavailable.",
+        "If the required writer is unavailable, apply the [assignment rules](assignments.md) "
+        "and hold the affected repair only when they require it.",
+    )
 
 
 def package_client(files: dict[str, bytes], client: str, binary: bytes) -> None:
@@ -168,7 +185,7 @@ def package_client(files: dict[str, bytes], client: str, binary: bytes) -> None:
     command = f'"{plugin_root}/bin/crew" hook --client {client}'
     hooks = {"hooks": {}}
     for event in HOOKS[client]:
-        timeout = 3 if client == "codex" and event in {"Interrupt", "SessionEnd"} else 5
+        timeout = 3 if client == "codex" and event == "SessionEnd" else 5
         hooks["hooks"][event] = [{"hooks": [{"type": "command", "command": command, "timeout": timeout}]}]
     if client == "claude":
         hooks["modules"] = ["./register.js"]

@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"cmp"
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"image"
@@ -17,9 +19,11 @@ import (
 )
 
 type Frame struct {
-	Text string     `json:"text"`
-	PNG  []byte     `json:"png"`
-	Plan *planFrame `json:"plan,omitempty"`
+	// Notice says which recording is shown if it is not the current session.
+	Notice string     `json:"notice,omitempty"`
+	Text   string     `json:"text"`
+	PNG    []byte     `json:"png"`
+	Plan   *planFrame `json:"plan,omitempty"`
 }
 
 type planFrame struct {
@@ -32,28 +36,55 @@ type planFrame struct {
 	completed int
 }
 
-// BuildFrame renders the newest Claude recording using labels and activity
-// metadata. Session and actor identifiers stay internal.
-func BuildFrame(ctx context.Context, reader recording.Reader) (Frame, error) {
+// BuildFrame renders the current Claude recording, or else the newest one, using
+// labels and activity metadata. Session and actor identifiers stay internal.
+// The token identifies what is shown. The frame is nil if it was already seen.
+func BuildFrame(ctx context.Context, reader recording.Reader, current, seen string) (*Frame, string, error) {
 	sessions, err := reader.List(ctx)
 	if err != nil {
-		return Frame{}, err
+		return nil, "", err
 	}
-	var view recording.View
+	var candidates []recording.Summary
 	for _, session := range sessions {
 		if session.Client != recording.Claude {
 			continue
 		}
-		view, err = reader.Read(ctx, session.ID, nil)
-		if err != nil && !errors.Is(err, recording.ErrNotFound) {
-			return Frame{}, err
+		if session.ID == current {
+			candidates = slices.Insert(candidates, 0, session)
+		} else {
+			candidates = append(candidates, session)
 		}
-		if err == nil && view.Session.Client == recording.Claude {
-			break
-		}
-		view = recording.View{}
 	}
-	return renderOffice(view)
+	for _, session := range append(candidates, recording.Summary{}) {
+		token := viewToken(session, current)
+		if token == seen {
+			return nil, token, nil
+		}
+		var view recording.View
+		if session.ID != "" {
+			view, err = reader.Read(ctx, session.ID, nil)
+			if errors.Is(err, recording.ErrNotFound) {
+				continue
+			}
+			if err != nil {
+				return nil, "", err
+			}
+		}
+		frame, err := renderOffice(view)
+		if err != nil {
+			return nil, "", err
+		}
+		if session.ID != "" && session.ID != current {
+			frame.Notice = "Showing the recording started " + session.StartedAt.Local().Format("Jan 2, 15:04") + "."
+		}
+		return &frame, token, nil
+	}
+	return nil, "", recording.ErrNotFound
+}
+
+func viewToken(session recording.Summary, current string) string {
+	sum := sha256.Sum256(fmt.Appendf(nil, "%s %d %t %t", session.ID, session.Through, session.Ended, session.ID == current))
+	return hex.EncodeToString(sum[:8])
 }
 
 var roleLabels = map[string]string{
@@ -113,7 +144,7 @@ func summarizeOfficeActivity(activity []recording.Activity, workers []officeWork
 		kind := recording.Kind(item.Kind)
 		if kind == recording.SessionEnd || kind == recording.Resume {
 			clear(result.own)
-		} else if item.Actor != "" && eligible[item.Actor] && kind != recording.ModelUsage {
+		} else if item.Actor != "" && eligible[item.Actor] && !item.Hidden() {
 			result.own[item.Actor] = item
 		}
 		if !eligible[item.Actor] || !eligible[item.Target] {
@@ -135,6 +166,9 @@ func summarizeOfficeActivity(activity []recording.Activity, workers []officeWork
 			result.last[item.Target] = "Handoff received"
 		case recording.Dispatch:
 			result.last[item.Target] = "Assignment received"
+		case recording.Interrupted:
+			result.last[item.Actor] = "Interrupt sent"
+			result.last[item.Target] = "Interrupt received"
 		}
 	}
 	return result
@@ -252,9 +286,10 @@ func renderOffice(view recording.View) (Frame, error) {
 				return Frame{}, errors.New("cannot load an Agent Crew office character")
 			}
 			ink := shade(0xa3e9f3)
-			if worker.Status == replay.Completed {
+			switch worker.Status {
+			case replay.Completed:
 				ink = shade(0x9ee6c7)
-			} else if worker.Status == replay.Stopped {
+			case replay.Stopped, replay.Interrupted, replay.EndNotObserved:
 				ink = shade(0xcdd7ed)
 			}
 			if err := paintStation(room, card.seat, sprite, title, status, ink); err != nil {
@@ -354,6 +389,10 @@ func statusLabel(status replay.Status) string {
 		return "Stopped"
 	case replay.Completed:
 		return "Completed"
+	case replay.Interrupted:
+		return "Interrupted"
+	case replay.EndNotObserved:
+		return "End not observed"
 	default:
 		return ""
 	}
@@ -373,12 +412,12 @@ func actionLabel(kind recording.Kind, activity recording.Activity) string {
 		return "Assignment dispatched"
 	case recording.Handoff:
 		return "Handoff recorded"
+	case recording.Interrupted:
+		return "Agent interrupted"
 	case recording.TurnEnd:
 		return "Turn ended"
 	case recording.SessionEnd:
 		return "Session ended"
-	case recording.Compact:
-		return "Session compacted"
 	case recording.Tool:
 		label := "Tool"
 		switch activity.Tool {

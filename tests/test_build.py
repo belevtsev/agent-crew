@@ -895,6 +895,23 @@ class BundleTests(unittest.TestCase):
         self.assertIn("symlinked home directory", guide)
         self.assertIn("An older installer can downgrade", guide)
 
+    def test_visualizer_docs_give_the_command_that_turns_recording_off_without_the_plugin(self):
+        label = "com.belevtsev.agent-crew.office.<client>"
+        command = ('"$HOME/.local/state/agent-crew-office/<client>/crew" disable --client <client> '
+                   "--delete-recordings")
+        for path in ("docs/install.md", "docs/visualizer.md"):
+            guide = build.read(build.ROOT / path)
+            with self.subTest(path=path):
+                self.assertIn(command, guide)
+                self.assertIn(f"launchctl bootout gui/$(id -u)/{label}", guide)
+
+    def test_install_guide_repeats_the_claude_rollback_until_nothing_is_managed(self):
+        guide = build.read(build.ROOT / "docs/install.md")
+        switch = guide.split("### Register the marketplace and install the plugin\n", 1)[1]
+        switch = " ".join(switch.split("\n```", 1)[0].split())
+        self.assertIn('until the installer reports "There is no managed claude installation to roll back"', switch)
+        self.assertIn("`--replace`", switch)
+
     def test_project_mit_notice_distinguishes_the_v1_1_0_artifacts(self):
         readme = build.read(build.ROOT / "README.md")
         notice = readme.split("## License\n", 1)[1]

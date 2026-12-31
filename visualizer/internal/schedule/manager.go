@@ -7,6 +7,8 @@ import (
 	"errors"
 	"fmt"
 	"path/filepath"
+	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 )
@@ -100,12 +102,24 @@ func (s *Scheduler) inspectLaunchd(ctx context.Context, present map[string]bool)
 		}
 		return "", err
 	}
-	path := s.files[0].path
-	if present[path] && matchesLaunchdJob(out, service, path, s.binary, s.cleanupArgs) {
+	path, args := s.files[0].path, s.cleanupArgs
+	if !present[path] {
+		// Without its definition a job is ours when everything but the
+		// generation matches.
+		args = slices.Clone(args)
+		if loaded := loadedGeneration.FindStringSubmatch(out); loaded != nil && loaded[1] != noGeneration {
+			args[len(args)-1] = loaded[1]
+		}
+	}
+	if matchesLaunchdJob(out, service, path, s.binary, args) {
 		return active, nil
 	}
-	return "", fmt.Errorf("cannot verify ownership of launchd job %s", service)
+	return "", fmt.Errorf("%w: cannot verify ownership of launchd job %s", ErrUnverified, service)
 }
+
+const noGeneration = "00000000000000000000000000000000"
+
+var loadedGeneration = regexp.MustCompile(`\n\t\t--generation\n\t\t([0-9a-f]{32})\n`)
 
 // launchctl print is a diagnostic format. Accept only exact top-level evidence
 // from the requested job, with tab-indented verbatim arguments.
@@ -207,7 +221,7 @@ func (s *Scheduler) inspectUnit(ctx context.Context, path string, present map[st
 		return "", err
 	}
 	if load != "loaded" || !present[path] || fragment != path || properties["DropInPaths"] != "" {
-		return "", fmt.Errorf("cannot verify ownership of systemd user unit %s", name)
+		return "", fmt.Errorf("%w: cannot verify ownership of systemd user unit %s", ErrUnverified, name)
 	}
 	switch state {
 	case active, inactive, "activating", "deactivating", "reloading", "failed", "maintenance", "refreshing":

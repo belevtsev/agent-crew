@@ -27,8 +27,12 @@ type fakeJob struct {
 	job           schedule.Config
 	install       error
 	remove        error
+	verify        error
 	beforeInstall func()
 	beforeRemove  func()
+	onUnregister  func() error
+	onBootout     func() error
+	calls         []string
 }
 
 func (f *fakeJob) factory(cfg schedule.Config) (cleanupJob, error) {
@@ -37,13 +41,36 @@ func (f *fakeJob) factory(cfg schedule.Config) (cleanupJob, error) {
 	return f, nil
 }
 
+func (f *fakeJob) Verify(context.Context) error {
+	f.calls = append(f.calls, "verify")
+	return f.verify
+}
+
+func (f *fakeJob) Unregister(context.Context) error {
+	f.calls = append(f.calls, "unregister")
+	if f.onUnregister != nil {
+		return f.onUnregister()
+	}
+	return nil
+}
+
+func (f *fakeJob) Bootout(ctx context.Context) error {
+	f.calls = append(f.calls, "bootout")
+	if f.onBootout != nil {
+		return errors.Join(ctx.Err(), f.onBootout())
+	}
+	return ctx.Err()
+}
+
 func (f *fakeJob) Install(context.Context) error {
+	f.calls = append(f.calls, "install")
 	if f.beforeInstall != nil {
 		f.beforeInstall()
 	}
 	return f.install
 }
 func (f *fakeJob) Remove(context.Context) error {
+	f.calls = append(f.calls, "remove")
 	if f.beforeRemove != nil {
 		f.beforeRemove()
 	}
@@ -82,8 +109,55 @@ func (f *officeFixture) service(t *testing.T, client recording.Client, cache str
 	if err != nil {
 		t.Fatal(err)
 	}
+	config := f.plugin(t, client)
+	svc.accountHome = func() (string, error) { return f.home, nil }
+	svc.install = func() (install, error) { return installAt(client, config) }
 	root := filepath.Join(f.home, ".local", "state", "agent-crew-office", string(client))
 	return svc, root
+}
+
+// plugin leaves the evidence of an installed plugin and returns the client's
+// configuration folder.
+func (f *officeFixture) plugin(t *testing.T, client recording.Client) string {
+	t.Helper()
+	config := filepath.Join(f.home, "."+string(client))
+	var err error
+	if client == recording.Codex {
+		err = os.MkdirAll(filepath.Join(config, "plugins", "cache", "agent-crew", "agent-crew", "2.3.0", "bin"), 0o700)
+	} else if _, missing := os.Stat(filepath.Join(config, "plugins", "installed_plugins.json")); missing != nil {
+		claudeRecord(t, config, claudeInstall{"user", "2026-12-31T09:18:09.182Z"})
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	return config
+}
+
+// claudeRecord writes the file in the layout of Claude Code 2.1.358.
+func claudeRecord(t *testing.T, config string, entries ...claudeInstall) {
+	t.Helper()
+	plugins := map[string]any{}
+	if len(entries) != 0 {
+		var listed []map[string]any
+		for _, entry := range entries {
+			listed = append(listed, map[string]any{
+				"scope": entry.Scope, "installPath": config + "/plugins/cache/agent-crew/agent-crew/2.3.0", "version": "2.3.0",
+				"installedAt": entry.InstalledAt, "lastUpdated": entry.InstalledAt,
+				"entryDeclarations": map[string]any{"strict": true, "relativeSource": "./plugins/claude"},
+			})
+		}
+		plugins["agent-crew@agent-crew"] = listed
+	}
+	raw, err := json.MarshalIndent(map[string]any{"version": 2, "plugins": plugins}, "", "  ")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(config, "plugins"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(config, "plugins", "installed_plugins.json"), raw, 0o600); err != nil {
+		t.Fatal(err)
+	}
 }
 
 func startup(session, source string) map[string]any {
@@ -1108,6 +1182,7 @@ type orphanTestManager struct {
 	jobs            []schedule.Config
 	calls, bootouts int
 	loseRemoval     bool
+	failBootout     bool
 	beforeBootstrap func()
 }
 
@@ -1152,6 +1227,9 @@ func (m *orphanTestManager) factory(cfg schedule.Config) (cleanupJob, error) {
 			m.loadedConfig[cfg.Label] = cfg
 			return "", nil
 		case "bootout":
+			if m.failBootout {
+				return "", errors.New("bootout failed")
+			}
 			m.bootouts++
 			m.loaded[cfg.Label] = false
 			return "", nil
@@ -1246,12 +1324,8 @@ func TestOfficeOrphanCleanupAfterClientFolderLoss(t *testing.T) {
 
 			manager.loaded[old.Label] = true
 			bootouts := manager.bootouts
-			if status, err := svc.RetryCleanup(f.ctx); err == nil || status.CleanupConfirmed || manager.bootouts != bootouts {
-				t.Errorf("manager-only registration was treated as owned: %+v %v", status, err)
-			}
-			manager.loaded[old.Label] = false
-			if status, err := svc.RetryCleanup(f.ctx); err != nil || !status.CleanupConfirmed {
-				t.Errorf("confirmed absence could not finish cleanup: %+v %v", status, err)
+			if status, err := svc.RetryCleanup(f.ctx); err != nil || !status.CleanupConfirmed || manager.bootouts != bootouts+1 || manager.loaded[old.Label] {
+				t.Errorf("matching registration without a definition was not removed: %+v %v", status, err)
 			}
 			if status, err := other.Status(f.ctx); err != nil || !status.Enabled || !manager.loaded[otherJob.Label] {
 				t.Errorf("other client was affected: %+v %v", status, err)

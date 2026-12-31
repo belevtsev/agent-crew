@@ -41,7 +41,6 @@ func TestNativeOfficePlanRequiresSuccessfulRootToolProof(t *testing.T) {
 				name, event string
 				edit        func(map[string]any)
 			}{
-				{"PreToolUse", "PreToolUse", func(map[string]any) {}},
 				{"failure", "PostToolUseFailure", func(map[string]any) {}},
 				{"child", "PostToolUse", func(f map[string]any) { f["agent_id"] = "fixture-child" }},
 				{"parent provenance", "PostToolUse", func(f map[string]any) { f["parent_tool_use_id"] = "fixture-parent" }},

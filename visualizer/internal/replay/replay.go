@@ -15,6 +15,8 @@ const (
 	AgentStopped
 	AgentCompleted
 	AgentLinked // Records the observed child and any explicit parent.
+	AgentInterrupted
+	AgentActive // Work was observed without its own start.
 )
 
 // Event describes one observation. Its ID is stable within a log. A repeated
@@ -33,8 +35,10 @@ type Status uint8
 const (
 	Started   Status = iota + 1
 	Stopped          // A turn stopped. The agent may resume or complete.
-	Completed        // An explicit completion was observed.
+	Completed        // An explicit completion was observed. The agent may resume.
 	Conflicting
+	Interrupted    // The caller stopped the agent before it finished.
+	EndNotObserved // The session ended while the agent was still started.
 )
 
 // Agent describes the available lifecycle evidence for an observed agent.
@@ -222,6 +226,14 @@ func (r *reduction) apply(event Event) {
 		status = Stopped
 	case AgentCompleted:
 		status = Completed
+	case AgentInterrupted:
+		// Only an agent that is still running can be interrupted.
+		if agent := r.agents[event.AgentID]; agent != nil && agent.Status == Started {
+			agent.Status = Interrupted
+		}
+		return
+	case AgentActive:
+		status = Started
 	case AgentLinked:
 		// A link can establish identity and parent metadata before any lifecycle observation.
 	default:
@@ -258,20 +270,14 @@ func (r *reduction) apply(event Event) {
 	if status == 0 {
 		return
 	}
-	if status == Started {
+	if event.Kind == AgentStarted {
 		agent.StartObserved = true
 	}
-	switch agent.Status {
-	case Conflicting:
+	// Completion includes the stop of the same run, in either order.
+	if status == Stopped && agent.Status == Completed {
 		return
-	case Completed:
-		if status != agent.Status {
-			agent.Status = Conflicting
-			r.report(ConflictingStatus, event)
-		}
-	default:
-		agent.Status = status
 	}
+	agent.Status = status
 }
 
 func (r *reduction) snapshot() Snapshot {

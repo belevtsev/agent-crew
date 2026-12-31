@@ -358,10 +358,22 @@ class WorkflowTests(unittest.TestCase):
             self.assertIn(step.get("if"), ("matrix.part == 'rest'",
                                            f"steps.{self.step['id']}.outputs.real_plugin_build == 'true'"))
         module, = [step for step in steps if step.get("name") == "Check the visualizer Go module"]
-        self.assertEqual(module["if"], "matrix.part == 'rest'")
-        self.assertEqual(module["env"], {"GOTOOLCHAIN": "local"})
+        # Absent for a documentation-only pull request, and set only in the rest part.
+        self.assertEqual(module["if"], f"steps.{self.step['id']}.outputs.real_plugin_build == 'true'")
+        self.assertGreater(steps.index(module), steps.index(self.step))
+        # A missing Node.js must fail the UI script tests here instead of skipping them.
+        self.assertEqual(module["env"], {"GOTOOLCHAIN": "local", "AGENT_CREW_REQUIRE_NODE": "1"})
+        node, = [step for step in steps if step.get("uses", "").startswith("actions/setup-node@")]
+        self.assertNotIn("if", node)
+        self.assertLess(steps.index(node), steps.index(module))
         for command in ("go -C visualizer vet ./...", "go -C visualizer test -race -count=1 ./..."):
             self.assertIn(command, module["run"].splitlines())
+
+    def test_go_module_requires_the_version_that_ci_installs(self):
+        setup, = [step for step in self.job["steps"] if step.get("uses", "").startswith("actions/setup-go@")]
+        module = (ROOT / "visualizer/go.mod").read_text(encoding="utf-8")
+        self.assertEqual(re.findall(r"(?m)^go (\S+)$", module), [setup["with"]["go-version"]])
+        self.assertNotRegex(module, r"(?m)^toolchain ")
 
     def test_workflow_shape_is_unchanged(self):
         self.assertEqual(self.workflow["name"], "Validate")

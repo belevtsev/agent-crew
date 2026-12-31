@@ -4,6 +4,7 @@ package office
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"os"
 	"path/filepath"
@@ -18,15 +19,14 @@ import (
 type cleanupJob interface {
 	Install(context.Context) error
 	Remove(context.Context) error
+	Verify(context.Context) error
+	Unregister(context.Context) error
+	Bootout(context.Context) error
 }
 
-// Status reports whether the client accepts new observations. When recording
-// is off, CleanupConfirmed also reports whether teardown has finished.
-type Status struct {
-	Enabled              bool `json:"enabled"`
-	CleanupConfirmed     bool `json:"cleanup_confirmed"`
-	PlanTitlesAuthorized bool `json:"plan_titles_authorized"`
-}
+// ErrPlanTitles reports that this recording was turned on without consent to
+// save plan titles.
+var ErrPlanTitles = fmt.Errorf("%w: plan titles are not allowed", recording.ErrNotEligible)
 
 type Service struct {
 	client     recording.Client
@@ -34,18 +34,26 @@ type Service struct {
 	executable func() (string, error)
 	newJob     func(schedule.Config) (cleanupJob, error)
 	now        func() time.Time
+
+	install     func() (install, error)
+	accountHome func() (string, error)
+	version     string
 }
 
 var _ recording.Reader = (*Service)(nil)
 var _ recording.PageReader = (*Service)(nil)
 
 // New always uses the per-user directory for the selected native client.
-func New(client recording.Client) (*Service, error) {
+func New(client recording.Client, version string) (*Service, error) {
 	home, err := os.UserHomeDir()
 	if err != nil {
 		return nil, errors.New("could not find the current user's home directory")
 	}
-	return newService(client, home, os.Executable, newNativeJob, time.Now)
+	s, err := newService(client, home, os.Executable, newNativeJob, time.Now)
+	if err == nil {
+		s.version = version
+	}
+	return s, err
 }
 
 func newService(client recording.Client, home string, executable func() (string, error), jobs func(schedule.Config) (cleanupJob, error), clock func() time.Time) (*Service, error) {
@@ -57,39 +65,9 @@ func newService(client recording.Client, home string, executable func() (string,
 	}
 	return &Service{
 		client: client, home: home, root: filepath.Join(home, ".local", "state", "agent-crew-office", string(client)),
-		executable: executable, newJob: jobs, now: clock,
+		executable: executable, newJob: jobs, now: clock, accountHome: accountHome,
+		install: func() (install, error) { return currentInstall(client, executable) },
 	}, nil
-}
-
-func (s *Service) Status(ctx context.Context) (Status, error) {
-	journal, err := s.journal()
-	if err != nil {
-		return Status{}, err
-	}
-	cfg, err := state.Load(ctx, s.root)
-	if errors.Is(err, state.ErrInactive) {
-		if journal.Generation != "" {
-			return Status{}, nil
-		}
-		if err := state.CheckRecordingsPurged(ctx, s.root); err != nil {
-			return Status{}, err
-		}
-		_, found, err := s.orphanedJob()
-		if err != nil {
-			return Status{}, err
-		}
-		return Status{CleanupConfirmed: !found}, nil
-	}
-	if err != nil {
-		return Status{}, err
-	}
-	if journal.Generation == "" {
-		return Status{}, state.CheckRecoverableOfficeActivation(ctx, cfg)
-	}
-	if journal.Generation != cfg.Generation || cfg.Detailed {
-		return Status{}, errors.New("could not confirm the Agent Crew recording generation")
-	}
-	return Status{Enabled: !journal.Stopping, CleanupConfirmed: !journal.Stopping, PlanTitlesAuthorized: !journal.Stopping && journal.PlanTitles}, nil
 }
 
 func (s *Service) active(ctx context.Context) (state.Config, error) {
@@ -101,10 +79,13 @@ func (s *Service) active(ctx context.Context) (state.Config, error) {
 		return state.Config{}, state.ErrInactive
 	}
 	cfg, err := state.Load(ctx, s.root)
-	if err == nil && (journal.Generation != cfg.Generation || cfg.Detailed) {
+	if err != nil {
+		return state.Config{}, err
+	}
+	if journal.Generation != cfg.Generation || cfg.Detailed || s.consent(cfg.Generation) != "" {
 		return state.Config{}, state.ErrInactive
 	}
-	return cfg, err
+	return cfg, nil
 }
 
 func (s *Service) open(ctx context.Context) (*recording.Store, error) {
@@ -226,11 +207,22 @@ func (s *Service) Read(ctx context.Context, id string, through *uint64) (recordi
 	return store.Read(ctx, id, through)
 }
 
+// RecordingID returns the recorded ID of a native Claude session. It is empty
+// unless recording is on.
+func (s *Service) RecordingID(ctx context.Context, session string) string {
+	store, err := s.open(ctx)
+	if err != nil {
+		return ""
+	}
+	defer store.Close()
+	return store.RecordingID(session)
+}
+
 // Cleanup is the native timer entry point. The root is a correlation value
 // from the job, never a way to select another directory.
 func Cleanup(ctx context.Context, root, generation string) error {
 	for _, client := range []recording.Client{recording.Codex, recording.Claude} {
-		office, err := New(client)
+		office, err := New(client, "")
 		if err != nil {
 			return err
 		}
@@ -247,7 +239,40 @@ func (s *Service) cleanup(ctx context.Context, generation string) error {
 	} else if err != nil {
 		return err
 	}
-	return recording.MaintainGenerationWithClock(ctx, s.root, generation, s.now)
+	return errors.Join(recording.MaintainGenerationWithClock(ctx, s.root, generation, s.now), s.finish(ctx, generation))
+}
+
+// finish ends this job after an interrupted deletion, or when the plugin's
+// installation is gone and there is nothing recorded. Lost evidence alone
+// never deletes a recording.
+func (s *Service) finish(ctx context.Context, generation string) error {
+	unlock, err := s.lockSwitch(ctx, false)
+	if errors.Is(err, errBusy) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	defer unlock()
+	journal, err := s.journal()
+	if err != nil || journal.Generation != generation {
+		return nil
+	}
+	if !journal.Stopping {
+		if !s.consentLost(generation) {
+			return nil
+		}
+		count, err := recording.SessionCount(ctx, s.root, generation)
+		if errors.Is(err, state.ErrInactive) {
+			// Enabling was interrupted before recording started. This check
+			// fails if an activation or any database file exists.
+			err = state.CheckOfficePreparation(ctx, s.root, generation)
+		}
+		if err != nil || count != 0 {
+			return nil
+		}
+	}
+	return s.retire(ctx, journal)
 }
 
 func (s *Service) IssueCodexPlanReceipt(ctx context.Context, session, turn, call string, plan recording.Plan) (string, error) {
@@ -276,7 +301,7 @@ func (s *Service) issuePlanReceipt(ctx context.Context, client recording.Client,
 		return "", err
 	}
 	if !authorized {
-		return "", recording.ErrNotEligible
+		return "", ErrPlanTitles
 	}
 	store, err := recording.OpenWithClock(ctx, cfg, s.now)
 	if err != nil {

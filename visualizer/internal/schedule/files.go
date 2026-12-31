@@ -57,7 +57,7 @@ func secureDirectory(path string, create bool) error {
 		return err
 	}
 	if !info.IsDir() || !trustedDirectory(info) {
-		return fmt.Errorf("unsafe scheduler directory at %q", path)
+		return fmt.Errorf("%w at %q", ErrUnsafeFolder, path)
 	}
 	return nil
 }

@@ -52,47 +52,84 @@ func (s *Store) observeAdmission(ctx context.Context, tx *sql.Tx, session string
 	return execute(ctx, tx, `INSERT INTO admissions VALUES (?, ?, ?) ON CONFLICT(id) DO NOTHING`, session, until.UnixNano(), input.Kind == Startup)
 }
 
+// A read may leave the stored clock this far behind. Writing it on every read
+// would keep the disk busy while a view is open.
+const readClockLag = time.Minute
+
 // maintain persists a high-water time alongside deletions. Even after an
 // expired session or admission has been erased, a wall-clock rollback can no
 // longer make it current. The only durable watermark has no session identity.
 func (s *Store) maintain(ctx context.Context, db *sql.DB, wall time.Time) (time.Time, error) {
+	return s.maintainWithin(ctx, db, wall, 0)
+}
+
+func (s *Store) maintainForRead(ctx context.Context, db *sql.DB) error {
+	_, err := s.maintainWithin(ctx, db, s.now(), readClockLag)
+	return err
+}
+
+func (s *Store) maintainWithin(ctx context.Context, db *sql.DB, wall time.Time, lag time.Duration) (time.Time, error) {
 	var now time.Time
 	err := transact(ctx, db, func(tx *sql.Tx) error {
-		var latest int64
-		if err := tx.QueryRowContext(ctx, "SELECT latest FROM recording_clock WHERE id=1").Scan(&latest); err != nil {
+		var stored int64
+		if err := tx.QueryRowContext(ctx, "SELECT latest FROM recording_clock WHERE id=1").Scan(&stored); err != nil {
 			return databaseError(ctx, "cannot read recording clock")
 		}
 		observed := wall.UnixNano()
-		switch {
-		case latest < observed:
-			latest = observed
-			if err := execute(ctx, tx, "UPDATE recording_clock SET latest=? WHERE id=1", latest); err != nil {
+		latest := max(stored, observed)
+		now = time.Unix(0, latest).UTC()
+		shortLived := []string{"receipts"}
+		for _, name := range []string{"office_plan_receipts", "office_calls"} {
+			present, err := hasTable(ctx, tx, name)
+			if err != nil {
 				return err
 			}
-		case observed < latest:
+			if present {
+				shortLived = append(shortLived, name)
+			}
+		}
+		if observed < stored {
 			// The remaining lifetime of pending proofs is uncertain. Deny
 			// their admissions through the original deadline so a duplicate
 			// startup cannot restore eligibility when the clock catches up.
 			if err := execute(ctx, tx, "UPDATE admissions SET eligible=0 WHERE eligible=1"); err != nil {
 				return err
 			}
-			if err := execute(ctx, tx, "DELETE FROM receipts"); err != nil {
-				return err
+			for _, name := range shortLived {
+				if err := execute(ctx, tx, "DELETE FROM "+name); err != nil {
+					return err
+				}
 			}
 		}
-		now = time.Unix(0, latest).UTC()
-		if err := execute(ctx, tx, "DELETE FROM sessions WHERE last_activity<=?", s.cutoff(now)); err != nil {
+		expired, err := deleteRows(ctx, tx, "DELETE FROM sessions WHERE last_activity<=?", s.cutoff(now))
+		if err != nil {
 			return err
 		}
-		if err := execute(ctx, tx, "DELETE FROM admissions WHERE expires_at<=?", latest); err != nil {
-			return err
+		for _, name := range append(shortLived, "admissions") {
+			count, err := deleteRows(ctx, tx, "DELETE FROM "+name+" WHERE expires_at<=?", latest)
+			if err != nil {
+				return err
+			}
+			expired += count
 		}
-		if err := maintainPlanReceipts(ctx, tx, latest, observed < latest); err != nil {
-			return err
+		if stored < latest && (expired > 0 || latest-stored >= int64(lag)) {
+			return execute(ctx, tx, "UPDATE recording_clock SET latest=? WHERE id=1", latest)
 		}
-		return execute(ctx, tx, "DELETE FROM receipts WHERE expires_at<=?", latest)
+		return nil
 	})
 	return now, err
+}
+
+func deleteRows(ctx context.Context, tx *sql.Tx, statement string, values ...any) (int64, error) {
+	result, err := tx.ExecContext(ctx, statement, values...)
+	if err != nil {
+		return 0, databaseError(ctx, "cannot update local recording database")
+	}
+	count, err := result.RowsAffected()
+	if err != nil {
+		return 0, databaseError(ctx, "cannot count expired recording rows")
+	}
+	return count, nil
 }
 
 // Preserve old recordings while removing legacy admissions and receipts whose

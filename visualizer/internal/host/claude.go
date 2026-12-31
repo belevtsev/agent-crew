@@ -23,6 +23,12 @@ func claudeTool(envelope object, in *recording.Input) {
 			in.Assignment = &recording.ForegroundAssignment{CallerParent: in.Parent, CallerRole: in.Role}
 			in.Kind, in.Parent, in.Actor, in.Role = recording.Complete, in.Actor, target, ""
 		}
+	case "TaskStop":
+		result := readObject(envelope["tool_response"])
+		target := result.string("task_id")
+		if result.string("task_type") == "local_agent" && claudeAgentID.MatchString(target) && target != in.Actor {
+			in.Kind, in.Target = recording.Interrupted, target
+		}
 	case "Bash":
 		result := readObject(envelope["tool_response"])
 		if literal(result["interrupted"], "true") {

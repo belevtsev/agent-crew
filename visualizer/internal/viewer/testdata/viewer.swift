@@ -964,7 +964,7 @@ func testOfficeMessages() async throws {
         document.getElementById('activity').getClientRects().length === 0 &&
         document.getElementById('team-content').getClientRects().length === 0 &&
         document.getElementById('game-agents').textContent === '9' &&
-        document.getElementById('game-completed').textContent === '0' &&
+        document.getElementById('game-finished').textContent === '0' &&
         document.getElementById('game-handoffs').textContent === '4' &&
         (() => {
             const scene = document.getElementById('office-scene').getBoundingClientRect();
@@ -1614,7 +1614,7 @@ func testNativeOfficeBoundedViews() async throws {
     if capture { resizeViewer(width: 1280, height: 800) }
     try await require("""
         app('position')?.textContent === 'Recorded event 12,000 of 12,000' &&
-        app('game-agents').textContent === '2' && app('game-completed').textContent === '1' &&
+        app('game-agents').textContent === '2' && app('game-finished').textContent === '1' &&
         app('game-tokens').textContent === '9,007,199,254,740,993'
         """, "The large native recording did not show its original cursor and full snapshot totals")
     try await require("""
@@ -1781,7 +1781,7 @@ func testNativeOfficeBridge() async throws {
     _ = try await evaluate("app('visualization-toggle').focus()")
     try pressKeyInViewer("\r", code: 36)
     try await require("""
-        !app('visualization-confirm').hidden && app('visualization-confirm').textContent.includes('deletes recordings') &&
+        !app('visualization-confirm').hidden && app('visualization-confirm').textContent.includes('This cannot be undone.') &&
         calls.filter(({name}) => name === 'settings_update').length === 1
         """, "Disable did not disclose deletion before making a settings change")
     _ = try await evaluate("failCleanup = true; app('visualization-disable').focus()")
@@ -1832,18 +1832,189 @@ func testNativeOfficeBridge() async throws {
         !status.enabled && status.cleanupConfirmed && app('visualization-toggle').textContent === 'Enable visualization' &&
         app('visualization-notice').hidden && app('session-workspace').hidden
         """, "Cleanup retry changed recording activation or failed to clear the deletion warning")
-    _ = try await evaluate("connected = false; notify()")
+    _ = try await evaluate("rejecting = true; notify()")
     try await require("""
         app('connection-heading').textContent === 'Office disconnected' && app('session-workspace').hidden &&
         app('visualization-toggle').hidden
         """, "Loss of the native host did not clear data and unavailable controls")
-    _ = try await evaluate("connected = true; status.enabled = true; empty = false; notify()")
+    _ = try await evaluate("rejecting = false; status.enabled = true; empty = false; notify()")
     try await require("!app('session-workspace').hidden", "Native office did not recover with a fresh live session")
     _ = try await evaluate("send({id: 'mock-teardown', method: 'ui/resource-teardown'});")
     try await require("""
         teardownReply && app('session-workspace').hidden && app('session-picker').options.length === 1 &&
         app('office-seats').children.length === 0
         """, "Native teardown did not acknowledge removal and clear recorded metadata")
+}
+
+@MainActor
+func requireOfficeTextFits(_ name: String) async throws {
+    for width in [1280, 320] {
+        resizeViewer(width: width, height: width == 320 ? 720 : 800)
+        try await require("""
+            (() => {
+                const page = office.contentDocument;
+                const nodes = [...page.querySelectorAll(
+                    '#visualization-feedback :is(p, output, button), #connection :is(h2, p, button), .office :is(h1, h2, dt, dd), #mode')]
+                    .filter(node => node.getClientRects().length && node.textContent);
+                return office.contentWindow.innerWidth === \(width) && page.documentElement.scrollWidth <= \(width) && nodes.length > 2 &&
+                    nodes.every(node => {
+                        const box = node.getBoundingClientRect();
+                        return box.left >= 0 && box.right <= \(width) && node.scrollWidth <= node.clientWidth + 1 &&
+                            (node.tagName !== 'BUTTON' || box.height >= (\(width) === 320 ? 44 : 24));
+                    });
+            })()
+            """, "The \(name) state clips text or a control at \(width) px")
+        try await captureViewport("office-\(name)-\(width)")
+    }
+}
+
+@MainActor
+func testNativeRecordingStates() async throws {
+    func focused(_ id: String) -> String { "office.contentDocument.activeElement?.id === '\(id)'" }
+    func press(_ id: String) async throws {
+        _ = try await evaluate("app('\(id)').focus()")
+        try await require(focused(id), "\(id) does not take focus")
+        try pressKeyInViewer("\r", code: 36)
+    }
+    resizeViewer(width: 1280, height: 800)
+    try await require("initialized && app('connection-heading').textContent === 'Visualization is off' && !app('visualization-toggle').hidden",
+                      "The off state did not load")
+    _ = try await evaluate("""
+        window.poke = () => office.contentDocument.dispatchEvent(new Event('visibilitychange'));
+        window.hideTab = hidden => {
+            Object.defineProperty(office.contentDocument, 'hidden', { configurable: true, get: () => hidden });
+            poke();
+        };
+        window.place = () => [app('session-picker').value, app('position').textContent, app('mode').textContent,
+            app('replay-toggle').getAttribute('aria-expanded'), app('game-history').open, app('context-title').textContent].join('|');
+        window.hides = 0;
+        new office.contentWindow.MutationObserver(() => { if (app('session-workspace').hidden) hides++; })
+            .observe(app('session-workspace'), { attributes: true, attributeFilter: ['hidden'] });
+        window.changes = () => calls.filter(({name}) => name === 'settings_update').map(({arguments: args}) => args.set.visualization).join();
+        true;
+        """)
+    try await requireOfficeTextFits("off")
+
+    try await press("visualization-toggle")
+    try await require("!app('session-workspace').hidden && app('position').textContent === 'Recorded event 86 of 86' && " + focused("visualization-toggle"),
+                      "Focus was lost after recording was enabled")
+    try await requireOfficeTextFits("on")
+
+    // Leave the live view, so that any reset shows.
+    _ = try await evaluate("""
+        app('replay-toggle').click();
+        app('game-history').open = true;
+        app('timeline').value = 24;
+        app('timeline').dispatchEvent(new Event('change'));
+        """)
+    try await require("app('position').textContent === 'Recorded event 24 of 86' && app('office-seats').children.length > 0", "Replay did not open")
+    _ = try await evaluate("office.contentDocument.querySelector('[data-office-agent]').click(); window.before = place(); window.hides = 0;")
+
+    _ = try await evaluate("hideTab(true)")
+    try await Task.sleep(nanoseconds: 300_000_000)
+    try await require("place() === before && hides === 0", "Leaving the tab reset the office")
+    _ = try await evaluate("hideTab(false)")
+    try await Task.sleep(nanoseconds: 500_000_000)
+    try await require("place() === before && hides === 0", "Returning to the tab reset the office")
+
+    _ = try await evaluate("statusDelay = 6000; poke()")
+    try await Task.sleep(nanoseconds: 6_300_000_000)
+    try await require("slowReplies > 0 && place() === before && hides === 0", "A slow status reply reset the office")
+    _ = try await evaluate("statusDelay = 0")
+
+    _ = try await evaluate("rejecting = true; poke()")
+    try await require("app('connection-heading').textContent === 'Office disconnected' && app('session-workspace').hidden && app('session-bar').hidden",
+                      "A lost plugin left recorded data visible")
+    _ = try await evaluate("rejecting = false; poke()")
+    try await require("!app('session-workspace').hidden && place() === before", "A lost connection reset the office")
+
+    _ = try await evaluate("app('return-live').click(); fixture.views['86'].session.ended = true; poke()")
+    try await require("app('mode').textContent === 'Session ended'", "The live office does not say that the session ended")
+    _ = try await evaluate("""
+        fixture.views['86'].session.ended = false;
+        app('timeline').value = 24;
+        app('timeline').dispatchEvent(new Event('change'));
+        """)
+    try await require("place() === before", "The replay position did not return")
+
+    for (reason, sentence, resumes) in [
+        ("not_confirmed", "Recording is paused until you confirm it", true),
+        ("other_profile", "Recording was turned on from another profile.", true),
+        ("plugin_removed", "The plugin is no longer installed", false),
+        ("install_unverified", "This plugin installation could not be checked", false),
+        ("install_changed", "The plugin was installed again.", true),
+    ] {
+        _ = try await evaluate("setRecording('paused', '\(reason)'); poke()")
+        try await require("""
+            app('connection-heading').textContent === 'Visualization is paused' && app('session-workspace').hidden && app('session-bar').hidden &&
+            app('mode').textContent === 'Office' && app('notice').textContent.startsWith('\(sentence)') &&
+            app('visualization-toggle').hidden === \(!resumes) && app('visualization-toggle').textContent === 'Resume visualization' &&
+            !app('visualization-delete').hidden && app('visualization-delete').textContent === 'Delete recordings'
+            """, "The paused state \(reason) has the wrong sentence or controls")
+    }
+    try await requireOfficeTextFits("paused")
+    _ = try await evaluate("refusal = 'launch_agents_unsafe'")
+    try await press("visualization-toggle")
+    try await require("""
+        !app('visualization-notice').hidden && app('visualization-notice').textContent.startsWith('Other users can change your LaunchAgents folder.') &&
+        app('connection-heading').textContent === 'Visualization is paused' && !app('visualization-toggle').hidden &&
+        !app('visualization-delete').hidden && \(focused("visualization-toggle"))
+        """, "A refused Resume lost its reason, the controls or the focus")
+    try await requireOfficeTextFits("refused")
+    _ = try await evaluate("refusal = ''")
+    try await press("visualization-toggle")
+    try await require("!app('session-workspace').hidden && place() === before && app('visualization-notice').hidden && " + focused("visualization-toggle"),
+                      "Resume lost the session, the position or the focus")
+
+    _ = try await evaluate("setRecording('rebooting'); poke()")
+    try await require("""
+        app('connection-heading').textContent === 'Visualization status is unknown' && app('visualization-toggle').hidden &&
+        !app('visualization-delete').hidden && app('session-workspace').hidden
+        """, "An unrecognised state is not shown as unknown")
+    _ = try await evaluate("setRecording('unknown', 'record_damaged'); poke(); window.settled = changes()")
+    try await require("app('notice').textContent.startsWith('The recording switch is damaged.')", "The unknown state has no reason")
+    try await requireOfficeTextFits("unknown")
+    try await press("visualization-delete")
+    try await require("""
+        !app('visualization-confirm').hidden && \(focused("visualization-cancel")) && app('visualization-delete').hidden &&
+        app('visualization-disable').textContent === 'Delete recordings' &&
+        app('visualization-confirm').textContent.includes('Delete all saved Codex recordings on this Mac account? This cannot be undone.')
+        """, "Delete did not ask first with Cancel focused")
+    try await requireOfficeTextFits("confirm-delete")
+    _ = try await evaluate("window.reads = calls.length; poke()")
+    try await require("calls.length > reads", "The office stopped checking")
+    try await Task.sleep(nanoseconds: 300_000_000)
+    try await require("!app('visualization-confirm').hidden && " + focused("visualization-cancel"), "A status check closed the question")
+    try pressKeyInViewer("\r", code: 36)
+    try await require("app('visualization-confirm').hidden && changes() === settled && " + focused("visualization-delete"),
+                      "Cancel changed the setting or lost the focus")
+    try await press("visualization-delete")
+    try await require("!app('visualization-confirm').hidden", "The question did not open again")
+    try await press("visualization-disable")
+    try await require("""
+        app('connection-heading').textContent === 'Visualization is off' && changes() === settled + ',false' &&
+        app('session-picker').options.length === 1 && app('visualization-delete').hidden && \(focused("visualization-toggle"))
+        """, "Delete kept recorded data or lost the focus")
+
+    try await press("visualization-toggle")
+    try await require("!app('session-workspace').hidden && app('position').textContent === 'Recorded event 86 of 86'", "Recording did not start again")
+    _ = try await evaluate("status.reason = 'clock'; status.cleanupCheck = 'failed'; poke()")
+    try await require("""
+        !app('visualization-warning').hidden && app('visualization-warning').textContent.includes("this Mac's clock moved back") &&
+        app('visualization-warning').textContent.includes('The hourly cleanup job is not running') && !app('session-workspace').hidden
+        """, "The office hides a stopped cleanup job or a clock that moved back")
+    try await requireOfficeTextFits("warnings")
+    _ = try await evaluate("status.cleanupCheck = 'unknown'; failCleanup = true")
+    try await press("visualization-toggle")
+    try await require("app('visualization-disable').textContent === 'Turn off and delete recordings' && " + focused("visualization-cancel"),
+                      "Disable did not ask first with Cancel focused")
+    try await requireOfficeTextFits("confirm-disable")
+    try await press("visualization-disable")
+    try await require("""
+        app('visualization-toggle').textContent === 'Retry cleanup' && app('visualization-delete').hidden &&
+        app('visualization-warning').hidden && app('notice').textContent.includes('pending') && \(focused("visualization-toggle"))
+        """, "An unfinished deletion does not offer a retry")
+    try await requireOfficeTextFits("stopping")
 }
 
 @MainActor
@@ -1885,6 +2056,11 @@ Task { @MainActor in
         if scenario == "native" {
             try await testNativeOfficeBridge()
             print("Native MCP Apps office handshake, settings, live metadata, replay, revocation, disconnect, and teardown passed")
+            finishBackgroundScenario()
+        }
+        if scenario == "native-states" {
+            try await testNativeRecordingStates()
+            print("Native recording states, reasons, confirmations, focus, slow replies and tab switches passed")
             finishBackgroundScenario()
         }
         if scenario == "native-bounded" {

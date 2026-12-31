@@ -20,7 +20,7 @@ Builds from this checkout include **1 skill and 14 roles** per client. The stand
 
 ## Install or update
 
-On an Apple silicon Mac, [build and install the local Agent Crew plugin with optional visualization](docs/install.md#agent-crew-with-visualization) for Codex or Claude Code. Follow the [local replacement instructions](docs/install.md#replace-or-remove-the-plugin) to update it.
+On an Apple silicon Mac, [build and install the local Agent Crew plugin with optional visualization](docs/install.md#agent-crew-with-visualization) for Codex or Claude Code. No release includes a prebuilt plugin. Follow the [local replacement instructions](docs/install.md#replace-or-remove-the-plugin) to update it.
 
 On macOS or Linux, download the latest published installer from an empty directory. If the release assets are still being verified, use the [checkout instructions](docs/install.md#try-a-checkout).
 

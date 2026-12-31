@@ -42,27 +42,58 @@ type officeFixture struct {
 	setEnabled func(bool) (office.Status, error)
 	retry      func() (office.Status, error)
 	retries    int
+	check      func(context.Context) office.CleanupCheck
 }
 
-func (f *officeFixture) Status(context.Context) (office.Status, error) { return f.status, f.statusErr }
+// effective names the state that the flags of a fixture describe.
+func (f *officeFixture) effective(status office.Status) office.Status {
+	if status.Recording == "" {
+		switch {
+		case f.statusErr != nil:
+			status = office.Status{Recording: office.Unknown, Reason: office.ReasonRecordDamaged}
+		case status.Enabled:
+			status.Recording = office.On
+		case status.CleanupConfirmed:
+			status.Recording = office.Off
+		default:
+			status.Recording = office.Stopping
+		}
+	}
+	return status
+}
+
+func (f *officeFixture) Status(context.Context) (office.Status, error) {
+	return f.effective(f.status), f.statusErr
+}
+
+func (f *officeFixture) CheckCleanup(ctx context.Context) office.CleanupCheck {
+	if f.check != nil {
+		return f.check(ctx)
+	}
+	return office.CheckUnknown
+}
 
 func (f *officeFixture) SetEnabled(_ context.Context, enabled bool) (office.Status, error) {
 	f.updates = append(f.updates, enabled)
 	if f.setEnabled != nil {
 		var err error
 		f.status, err = f.setEnabled(enabled)
-		return f.status, err
+		return f.effective(f.status), err
 	}
 	f.status = office.Status{Enabled: enabled, CleanupConfirmed: !enabled && f.updateErr == nil}
-	return f.status, f.updateErr
+	return f.effective(f.status), f.updateErr
 }
 
 func (f *officeFixture) RetryCleanup(context.Context) (office.Status, error) {
 	f.retries++
 	if f.retry != nil {
-		return f.retry()
+		status, err := f.retry()
+		if err != nil { // The service reports the state after a failed retry.
+			status = f.status
+		}
+		return f.effective(status), err
 	}
-	return f.status, nil
+	return f.effective(f.status), nil
 }
 
 func (f *officeFixture) List(context.Context) ([]recording.Summary, error) {
@@ -155,6 +186,12 @@ func officeField(value any, path ...string) any {
 		value = object[key]
 	}
 	return value
+}
+
+// noReceipt reports that a begin or plan call neither failed nor recorded.
+func noReceipt(reply map[string]any) bool {
+	return reply["error"] == nil && officeField(reply, "result", "isError") == false &&
+		!strings.Contains(fmt.Sprint(reply), "accepted:v1")
 }
 
 func officeError(reply map[string]any) bool {
@@ -256,7 +293,7 @@ func TestCodexOfficeSettingsControlEnrollmentForOneConnection(t *testing.T) {
 		officeTool("office_status", "{}", fixtureUI),
 	)
 	for _, index := range []int{1, 3, 4, 7} {
-		if !officeError(replies[index]) {
+		if !noReceipt(replies[index]) {
 			t.Errorf("reply %d issued enrollment where it should be denied", index)
 		}
 	}
@@ -433,7 +470,7 @@ func TestOfficeIgnoresOtherClientAndClaudeKeepsEnrollmentOnly(t *testing.T) {
 			tools, _ := officeField(replies[1], "result", "tools").([]any)
 			if len(tools) != 1 || officeField(tools[0], "name") != "begin" ||
 				officeField(replies[0], "result", "capabilities", "extensions") != nil ||
-				!officeError(replies[2]) || !officeError(replies[3]) || !officeError(replies[4]) {
+				!officeError(replies[2]) || !officeError(replies[3]) || !noReceipt(replies[4]) {
 				t.Error("unexpected office or model enrollment access for this client")
 			}
 		})
@@ -656,7 +693,7 @@ func TestCodexOfficeCleanupRetryReportsEffectiveStatus(t *testing.T) {
 		{name: "failed with known pending off", retryErr: private, code: "cleanup_unconfirmed"},
 		{name: "lost acknowledgement", retryErr: private, effective: office.Status{CleanupConfirmed: true}},
 		{name: "enabled after a failed retry", retryErr: private, effective: office.Status{Enabled: true}},
-		{name: "failed and status unknown", retryErr: private, statusErr: private, code: "unavailable"},
+		{name: "failed and status unknown", retryErr: private, statusErr: private, code: "cleanup_unconfirmed"},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			fixture := &officeFixture{status: test.effective, statusErr: test.statusErr,
@@ -672,12 +709,9 @@ func TestCodexOfficeCleanupRetryReportsEffectiveStatus(t *testing.T) {
 			if officeError(reply) != (code != nil) || officeField(status, "code") != code || strings.Contains(fmt.Sprint(reply), private.Error()) {
 				t.Errorf("unexpected or unsanitized retry reply %#v", reply)
 			}
-			if test.statusErr == nil {
-				if officeField(status, "enabled") != test.effective.Enabled || officeField(status, "cleanupConfirmed") != test.effective.CleanupConfirmed {
-					t.Errorf("retry did not return effective status %#v", status)
-				}
-			} else if officeField(status, "enabled") != nil || officeField(status, "cleanupConfirmed") != nil {
-				t.Errorf("retry returned unverifiable status %#v", status)
+			if officeField(status, "enabled") != test.effective.Enabled || officeField(status, "cleanupConfirmed") != test.effective.CleanupConfirmed ||
+				(officeField(status, "recording") == "unknown") != (test.statusErr != nil) {
+				t.Errorf("retry did not return effective status %#v", status)
 			}
 			if fixture.retries != 1 || len(fixture.updates) != 0 {
 				t.Errorf("retry must call the dedicated operation once, got retries=%d updates=%#v", fixture.retries, fixture.updates)

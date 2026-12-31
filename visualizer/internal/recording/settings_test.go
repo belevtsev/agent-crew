@@ -165,8 +165,9 @@ func TestUnsupportedReportedModelClearsOldModelAndPreset(t *testing.T) {
 	if got := previous.AgentSettings(previous.Snapshot.Agents[0]); got != (AgentSettings{Model: "gpt-6.2-sol", Effort: "xhigh", EffortPreset: true}) {
 		t.Errorf("prior cursor lost its matching preset: %+v", got)
 	}
+	// The unrelated actor's tool call also shows that it is running.
 	view := read(t, s, id, nil)
-	if got := view.AgentSettings(view.Snapshot.Agents[0]); got != (AgentSettings{Effort: "low"}) {
+	if got := view.AgentSettings(previous.Snapshot.Agents[0]); len(view.Snapshot.Agents) != 2 || got != (AgentSettings{Effort: "low"}) {
 		t.Errorf("unsupported model change attached new effort to an old model: %+v", got)
 	}
 	if len(view.Observed) != 1 {

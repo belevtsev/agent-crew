@@ -3,18 +3,21 @@ package host
 import (
 	"strings"
 
+	"github.com/belevtsev/agent-crew/visualizer/internal/contract"
 	"github.com/belevtsev/agent-crew/visualizer/internal/recording"
 )
 
 const (
 	PlanTool             = "mcp__agent_crew__plan"
 	PluginClaudePlanTool = "mcp__plugin_agent-crew_agent_crew__plan"
-	PlanReceipt          = "agent-crew:plan-accepted:v1"
+	PlanReceipt          = contract.PlanReceipt
 )
 
 func nativePlan(envelope object, event string, in recording.Input, claudeServer string) (recording.Input, *EnrollmentCandidate, error) {
-	if event != "PostToolUse" || !rootContext(envelope) ||
-		(envelope["error"] != nil && !literal(envelope["error"], "null")) {
+	if event == "PreToolUse" && in.Tool == PluginClaudePlanTool && claudeServer == pluginClaudeBeginServer {
+		return toolBinding(envelope, in, claudeServer)
+	}
+	if event != "PostToolUse" || !rootContext(in.Client, envelope) || !succeeded(envelope) {
 		return recording.Input{}, nil, ErrIgnored
 	}
 	plan, err := recording.ParsePlan(envelope["tool_input"])
@@ -30,9 +33,7 @@ func nativePlan(envelope object, event string, in recording.Input, claudeServer 
 		}
 		result = response["content"]
 	} else {
-		provenance := readObject(envelope["mcp_server"])
-		if in.Tool != PluginClaudePlanTool || claudeServer != pluginClaudeBeginServer ||
-			provenance.string("name") != pluginClaudeBeginServer || provenance.string("source") != "plugin" {
+		if in.Tool != PluginClaudePlanTool || claudeServer != pluginClaudeBeginServer || !pluginServer(envelope, claudeServer) {
 			return recording.Input{}, nil, ErrIgnored
 		}
 	}

@@ -591,6 +591,63 @@ class InstallerTests(unittest.TestCase):
         self.assertEqual(path_snapshot(self.home), home)
         self.assertEqual(self.committed_heads(), heads)
 
+    def test_edited_retired_skill_is_reported_as_removed_with_its_backup(self) -> None:
+        previous = self.skill_predecessor(FIVE_PREDECESSOR_SKILLS)
+        current = self.build_release(SECOND, "upgraded release")
+        self.install(previous)
+        text = "Local skill instructions\n"
+        edited = self.put(self.skill_base("claude") / "clarify/SKILL.md", text)
+        kept = self.put(self.role_base("claude") / "architect.md", "Unmanaged role\n")
+        refused = self.install(current, success=False)
+        state = self.state / "agent-crew"
+        self.assertIn(f"Managed file was changed locally at {edited}. "
+                      f"Use --replace to back up this file under {state} and remove it.", refused.stderr)
+        self.assertIn(f"Unmanaged file differs at {kept}. Use --replace to back up and replace this file.",
+                      refused.stderr)
+
+        replaced = self.install(current, "--replace")
+        self.assertFalse(edited.exists())
+        reports = [line for line in replaced.stderr.splitlines() if "backed up and removed" in line]
+        self.assertEqual(len(reports), 1, replaced.stderr)
+        prefix = f"Locally changed file backed up and removed: {edited}. Backup: "
+        self.assertTrue(reports[0].startswith(prefix), reports[0])
+        backup = Path(reports[0].removeprefix(prefix))
+        self.assertTrue(backup.is_relative_to(state))
+        self.assertEqual(backup.read_text(), text)
+
+    def test_upgrade_names_the_retired_skills_in_one_line(self) -> None:
+        def reports(run: subprocess.CompletedProcess[str]) -> list[str]:
+            return [line for line in run.stderr.splitlines() if "Retired skills" in line]
+
+        current = self.build_release(SECOND, "upgraded release")
+        for skills in (SIX_PREDECESSOR_SKILLS, ("clarify",)):
+            with self.subTest(skills=skills):
+                previous = self.fixture(FIRST, skills=skills, label=str(len(skills)))
+                self.assertEqual(reports(self.install(previous)), [])
+                expected = [f"Retired skills: {', '.join(sorted(skills))}. Use the agent-crew skill instead. "
+                            "Update saved prompts, AGENTS.md and CLAUDE.md that name them."]
+                self.assertEqual(reports(self.install(current, "--dry-run")), expected)
+                self.assertEqual(reports(self.install(current)), expected)
+                self.assertEqual(reports(self.install(current)), [])
+                self.assertEqual(reports(self.install(current, "--rollback", local_bundle=False)), [])
+                self.install(previous, "--rollback", local_bundle=False)
+
+    def test_repeated_claude_rollback_ends_when_nothing_is_managed(self) -> None:
+        # The move to the plugin repeats the previewed rollback until this message appears.
+        original = path_snapshot(self.home)
+        self.install(self.fixture(FIRST), target="claude")
+        current = self.fixture(SECOND)
+        self.install(current, target="claude")
+        for managed in (True, False):
+            preview = self.install(current, "--rollback", "--dry-run", target="claude", local_bundle=False)
+            self.assertIn("No files updated.", preview.stderr)
+            self.install(current, "--rollback", target="claude", local_bundle=False)
+            self.assertEqual((self.skill_base("claude") / "coding-team/SKILL.md").exists(), managed)
+        for arguments in (("--rollback", "--dry-run"), ("--rollback",)):
+            stopped = self.install(current, *arguments, target="claude", local_bundle=False, success=False)
+            self.assertIn("There is no managed claude installation to roll back", stopped.stderr)
+        self.assertEqual(path_snapshot(self.home), original)
+
     def test_upgrade_refuses_a_personal_declaration_of_agent_crew(self) -> None:
         previous = self.skill_predecessor(FIVE_PREDECESSOR_SKILLS)
         current = self.build_release(SECOND, "upgraded release")

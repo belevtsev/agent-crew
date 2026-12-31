@@ -4,105 +4,146 @@ const unavailable = "Recording status is unavailable."
 const privacy = "Short Coordinator plan titles can contain private details."
 const compactPrivacy = "Records metadata and short, potentially private Coordinator plan titles."
 const legacyPlanNotice = "To save plan titles, turn recording off and on again. Turning it off deletes saved recordings."
-const cleanupUnconfirmed = "Recording cleanup is unconfirmed."
-const activationIncomplete = "Activation did not complete."
+const deleteQuestion = "Delete all saved Claude Code recordings on this Mac account? This cannot be undone."
+const cleanupFailed = "The hourly cleanup job is not running, so recordings may stay longer than 30 days. Allow it in System Settings > General > Login Items, or turn recording off."
+// The sentences are the ones in internal/office/status.go.
+const reasonTexts = {
+  not_confirmed: "Recording is paused until you confirm it for this installation. Saved recordings are kept.",
+  install_changed: "The plugin was installed again. Recording is paused until you resume it. Saved recordings are kept.",
+  other_profile: "Recording was turned on from another profile. Resume to use it here instead. Saved recordings are kept.",
+  plugin_removed: "The plugin is no longer installed in this profile. Saved recordings are kept until they expire or you delete them.",
+  install_unverified: "This plugin installation could not be checked, so recording is paused. Saved recordings are kept.",
+  clock: "New sessions are not recorded because this Mac's clock moved back. Wait for the time to catch up, or turn recording off and on. Turning it off deletes saved recordings.",
+  home_mismatch: "Recording needs your normal home folder. Start the client without changing HOME and try again.",
+  launch_agents_unsafe: "Other users can change your LaunchAgents folder. Fix its permissions and try again.",
+  state_dir_unsafe: "The recording folder is not private to your account. Fix its permissions and try again.",
+  record_damaged: "The recording switch is damaged. Delete recordings to reset it. If that fails, see the visualizer guide.",
+  job_unverified: "The hourly cleanup job could not be checked. Try again, or see the visualizer guide.",
+  busy: "Another window is changing this setting. Try again.",
+  unknown: "The recording status could not be read. Try again.",
+}
+const headings = {
+  on: "Claude recording is on.",
+  off: "Claude recording is off.",
+  stopping: "Claude recording is off. Deletion is not finished.",
+  paused: "Claude recording is paused.",
+  unknown: "Claude recording status is unknown.",
+}
+const resumable = ["not_confirmed", "install_changed", "other_profile"]
 const panes = new Map()
 
 function redraw($) {
   $.ui.invalidate("ui.render")
 }
 
-async function read($, action) {
-  const env = await $.process.hookEnv()
-  const result = await $.process.run(
-    [env.CLAUDE_PLUGIN_ROOT + "/bin/crew", "pane", "--client", "claude", "--action", action],
-    { env, timeoutMs: 15000 },
-  )
-  if (result.isStdoutTruncated) throw new Error()
-  const status = JSON.parse(result.stdout)
-  if (typeof status.enabled !== "boolean" || typeof status.cleanup_confirmed !== "boolean") throw new Error()
-  return { status, failed: result.exitCode !== 0 }
+// The client honors autoFocus only when the pane opens. It refuses a move while
+// the person types elsewhere.
+async function focus($, key) {
+  try {
+    await $.ui.focus({ requestId: office, key })
+  } catch {}
+}
+
+// read never fails. Without a usable reply the status is unknown.
+async function read($, pane, action, timeoutMs = 15000) {
+  const lost = { recording: "unknown", reason: "unknown", failed: true }
+  try {
+    const env = await $.process.hookEnv()
+    const command = [env.CLAUDE_PLUGIN_ROOT + "/bin/crew", "pane", "--client", "claude", "--action", action, "--session", pane.id]
+    if (action === "status" && pane.frame) command.push("--seen", pane.token)
+    const result = await $.process.run(command, { env, timeoutMs })
+    if (result.isStdoutTruncated) return lost
+    const status = JSON.parse(result.stdout)
+    status.failed = result.exitCode !== 0
+    if (!Object.hasOwn(headings, status.recording)) status.recording = "unknown"
+    return status
+  } catch {
+    return lost
+  }
+}
+
+// The office stays while recording is on, paused or unknown.
+function accept(pane, status) {
+  if (pane.status && pane.status.recording !== status.recording) pane.notice = ""
+  if (status.recording === "off" || status.recording === "stopping") {
+    pane.confirming = false
+    pane.frame = null
+  } else if (status.frame) {
+    const plan = planKey(pane)
+    pane.frame = status.frame
+    pane.token = status.view_token
+    if (plan !== planKey(pane)) pane.planStep = null
+  }
+  pane.status = status
+}
+
+function shown(pane) {
+  const { status, frame, token, notice, confirming } = pane
+  return JSON.stringify([status?.recording, status?.reason, status?.plan_titles_authorized, frame && token, notice, confirming])
 }
 
 async function refresh($, pane) {
   if (panes.get(pane.id) !== pane || pane.refreshing || pane.changing) return
   pane.refreshing = true
   const version = pane.version
-  const before = pane.status
-  try {
-    const { status } = await read($, "status")
-    if (version !== pane.version) return
-    if (pane.status && pane.status.enabled !== status.enabled) pane.notice = ""
-    pane.status = status
-  } catch {
-    if (version === pane.version) pane.status = null
-  } finally {
-    pane.refreshing = false
-    if (version === pane.version && panes.get(pane.id) === pane) {
-      const after = pane.status
-      const planChanged = planKey(before) !== planKey(after)
-      if (planChanged) pane.planStep = null
-      const changed = !pane.loaded || before?.enabled !== after?.enabled ||
-        before?.cleanup_confirmed !== after?.cleanup_confirmed || before?.frame?.text !== after?.frame?.text ||
-        before?.frame?.png !== after?.frame?.png || before?.plan_titles_authorized !== after?.plan_titles_authorized || planChanged
-      pane.loaded = true
-      if (changed) redraw($)
-    }
-  }
+  const status = await read($, pane, "status")
+  pane.refreshing = false
+  if (version !== pane.version || panes.get(pane.id) !== pane) return
+  const before = shown(pane)
+  accept(pane, status)
+  if (before !== shown(pane)) redraw($)
 }
 
-async function changeRecording($, pane, before, action) {
-  const current = pane.status
-  if (panes.get(pane.id) !== pane || pane.changing ||
-      before.enabled !== current?.enabled || before.cleanup_confirmed !== current?.cleanup_confirmed) return
+// The user manager can take half a minute to answer.
+async function checkCleanup($, pane) {
+  const version = pane.version
+  const status = await read($, pane, "check", 40000)
+  if (version !== pane.version || panes.get(pane.id) !== pane || status.cleanup_check !== "failed") return
+  pane.cleanupFailed = true
+  redraw($)
+}
+
+function changeNotice(action, status) {
+  if (status.recording === "off" && action !== "enable") return "Recordings deleted."
+  if (action === "disable" && status.recording === "on") return "Recordings were not deleted. Try again."
+  if (action === "enable" && status.recording === "on") return ""
+  if (action === "retry-cleanup" && !status.failed && status.recording !== "stopping") return ""
+  return reasonTexts[status.reason] ?? (action === "enable" ? "Recording could not be turned on. Try again." : "Recording cleanup is unconfirmed.")
+}
+
+async function changeRecording($, pane, recording, action) {
+  if (panes.get(pane.id) !== pane || pane.changing || pane.status?.recording !== recording) return
   // A status read already in flight must not restore a frame after deletion.
   pane.version++
   pane.changing = true
+  pane.confirming = false
+  pane.cleanupFailed = false
   pane.planStep = null
-  pane.status = { enabled: current.enabled, cleanup_confirmed: current.cleanup_confirmed }
   pane.notice = ""
   redraw($)
-  try {
-    const { status, failed } = await read($, action)
-    pane.status = status
-    if (action === "disable") {
-      pane.notice = status.cleanup_confirmed && !status.enabled
-        ? "Recordings deleted."
-        : `${cleanupUnconfirmed} Retry to finish deleting Claude recordings.`
-    } else if (action === "retry-cleanup") {
-      if (failed) {
-        pane.notice = cleanupUnconfirmed
-      } else if (status.enabled) {
-        pane.notice = "The active recording was kept."
-      } else {
-        pane.notice = status.cleanup_confirmed
-          ? "Recording cleanup complete."
-          : cleanupUnconfirmed
-      }
-    } else {
-      pane.notice = failed || !status.enabled ? `Check the current recording status. ${activationIncomplete}` : ""
-    }
-  } catch {
-    pane.status = null
-    pane.notice = action === "enable"
-      ? "Recording could not be enabled. Check its current status."
-      : "Recording cleanup is unconfirmed. Check the status and retry."
-  } finally {
-    pane.changing = false
-    if (panes.get(pane.id) === pane) redraw($)
-  }
+  const status = await read($, pane, action)
+  // A refusal explains this reply only. The controls follow the switch itself.
+  accept(pane, status.failed ? await read($, pane, "status") : status)
+  pane.notice = changeNotice(action, status)
+  pane.changing = false
+  if (panes.get(pane.id) !== pane) return
+  redraw($)
+  await focus($, { off: "enable", stopping: "retry-cleanup" }[pane.status.recording] ?? "delete")
 }
 
-function authorizedPlan(status) {
-  return status?.enabled && status.plan_titles_authorized === true ? status.frame?.plan : null
+async function confirmDeletion($, pane, recording, confirming) {
+  if (panes.get(pane.id) !== pane || pane.changing || pane.status?.recording !== recording) return
+  pane.confirming = confirming
+  redraw($)
+  await focus($, confirming ? "cancel" : "delete")
 }
 
-function planKey(status) {
-  return JSON.stringify(authorizedPlan(status))
+function planKey(pane) {
+  return JSON.stringify(pane.frame?.plan)
 }
 
 function showPlanStep($, pane, key, step) {
-  if (panes.get(pane.id) !== pane || pane.changing || !key || key !== planKey(pane.status)) return
+  if (panes.get(pane.id) !== pane || pane.changing || !key || key !== planKey(pane)) return
   pane.planStep = step
   redraw($)
 }
@@ -152,7 +193,10 @@ export function register(on) {
     if (event.origin?.kind !== "composer" || event.args?.trim()) return { text: direct, isTextDisplayOnly: true }
     const id = await $.session.id()
     if (panes.has(id)) return {}
-    const pane = { id, status: null, notice: "", version: 0, loaded: false, refreshing: false, changing: false, planStep: null }
+    const pane = {
+      id, status: null, frame: null, token: "", notice: "", cleanupFailed: false, confirming: false,
+      version: 0, refreshing: false, changing: false, planStep: null,
+    }
     panes.set(id, pane)
     try {
       const opened = await $.ui.open({ id: office, title: "Agent Crew Office", focus: true, closeOnEscape: true, rows: 18 })
@@ -162,6 +206,7 @@ export function register(on) {
       }
       pane.timer = $.clock.every(2000, () => refresh($, pane))
       await refresh($, pane)
+      if (["on", "paused"].includes(pane.status?.recording)) checkCleanup($, pane)
       return {}
     } catch {
       forget(id)
@@ -173,82 +218,89 @@ export function register(on) {
     const pane = panes.get(await $.session.id())
     const { Box, Text, Button, Image } = $.ui.resolve(event)
     if (!pane) return Text({ children: [unavailable] })
-    const { status, notice, changing } = pane
+    const { status, frame, changing } = pane
     const rowsAvailable = event.viewport?.rows ?? 32
     const compact = rowsAvailable < 24
     const shortest = rowsAvailable <= 16
-    const compactOff = compact && status?.enabled === false && !changing
     const columns = Math.min(64, event.props?.bodyColumns ?? 36)
-    const frame = status?.frame
-    const plan = authorizedPlan(status)
-    const hasPlan = plan?.steps?.length > 0
-    const compactNoPlan = compact && status?.enabled && frame && !hasPlan
     const children = []
     const addLine = (line) => children.push(Text({ children: [line] }))
-    const planIdentity = planKey(status)
-    const planButton = (key, label, step) => children.push(Button({
-      key, label, onPress: () => showPlanStep($, pane, planIdentity, step),
-    }))
-    if (shortest && hasPlan && pane.planStep !== null && !changing) {
+    const button = (key, label, onPress, autoFocus) => Button({ key, label, onPress, ...(autoFocus && { autoFocus }) })
+    const addButton = (...options) => children.push(button(...options))
+    // Two controls share a line, because a short pane has only three.
+    const addPair = (...buttons) => {
+      if (columns < 46) children.push(...buttons)
+      else children.push(Box({ flexDirection: "row", gap: 1, children: buttons }))
+    }
+    const drawn = () => Box({ flexDirection: "column", children })
+    if (changing) {
+      // A pane without any control would lose the focus for good.
+      children.push(Button({ key: "updating", label: "Updating Claude recording…", dim: true, onPress() {} }))
+      return drawn()
+    }
+    if (!status) {
+      addLine("Loading Claude recording status…")
+      return drawn()
+    }
+    const { recording, reason } = status
+    const isOn = recording === "on"
+    const deleteLabel = isOn ? "Turn off and delete recordings" : "Delete recordings"
+    if (pane.confirming) {
+      addLine(deleteQuestion)
+      addPair(
+        button("cancel", "Cancel", () => confirmDeletion($, pane, recording, false), true),
+        button("confirm-deletion", deleteLabel, () => changeRecording($, pane, recording, "disable")),
+      )
+      return drawn()
+    }
+    const plan = isOn && status.plan_titles_authorized === true ? frame?.plan : null
+    const hasPlan = plan?.steps?.length > 0
+    const planIdentity = planKey(pane)
+    const planButton = (key, label, step) => addButton(key, label, () => showPlanStep($, pane, planIdentity, step))
+    if (shortest && hasPlan && pane.planStep !== null) {
       const step = pane.planStep
       planButton("hide-plan", "Hide plan steps", null)
       const nextStep = (step + 1) % plan.steps.length
       if (plan.steps.length > 1) planButton("next-plan-step", nextStep === 0 ? "First plan step" : "Next plan step", nextStep)
       addLine(plan.steps[step])
-      return Box({ flexDirection: "column", children })
+      return drawn()
     }
-    if (changing) {
-      addLine("Updating Claude recording…")
-    } else if (!status) {
-      addLine(pane.loaded ? unavailable : "Loading Claude recording status…")
-    } else if (status.enabled) {
-      if (shortest && hasPlan) {
-        addLine(`Claude recording is on. ${plan.progress}`)
-      } else if (compactNoPlan && shortest && status.plan_titles_authorized === false) {
-        addLine("Recording is on. No plan reported. Turn off and on again for plan titles.")
-      } else if (compactNoPlan) {
-        addLine("Claude recording is on. Off deletes recordings. No plan reported.")
+    const explanation = pane.notice || reasonTexts[reason]
+    const explain = () => { if (explanation) addLine(explanation) }
+    const askDeletion = button("delete", deleteLabel, () => confirmDeletion($, pane, recording, true))
+    const lost = recording === "paused" || recording === "unknown"
+    if (recording === "off" && compact) addLine(`${headings.off} ${compactPrivacy}`)
+    else if (!lost || rowsAvailable > 24) addLine(shortest && hasPlan ? `${headings.on} ${plan.progress}` : headings[recording])
+    if (isOn) {
+      children.push(askDeletion)
+      explain()
+    } else if (lost) {
+      explain()
+      if (recording === "paused" && resumable.includes(reason)) {
+        addPair(button("resume", "Resume recording", () => changeRecording($, pane, recording, "enable")), askDeletion)
       } else {
-        addLine(compact ? "Claude recording is on. Turning it off deletes recordings." : "Claude recording is on.")
+        children.push(askDeletion)
       }
-    } else if (compactOff) {
-      let detail = notice || "New workflows only."
-      if (notice.startsWith(cleanupUnconfirmed)) detail = cleanupUnconfirmed
-      if (notice.endsWith(activationIncomplete)) detail = activationIncomplete
-      addLine(`Claude recording is off. ${detail}`)
+    } else if (recording === "stopping") {
+      explain()
+      addButton("retry-cleanup", "Retry recording cleanup", () => changeRecording($, pane, recording, "retry-cleanup"), true)
     } else {
-      addLine("Claude recording is off.")
-    }
-    if (notice && !compactOff) addLine(notice)
-
-    if (status) {
-      const enabled = status.enabled
-      if (!enabled) {
-        if (compact) {
-          addLine(compactPrivacy)
-        } else {
-          addLine("Records activity metadata for new Agent Crew workflows in Claude.")
-          addLine(privacy)
-        }
+      if (!compact) {
+        addLine("Records activity metadata for new Agent Crew workflows in Claude.")
+        addLine(privacy)
       }
-      if (enabled && !compact) addLine("Turning recording off deletes all saved Claude recordings.")
-      const retry = !enabled && !status.cleanup_confirmed
-      const action = retry ? "retry-cleanup" : enabled ? "disable" : "enable"
-      children.push(Button({
-        key: "recording-control",
-        label: retry ? "Retry recording cleanup" : enabled ? "Disable and delete recordings" : "Enable recording",
-        autoFocus: true,
-        dim: changing,
-        onPress: () => changeRecording($, pane, status, action),
-      }))
+      explain()
+      addButton("enable", "Enable recording", () => changeRecording($, pane, recording, "enable"), true)
     }
-    if (status?.enabled && !changing) {
-      if (!shortest && status.plan_titles_authorized === false) addLine(legacyPlanNotice)
+    if (pane.cleanupFailed && (isOn || recording === "paused")) addLine(cleanupFailed)
+    if (isOn) {
+      if (frame?.notice) addLine(frame.notice)
+      if (status.plan_titles_authorized === false) addLine(legacyPlanNotice)
       if (hasPlan) {
         const step = pane.planStep
         if (step === null) {
           planButton("show-plan", shortest ? shortPlanButton(plan, columns) : "Show plan steps", 0)
-          if (shortest) return Box({ flexDirection: "column", children })
+          if (shortest) return drawn()
           addLine(fitPlanLine(plan.progress, columns))
           if (plan.current) addLine(fitPlanLine(plan.current, columns))
           if (plan.next) addLine(fitPlanLine(plan.next, columns))
@@ -259,9 +311,9 @@ export function register(on) {
           addLine(fitPlanLine(plan.progress, columns))
           addLine(`Step ${step + 1} of ${plan.steps.length}`)
           addLine(plan.steps[step])
-          return Box({ flexDirection: "column", children })
+          return drawn()
         }
-      } else if (frame && !compactNoPlan) {
+      } else if (frame) {
         addLine("No plan reported.")
       }
       const imageColumns = plan?.steps?.length ? Math.min(42, columns) : columns
@@ -271,6 +323,6 @@ export function register(on) {
       }
       for (const line of (frame?.text || "Office activity is unavailable.").split("\n")) addLine(line)
     }
-    return Box({ flexDirection: "column", children })
+    return drawn()
   })
 }

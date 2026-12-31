@@ -45,9 +45,8 @@ func TestDecodeClaudeEnrollment(t *testing.T) {
 		{name: "model-supplied provenance", fields: map[string]any{"mcp_server": nil, "tool_input": map[string]any{"mcp_server": provenance(pluginServer, "plugin")}}},
 		{name: "model-supplied session", fields: map[string]any{"tool_input": map[string]string{"session_id": "claimed-session"}}},
 		{name: "worker", fields: map[string]any{"agent_id": "a71d28542588ac6bf", "agent_type": "lookup"}},
-		{name: "role without agent identity", fields: map[string]any{"agent_type": "lookup"}},
+		{name: "main session run as an agent", fields: map[string]any{"agent_type": "lookup"}, candidate: true},
 		{name: "missing tool call identity", fields: map[string]any{"tool_use_id": nil}},
-		{name: "pre-use", event: "PreToolUse"},
 		{name: "failure", event: "PostToolUseFailure", fields: map[string]any{"error": "synthetic error"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -215,5 +214,44 @@ func TestDecodeRejectsUnregisteredRoleNames(t *testing.T) {
 			raw := fixture(t, "SubagentStart", map[string]any{"agent_id": worker, "agent_type": tc.raw})
 			checkInput(t, tc.client, raw, recording.Input{Kind: recording.Start, Actor: worker})
 		})
+	}
+}
+
+func TestDecodePreUseBindsMainSessionCalls(t *testing.T) {
+	for _, tool := range []string{PluginClaudeBeginTool, PluginClaudePlanTool} {
+		for _, tc := range []struct {
+			name   string
+			fields map[string]any
+			bound  bool
+		}{
+			{"main session", nil, true},
+			{"main session run as an agent", map[string]any{"agent_type": "coder"}, true},
+			{"worker", map[string]any{"agent_id": "a71d28542588ac6bf", "agent_type": "coder"}, false},
+			{"other server", map[string]any{"mcp_server": map[string]string{"name": pluginClaudeBeginServer, "source": "user"}}, false},
+			{"missing provenance", map[string]any{"mcp_server": nil}, false},
+			{"missing call", map[string]any{"tool_use_id": nil}, false},
+		} {
+			fields := map[string]any{
+				"tool_name": tool, "tool_use_id": "call", "tool_input": map[string]any{"revision": "PRIVATE"},
+				"mcp_server": map[string]string{"name": pluginClaudeBeginServer, "source": "plugin"},
+			}
+			for key, value := range tc.fields {
+				fields[key] = value
+			}
+			in, candidate, err := DecodePluginObservation(recording.Claude, strings.NewReader(fixture(t, "PreToolUse", fields)))
+			want := recording.Input{}
+			if tc.bound {
+				want = recording.Input{Client: recording.Claude, Kind: recording.ToolBinding, Session: session, Call: "call"}
+			}
+			if candidate != nil || errors.Is(err, ErrIgnored) == tc.bound || !reflect.DeepEqual(in, want) {
+				t.Errorf("%s %s = %+v, %v", tc.name, tool, in, err)
+			}
+		}
+	}
+	for _, tool := range []string{BeginTool, PlanTool} {
+		raw := fixture(t, "PreToolUse", map[string]any{"tool_name": tool, "tool_use_id": "call", "turn_id": "turn"})
+		if in, _, err := DecodePluginObservation(recording.Codex, strings.NewReader(raw)); !errors.Is(err, ErrIgnored) {
+			t.Errorf("Codex %s before use = %+v, %v", tool, in, err)
+		}
 	}
 }

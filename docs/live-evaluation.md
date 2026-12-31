@@ -198,6 +198,9 @@ Even a complete run leaves these parts of the workflow unmeasured.
 - Failed verification, unattended runs, plan-only and review-only requests.
 - Commits, pushes and pull requests. The implementation cases fail a run that
   changes the index or a ref.
+- The integrated plugin with visualization. The runners install the standalone
+  package and cannot load the plugin. No run shows that a model calls `begin`,
+  publishes plan updates or follows the Codex fallback instructions.
 
 The [offline scenarios](../evals/README.md) `additive-feature`,
 `ambiguous-request`, `authorized-commit`, `simple-plan-only` and

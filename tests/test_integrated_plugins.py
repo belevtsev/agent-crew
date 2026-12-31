@@ -2,6 +2,7 @@
 
 import json
 import os
+import re
 import shutil
 import stat
 import subprocess
@@ -179,10 +180,10 @@ class IntegratedPluginContents(unittest.TestCase):
             self.assertEqual(self.archive.read(path), FIXTURE_EXECUTABLE)
 
     def test_native_wiring_uses_relocatable_binaries(self):
-        common = {"SessionStart", "SessionEnd", "UserPromptSubmit", "PreToolUse", "PostToolUse",
+        common = {"SessionStart", "SessionEnd", "PreToolUse", "PostToolUse",
                   "SubagentStart", "SubagentStop", "Stop"}
         for client, variable, extra in (
-            ("codex", "PLUGIN_ROOT", {"Interrupt", "PostModelRequest"}),
+            ("codex", "PLUGIN_ROOT", {"PostModelRequest"}),
             ("claude", "CLAUDE_PLUGIN_ROOT", {"PostToolUseFailure"}),
         ):
             with self.subTest(client=client):
@@ -205,7 +206,7 @@ class IntegratedPluginContents(unittest.TestCase):
                         group, = groups
                         hook, = group["hooks"]
                         self.assertEqual(hook["type"], "command")
-                        expected_timeout = 3 if client == "codex" and event in {"Interrupt", "SessionEnd"} else 5
+                        expected_timeout = 3 if client == "codex" and event == "SessionEnd" else 5
                         self.assertEqual(hook["timeout"], expected_timeout)
                         result = subprocess.run(
                             ["/bin/sh", "-c", hook["command"]],
@@ -243,7 +244,11 @@ class IntegratedPluginContents(unittest.TestCase):
                         "`pending`", "`in_progress`", "`completed`", "`blocked`", "`skipped`",
                         "on step status changes, other meaningful changes and completion", "delegated agents",
                         "disabled", "failed enrollment", "no plan", "Continue",
-                        "commands", "excerpts", "private details", "receipt",
+                        "commands", "excerpts", "private details",
+                        "After `begin` returns an `agent-crew:enrollment-accepted:v1:` receipt or says this session "
+                        "is already recorded,",
+                        "Use the receipt or reported revision only to recognize enrollment. "
+                        "Always send a revision higher than the last accepted one.",
                     ):
                         self.assertIn(expected, plan)
 
@@ -268,12 +273,22 @@ class IntegratedPluginContents(unittest.TestCase):
         root = "plugins/codex/skills/agent-crew/references/"
         dispatch = self.content(root + "assignments.md").decode()
         self.assertIn("`Agent Crew role: <canonical_role>`", dispatch)
-        self.assertIn('`agent_type="default"`', dispatch)
         self.assertIn('`fork_turns="none"`', dispatch)
         self.assertIn("actual model and effort", dispatch)
         self.assertIn("`jira_writer`", dispatch)
         self.assertIn("hold", dispatch)
         self.assertNotIn("no history fork or generic substitute", dispatch)
+        rules = " ".join(dispatch.split())
+        for rule in (
+            r"the role's `model` and `reasoning_effort` from the \[role table\]\(roles\.tsv\)",
+            r"refuses .*hold `architect`, `reviewer` and `risk_reviewer` until the user approves",
+            r'if the tool offers them, `agent_type="default"` and `task_name="agent_crew_<canonical_role>__<label>"`',
+            r"absolute path of `roles/<canonical_role>\.md`.*full text only if the agent cannot read",
+        ):
+            with self.subTest(rule=rule):
+                self.assertRegex(rules, rule)
+        self.assertNotIn("omit model and effort overrides", rules)
+        self.assertTrue(self.content(root + "roles.tsv").startswith(b"codex\t"))
         self.assertIn("](operations.md)", dispatch)
         audit = self.content(root + "audit.md").decode()
         self.assertIn("[assignment rules](assignments.md)", audit)
@@ -288,6 +303,30 @@ class IntegratedPluginContents(unittest.TestCase):
         self.assertIn("independent `reviewer` and `risk_reviewer`", policy)
         self.assertIn("[assignment rules](assignments.md)", policy)
         self.assertIn("fallback", policy)
+
+    def test_unavailable_writer_holds_follow_the_fallback_rules_in_codex_only(self):
+        holds = {
+            "review-policy.md": "Hold if the required writer is unavailable.",
+            "findings.md": "Hold the affected repair when its required writer is unavailable.",
+        }
+        for guide, hold in holds.items():
+            for client in ("codex", "claude"):
+                with self.subTest(client=client, guide=guide):
+                    text = self.content(f"plugins/{client}/skills/agent-crew/references/{guide}").decode()
+                    if client == "claude":
+                        self.assertIn(hold, text)
+                        continue
+                    self.assertNotIn(hold, text)
+                    self.assertRegex(text, r"required writer is unavailable, apply the \[assignment rules\]"
+                                           r"\(assignments\.md\) and hold [a-z ]*only when they require it\.")
+
+    def test_fallback_task_name_matches_the_recorder(self):
+        dispatch = self.content("plugins/codex/skills/agent-crew/references/assignments.md").decode()
+        contract = sorted((ROOT / "visualizer/internal/contract").glob("*.go"))
+        recorded = {value for path in contract if not path.name.endswith("_test.go")
+                    for value in re.findall(r'=\s*"(agent_crew_[a-z_]*)"', path.read_text(encoding="utf-8"))}
+        self.assertEqual(set(re.findall(r'task_name="([a-z_]+)<canonical_role>__<label>"', dispatch)),
+                         recorded or {"no task name prefix in visualizer/internal/contract"})
 
     def test_diagram_writer_receives_the_private_renderer_in_both_clients(self):
         boundary = ("For draft-only or read-only work, return a draft in the response "

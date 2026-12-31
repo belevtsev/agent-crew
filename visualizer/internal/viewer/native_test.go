@@ -52,6 +52,8 @@ func TestNativeOfficeResource(t *testing.T) {
 
 func TestNativeOfficeBridgeInWebKit(t *testing.T) { runViewerInWebKit(t, "native") }
 
+func TestNativeRecordingStatesInWebKit(t *testing.T) { runViewerInWebKit(t, "native-states") }
+
 func TestNativeOfficeBoundedViewsInWebKit(t *testing.T) { runViewerInWebKit(t, "native-bounded") }
 
 func TestNativeOfficeSessionPagesInWebKit(t *testing.T) { runViewerInWebKit(t, "native-paged") }
@@ -181,7 +183,8 @@ func TestAppViewBoundedPreservesSnapshotAndLargestSuffix(t *testing.T) {
 	if len(full.Activity) != 11999 || fits(full) {
 		t.Fatal("control must exceed the budget after model usage is filtered")
 	}
-	boundedValue, err := AppViewBounded(ctx, reader, "session-A", nil, fits)
+	latest := uint64(12000)
+	boundedValue, err := AppViewBounded(ctx, reader, "session-A", &latest, fits)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -214,6 +217,31 @@ func TestAppViewBoundedPreservesSnapshotAndLargestSuffix(t *testing.T) {
 	value, err = AppViewBounded(ctx, reader, "session-A", &earlier, func(value any) bool { return len(value.(viewData).Activity) == 0 })
 	if err != nil || !value.(viewData).ActivityTruncated || value.(viewData).Activity == nil || len(value.(viewData).Activity) != 0 {
 		t.Fatalf("snapshot-only response lost truncation or JSON-array shape: %v", err)
+	}
+}
+
+func TestLiveViewKeepsTheNewestRows(t *testing.T) {
+	ctx := context.Background()
+	fits := func(any) bool { return true }
+	value, err := AppViewBounded(ctx, sizeFixtureReader{}, "session-A", nil, fits)
+	if err != nil {
+		t.Fatal(err)
+	}
+	live := value.(viewData)
+	if len(live.Activity) != 500 || live.Activity[0].Sequence != "11501" || live.Activity[499].Sequence != "12000" || !live.ActivityTruncated {
+		t.Errorf("live view has %d rows, truncated=%t", len(live.Activity), live.ActivityTruncated)
+	}
+	if live.Through != "12000" || len(live.Agents) != 2 || live.Agents[0].Ordinal != 2 || live.Agents[1].Ordinal != 1 {
+		t.Errorf("a shorter timeline changed the snapshot: %+v", live.Agents)
+	}
+	earlier := uint64(12000)
+	value, err = AppViewBounded(ctx, sizeFixtureReader{}, "session-A", &earlier, fits)
+	if err != nil || len(value.(viewData).Activity) != 11999 || value.(viewData).ActivityTruncated {
+		t.Errorf("replay must keep every row that fits: %v", err)
+	}
+	few, err := AppViewBounded(ctx, &workflowReader{}, "session-A", nil, fits)
+	if err != nil || few.(viewData).ActivityTruncated {
+		t.Errorf("a short recording is marked as limited: %v", err)
 	}
 }
 

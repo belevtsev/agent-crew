@@ -144,6 +144,9 @@ func TestDecodeSessionStartSources(t *testing.T) {
 				raw := fixture(t, "SessionStart", fields)
 				got, candidate, err := DecodeObservation(client, strings.NewReader(raw), true)
 				want := recording.Input{Client: client, Session: session, Kind: tc.want}
+				if client == recording.Claude && tc.source == "clear" {
+					want.Kind = recording.Startup
+				}
 				if err != nil || candidate != nil || !reflect.DeepEqual(got, want) {
 					t.Fatalf("input = %+v, candidate present = %t, error = %v, want %+v and no candidate", got, candidate != nil, err, want)
 				}

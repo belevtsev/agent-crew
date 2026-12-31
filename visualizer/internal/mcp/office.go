@@ -18,6 +18,7 @@ type Office interface {
 	Status(context.Context) (office.Status, error)
 	SetEnabled(context.Context, bool) (office.Status, error)
 	RetryCleanup(context.Context) (office.Status, error)
+	CheckCleanup(context.Context) office.CleanupCheck
 }
 
 const (
@@ -29,6 +30,8 @@ const (
 	officeRetryCleanup     = "office_retry_cleanup"
 	maxOfficeResult        = 1024 * 1024
 	unavailableText        = "Agent Crew visualization is unavailable."
+	pausedText             = "Visualization is paused. Saved recordings are kept."
+	unknownText            = "Visualization status is unknown. Saved recordings may remain."
 	cleanupUnconfirmedText = "Visualization is off. Agent Crew could not confirm cleanup is complete."
 )
 
@@ -142,10 +145,15 @@ func (c *connection) callOffice(reply *response, name string, input map[string]j
 		if len(input) != 0 {
 			return reply.fail(-32602, "This tool accepts no arguments")
 		}
-		reply.Result = officeStatusResult(context.Background(), c.options.Office, true)
+		status, _ := c.options.Office.Status(c.ctx)
+		reply.Result = officeStatusText(status)
 		return reply
-	case settingsRead, settingsUpdate, officeRetryCleanup, "office", "office_status", "office_sessions", "office_view":
-		if !directCodexCall(meta) {
+	case settingsUpdate:
+		if on, valid := visualizationUpdate(input); !officeCall(meta) || (on || !valid) && !directCodexCall(meta) {
+			return reply.fail(-32602, "This tool requires the Codex app")
+		}
+	case settingsRead, officeRetryCleanup, "office", "office_status", "office_sessions", "office_view":
+		if !officeCall(meta) {
 			return reply.fail(-32602, "This tool requires the Codex app")
 		}
 	default:
@@ -155,31 +163,36 @@ func (c *connection) callOffice(reply *response, name string, input map[string]j
 		return reply.fail(-32602, "This tool accepts no arguments")
 	}
 
-	ctx := context.Background()
+	ctx := c.ctx
 	backend := c.options.Office
 	switch name {
 	case "office":
+		c.checkCleanup()
 		reply.Result = resultWithData(nil)
 	case settingsRead:
-		status, err := backend.Status(ctx)
-		if err != nil {
-			reply.Result = officeUnavailable()
-		} else {
-			reply.Result = resultWithData(officeSettings(status))
-		}
+		status, _ := backend.Status(ctx)
+		reply.Result = resultWithData(officeSettings(status))
 	case settingsUpdate:
 		on, valid := visualizationUpdate(input)
 		if !valid {
 			return reply.fail(-32602, "Expected a boolean visualization setting")
 		}
 		reply.Result = updateOfficeSettings(ctx, backend, on)
+		c.cleanup.reset()
 	case officeRetryCleanup:
 		if input == nil {
 			return reply.fail(-32602, "Expected an empty arguments object")
 		}
 		reply.Result = retryOfficeCleanup(ctx, backend)
 	case "office_status":
-		reply.Result = officeStatusResult(ctx, backend, false)
+		status, _ := backend.Status(ctx)
+		data := officeStatusData(status)
+		data["planTitlesAuthorized"] = status.PlanTitlesAuthorized && status.Recording == office.On
+		data["cleanupCheck"] = office.CheckUnknown
+		if status.Recording == office.On || status.Recording == office.Paused {
+			data["cleanupCheck"] = c.cleanup.last()
+		}
+		reply.Result = resultWithData(data)
 	case "office_sessions":
 		cursor, selected, valid := officeSessionArguments(input)
 		if !valid {
@@ -196,6 +209,18 @@ func (c *connection) callOffice(reply *response, name string, input map[string]j
 		})
 	}
 	return reply
+}
+
+// officeCall accepts metadata that a newer Codex adds to calls from its app,
+// but refuses every field that comes with a call from the model.
+func officeCall(raw json.RawMessage) bool {
+	meta, ok := objectFields(raw)
+	for _, name := range []string{"callId", "x-codex-turn-metadata", "sessionId", "windowId", "itemId", "plugin_id"} {
+		if _, found := meta[name]; found {
+			return false
+		}
+	}
+	return ok && validCorrelation(stringValue(meta["threadId"]))
 }
 
 func directCodexCall(raw json.RawMessage) bool {
@@ -269,10 +294,6 @@ func resultWithData(data any) officeResult {
 	return officeResult{Content: []map[string]string{}, StructuredContent: data}
 }
 
-func officeUnavailable() officeResult {
-	return officeFailure("unavailable", unavailableText)
-}
-
 func officeFailure(code, message string) officeResult {
 	return officeResult{
 		Content:           []map[string]string{{"type": "text", "text": message}},
@@ -298,81 +319,66 @@ func officeSettings(status office.Status) map[string]any {
 }
 
 func settingsValues(status office.Status) map[string]bool {
-	return map[string]bool{"visualization": status.Enabled}
+	return map[string]bool{"visualization": status.Recording == office.On}
 }
 
 func updateOfficeSettings(ctx context.Context, backend Office, on bool) officeResult {
+	// Enabling again can fail to verify the job while recording stays on.
+	// Off is only reported once the recordings and the job are gone.
 	status, err := backend.SetEnabled(ctx, on)
-	enableFailed := on && err != nil
-	if err != nil || !settingApplied(status, on) {
-		// Refresh the effective setting after a partial transition. Only the
-		// enable operation can verify that scheduled cleanup was installed.
-		status, err = backend.Status(ctx)
-	}
-	if err != nil {
-		return officeUnavailable()
-	}
-	if !enableFailed && settingApplied(status, on) {
+	if on && err == nil && status.Recording == office.On || !on && status.Recording == office.Off {
 		return resultWithData(map[string]any{"values": settingsValues(status)})
 	}
-	code, message := "unavailable", unavailableText
-	if !on && !status.Enabled && !status.CleanupConfirmed {
-		code = "cleanup_unconfirmed"
-		message = cleanupUnconfirmedText
+	result := officeFailure("unavailable", unavailableText)
+	if !on && (status.Recording == office.Stopping || status.Recording == office.Unknown) {
+		result = cleanupUnconfirmed(status)
 	}
-	result := officeFailure(code, message)
-	result.StructuredContent = map[string]any{"code": code, "values": settingsValues(status)}
+	data := result.StructuredContent.(map[string]any)
+	data["values"], data["recording"], data["reason"] = settingsValues(status), status.Recording, status.Reason
 	return result
 }
 
-func settingApplied(status office.Status, on bool) bool {
-	return status.Enabled == on && (on || status.CleanupConfirmed)
+func cleanupUnconfirmed(status office.Status) officeResult {
+	text := cleanupUnconfirmedText
+	if status.Recording == office.Unknown {
+		text = unknownText
+	}
+	return officeFailure("cleanup_unconfirmed", text)
 }
 
 func retryOfficeCleanup(ctx context.Context, backend Office) officeResult {
-	status, err := backend.RetryCleanup(ctx)
-	if err != nil {
-		// Cleanup may have completed before an error, or another window may
-		// have enabled visualization while this retry was pending.
-		status, err = backend.Status(ctx)
-		if err != nil {
-			return officeUnavailable()
-		}
-	}
+	status, _ := backend.RetryCleanup(ctx)
 	data := officeStatusData(status)
-	if status.Enabled || status.CleanupConfirmed {
+	if status.Recording != office.Stopping && status.Recording != office.Unknown {
 		return resultWithData(data)
 	}
-	const code = "cleanup_unconfirmed"
-	result := officeFailure(code, cleanupUnconfirmedText)
-	data["code"] = code
+	result := cleanupUnconfirmed(status)
+	data["code"] = "cleanup_unconfirmed"
 	result.StructuredContent = data
 	return result
 }
 
 func officeStatusData(status office.Status) map[string]any {
-	return map[string]any{"enabled": status.Enabled, "cleanupConfirmed": status.CleanupConfirmed}
+	return map[string]any{
+		"enabled": status.Enabled, "cleanupConfirmed": status.CleanupConfirmed,
+		"recording": status.Recording, "reason": status.Reason,
+	}
 }
 
-func officeStatusResult(ctx context.Context, backend Office, includeText bool) officeResult {
-	status, err := backend.Status(ctx)
-	if err != nil {
-		return officeUnavailable()
+func officeStatusText(status office.Status) officeResult {
+	text := unknownText
+	switch status.Recording {
+	case office.On:
+		text = "Visualization is on."
+	case office.Off:
+		text = "Visualization is off. Cleanup is confirmed."
+	case office.Stopping:
+		text = "Visualization is off. Cleanup is unconfirmed."
+	case office.Paused:
+		text = pausedText
 	}
-	data := officeStatusData(status)
-	if !includeText {
-		data["planTitlesAuthorized"] = status.Enabled && status.PlanTitlesAuthorized
-	}
-	result := resultWithData(data)
-	if includeText {
-		message := "Visualization is off. Cleanup is unconfirmed."
-		if status.Enabled {
-			message = "Visualization is on."
-		} else if status.CleanupConfirmed {
-			message = "Visualization is off. Cleanup is confirmed."
-		}
-		result.Content = append(result.Content, map[string]string{"type": "text", "text": message})
-	}
+	result := resultWithData(officeStatusData(status))
+	result.Content = append(result.Content, map[string]string{"type": "text", "text": text})
 	return result
 }
 
@@ -384,14 +390,16 @@ func readOfficeData(ctx context.Context, backend Office, read func() officeResul
 }
 
 func officeReadDenied(ctx context.Context, backend Office) (officeResult, bool) {
-	status, err := backend.Status(ctx)
-	if err != nil {
-		return officeUnavailable(), true
-	}
-	if !status.Enabled {
+	status, _ := backend.Status(ctx)
+	switch status.Recording {
+	case office.On:
+		return officeResult{}, false
+	case office.Off, office.Stopping:
 		return officeFailure("disabled", "Visualization is off."), true
+	case office.Paused:
+		return officeFailure("paused", pausedText), true
 	}
-	return officeResult{}, false
+	return officeFailure("unavailable", unavailableText), true
 }
 
 func officeSessionPage(ctx context.Context, backend Office, reply *response, cursor, selected string) *response {

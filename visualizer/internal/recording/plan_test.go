@@ -230,3 +230,58 @@ func TestOfficePlanFollowsEnrolledRootWhenWorkingDirectoryChanges(t *testing.T) 
 		t.Errorf("same enrolled root did not record the plan: %+v", view)
 	}
 }
+
+func requireLastRevision(t *testing.T, err, reason error, last uint64) {
+	t.Helper()
+	var refusal RevisionError
+	if !errors.Is(err, reason) || !errors.As(err, &refusal) || refusal.Last != last {
+		t.Errorf("refusal = %v (last revision %d), want %v with revision %d", err, refusal.Last, reason, last)
+	}
+}
+
+func publishPlan(t *testing.T, s *Store, call string, revision uint64) error {
+	t.Helper()
+	plan := Plan{Revision: revision, Steps: []PlanStep{{Title: "Step", Status: "pending"}}}
+	receipt, err := s.IssuePlanReceipt(context.Background(), Codex, privateSession, "turn", call, plan)
+	if err != nil {
+		return err
+	}
+	return s.Observe(context.Background(), Input{
+		Client: Codex, Kind: PlanUpdate, Session: privateSession, Turn: "turn", Call: call, Receipt: receipt, Plan: &plan,
+	})
+}
+
+func TestRepeatedBeginReportsLastRevision(t *testing.T) {
+	s, _ := setup(t, false)
+	enroll(t, s, privateSession)
+	begin := func() error {
+		_, err := s.IssueEnrollment(context.Background(), privateSession, "turn", "begin-again")
+		return err
+	}
+	requireLastRevision(t, begin(), ErrAlreadyRecorded, 0)
+	if err := publishPlan(t, s, "plan", 6); err != nil {
+		t.Fatal(err)
+	}
+	requireLastRevision(t, begin(), ErrAlreadyRecorded, 6)
+	observe(t, s, Input{Client: Codex, Session: privateSession}, SessionEnd)
+	if err := begin(); !errors.Is(err, ErrNotEligible) {
+		t.Errorf("begin in an ended recording = %v, want %v", err, ErrNotEligible)
+	}
+}
+
+func TestRefusedPlanReportsLastRevision(t *testing.T) {
+	s, _ := setup(t, false)
+	if err := publishPlan(t, s, "early", 1); !errors.Is(err, ErrNotEligible) || errors.Is(err, ErrPlanRevision) {
+		t.Errorf("plan without a recording = %v, want %v", err, ErrNotEligible)
+	}
+	enroll(t, s, privateSession)
+	if err := publishPlan(t, s, "first", 3); err != nil {
+		t.Fatal(err)
+	}
+	for _, revision := range []uint64{1, 3} {
+		requireLastRevision(t, publishPlan(t, s, "lower", revision), ErrPlanRevision, 3)
+	}
+	if err := publishPlan(t, s, "next", 4); err != nil {
+		t.Errorf("higher revision was refused: %v", err)
+	}
+}

@@ -136,7 +136,7 @@ func TestCodexEnrollmentRequiresHostCorrelationAndOneUseIssuer(t *testing.T) {
 	if len(issued) != 1 || issued[0] != (CodexCall{Session: "session", Turn: "turn", Call: "call"}) {
 		t.Fatalf("receipt issuer received unexpected bindings: %#v", issued)
 	}
-	if strings.Count(output.String(), `"isError":true`) != 3 || strings.Count(output.String(), `agent-crew:enrollment-accepted:v1:`+token) != 1 {
+	if strings.Count(output.String(), `"isError":false`) != 4 || strings.Count(output.String(), "This session is not being recorded.") != 3 || strings.Count(output.String(), `agent-crew:enrollment-accepted:v1:`+token) != 1 {
 		t.Fatal("Codex receipt success and rejection results did not match the requests")
 	}
 }
@@ -168,7 +168,7 @@ func TestClaudeReceiptUsesProcessSessionAndNativeCallMetadata(t *testing.T) {
 	if len(issued) != 1 || issued[0] != (ClaudeCall{Session: "cli-session", Call: "first"}) {
 		t.Fatal("Claude receipt issuer did not bind the native process session and call")
 	}
-	if strings.Count(output.String(), `"isError":true`) != 1 || strings.Count(output.String(), `agent-crew:enrollment-accepted:v1:`+token) != 1 || strings.Contains(output.String(), "spoofed") {
+	if strings.Count(output.String(), `"isError":false`) != 2 || strings.Count(output.String(), "This session is not being recorded.") != 1 || strings.Count(output.String(), `agent-crew:enrollment-accepted:v1:`+token) != 1 || strings.Contains(output.String(), "spoofed") {
 		t.Fatal("Claude responses did not reflect a single successful bound receipt")
 	}
 }

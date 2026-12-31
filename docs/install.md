@@ -159,6 +159,8 @@ Include `--balanced` in all three commands to set and verify the coordinator mod
 
 `architect` writes every plan in `coding-team` and `coding-teams`. Without the installed roles or access to its model, plan requests and changes at Standard or above in those skills stop before any edit. To continue, install the matching roles, restore access to the model or explicitly approve a substitute, then ask again.
 
+In a build from this checkout, Agent Crew needs `architect` for every plan, including a focused test-first fix, because a behavior change is at least Standard. Without it, the request is held before any edit.
+
 ### Published v2.3.0 workflows
 
 The [published v2.3.0 release](https://github.com/belevtsev/agent-crew/releases/tag/v2.3.0) uses separate shortcuts. Start with `$coding-team` in standalone Codex or `/coding-team` in standalone Claude Code for one change. In the Codex marketplace plugin, select `agent-crew:coding-team`. The same package exposes `coding-teams` for batches, `team-audit` for audits, `clarify` for requirements, `test-first` for test-first work, and `archify` for diagrams.
@@ -167,7 +169,7 @@ A build from this checkout takes the same requests through Agent Crew. Replace s
 
 ## Agent Crew with visualization
 
-Build the local plugin for an Apple silicon Mac and install it in Codex, Claude Code, or both. Each plugin coordinates Agent Crew workflows and includes an optional pixel office. Visualization starts off in each client.
+Build the local plugin for an Apple silicon Mac and install it in Codex, Claude Code, or both. No release includes a prebuilt plugin or a checksum for one. Each plugin coordinates Agent Crew workflows and includes an optional pixel office. Visualization starts off in each client.
 
 ### Build the local package
 
@@ -181,7 +183,7 @@ The builder writes `agent-crew-integrated-macos-arm64.zip` and an `agent-crew-in
 
 ### Register the marketplace and install the plugin
 
-The marketplace is registered as `agent-crew` in each client, and the plugin ID is `agent-crew@agent-crew`. If that marketplace is already registered, check its source and follow [Replace or remove the plugin](#replace-or-remove-the-plugin) before registering this folder. Use one source of Agent Crew skills per client. If you have a standalone install, save custom settings and skill edits before switching. For Claude Code, use the standalone install's [rollback preview and recovery instructions](#backups-and-recovery). For Codex, the [matching roles-only installer](#install-matching-codex-roles-from-this-checkout) previews which installer-managed loose skills it will back up and remove.
+The marketplace is registered as `agent-crew` in each client, and the plugin ID is `agent-crew@agent-crew`. If that marketplace is already registered, check its source and follow [Replace or remove the plugin](#replace-or-remove-the-plugin) before registering this folder. Use one source of Agent Crew skills per client. If you have a standalone install, save custom settings and skill edits before switching. For Claude Code, use the standalone install's [rollback preview and recovery instructions](#backups-and-recovery). Each rollback undoes one install or update, so after an upgrade one rollback returns the older standalone version. Preview with `sh install.sh --target claude --rollback --dry-run`, apply with `sh install.sh --target claude --rollback`, and repeat both until the installer reports "There is no managed claude installation to roll back". If you edited an earlier skill and upgraded with `--replace`, one rollback restores your edit and the next one refuses until you add `--replace`. Save a copy of the edit first, because `--replace` removes the file after backing it up. For Codex, the [matching roles-only installer](#install-matching-codex-roles-from-this-checkout) previews which installer-managed loose skills it will back up and remove.
 
 Set the absolute path to the marketplace folder. The example uses the output directory above.
 
@@ -236,7 +238,7 @@ sh "$roles_dir/install.sh" --target codex --roles-only --bundle "$roles_dir/agen
 
 ### Replace or remove the plugin
 
-If the installed plugin includes an office, [turn visualization off and confirm cleanup](visualizer.md#turn-off-visualization) before replacing, disabling, or uninstalling it. Turning visualization off deletes recordings. Decide whether to keep the recordings before proceeding. Repeat for each client you are changing. Keep the old marketplace folder or its original source, and save any installer and bundle that supplied its native Codex roles.
+If the installed plugin includes an office, decide whether to keep its recordings. To delete them, [turn visualization off and confirm cleanup](visualizer.md#turn-off-visualization) before replacing, disabling, or uninstalling the plugin. Do this before going back to an earlier build too, because an earlier build can record without pausing. Repeat for each client you are changing. Keep the old marketplace folder or its original source, and save any installer and bundle that supplied its native Codex roles.
 
 If you updated native Codex roles and want to return to the previous plugin, restore the previous role setup before removing the current plugin or marketplace. Use the role installer from the build you are undoing. Set `roles_dir` to that build's role installer directory and use the same Codex profile and installer state directory as the upgrade.
 
@@ -266,7 +268,15 @@ claude plugin uninstall agent-crew@agent-crew --scope user
 claude plugin marketplace remove agent-crew --scope user
 ```
 
-To upgrade, build into a new directory, then register that folder and install it using the same client steps. If you use native Codex roles, [install matching roles from the same checkout](#install-matching-codex-roles-from-this-checkout) even when the displayed versions match. To go back, register the saved marketplace source and reinstall its plugin. If the saved Codex setup used native roles, confirm that the restored roles match that plugin build and that the GitHub role can use the push-scope helper in that plugin. Keep a single active copy of Agent Crew in each client. Start a fresh session after either change.
+To upgrade, build into a new directory, then register that folder and install it using the same client steps. Recording pauses if the client treats the new plugin as a new installation. Choose Resume to keep using the saved recordings. Claude Code does this after an uninstall and a new install. Codex does it after `codex plugin remove`, and when you add the same version again. To upgrade Codex to a different version without pausing, skip `plugin remove`: run `codex plugin marketplace remove agent-crew`, `codex plugin marketplace add "$marketplace_dir"` with the new folder, and `codex plugin add agent-crew@agent-crew`. Codex asks you to approve the hooks again after every update. If you use native Codex roles, [install matching roles from the same checkout](#install-matching-codex-roles-from-this-checkout) even when the displayed versions match. To go back, register the saved marketplace source and reinstall its plugin. If the saved Codex setup used native roles, confirm that the restored roles match that plugin build and that the GitHub role can use the push-scope helper in that plugin. Keep a single active copy of Agent Crew in each client. Start a fresh session after either change.
+
+If you already uninstalled with recording on, saved recordings expire after 30 days and the hourly job then removes itself. To delete them now, run this with `<client>` replaced by `codex` or `claude`.
+
+```sh
+"$HOME/.local/state/agent-crew-office/<client>/crew" disable --client <client> --delete-recordings
+```
+
+A copy left by an earlier build does not know this command. Install the current plugin again, then turn recording off. If the job stays loaded after its files are gone, stop it with `launchctl bootout gui/$(id -u)/com.belevtsev.agent-crew.office.<client>`. See [After uninstalling the plugin](visualizer.md#after-uninstalling-the-plugin).
 
 ## Install from a local marketplace
 
@@ -328,7 +338,7 @@ Check the child session for the `lookup` role and compare its observed model and
 
 ### Claude Code plugin
 
-The plugin supplies the skills and all 14 named specialists. Start with a clean profile or [resolve a previous standalone installation](#backups-and-recovery) before switching. The plugin's specialist definitions carry their own assignments.
+The plugin supplies the skills and all 14 named specialists. Start with a clean profile or [remove a previous standalone installation](#register-the-marketplace-and-install-the-plugin) before switching. The plugin's specialist definitions carry their own assignments.
 
 ```sh
 claude plugin marketplace add "$marketplace_dir/agent-crew-marketplace"

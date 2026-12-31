@@ -10,7 +10,10 @@
   const office = document.getElementById('office');
   const status = { enabled: Boolean(fixture.bounded || fixture.paged), cleanupConfirmed: true, planTitlesAuthorized: false };
   const calls = [];
-  let connected = true;
+  let rejecting = false;
+  let statusDelay = 0;
+  let slowReplies = 0;
+  let refusal = '';
   let initialized = false;
   let holdThrough = null;
   let heldReply;
@@ -31,6 +34,18 @@
   function result(id, data, isError = false) {
     return { jsonrpc: '2.0', id, result: { content: [], structuredContent: data, isError } };
   }
+  // A scenario can name a recording state. Otherwise it follows the two switches.
+  function currentStatus() {
+    const recording = status.enabled ? 'on' : status.cleanupConfirmed ? 'off' : 'stopping';
+    return { recording, reason: '', cleanupCheck: 'unknown', ...status };
+  }
+  function setRecording(recording, reason = '') {
+    Object.assign(status, { recording, reason, enabled: recording === 'on' });
+  }
+  function followSwitches() {
+    delete status.recording;
+    delete status.reason;
+  }
   function cleanupRequest(action) {
     if (!holdNextCleanup) { action(); return; }
     holdNextCleanup = false;
@@ -49,15 +64,23 @@
     if (data.method === 'ui/notifications/initialized') initialized = true;
     if (data.method !== 'tools/call') return;
     calls.push(data.params);
-    if (!initialized || !connected) return;
+    if (!initialized) return;
+    if (rejecting) { send({ id: data.id, error: { code: -32000, message: 'Server disconnected' } }); return; }
     const args = data.params.arguments;
     const latest = fixture.views['86'];
     switch (data.params.name) {
-      case 'office_status': send(result(data.id, status)); break;
+      case 'office_status': {
+        const reply = result(data.id, currentStatus());
+        if (statusDelay) setTimeout(() => { slowReplies++; send(reply); }, statusDelay);
+        else send(reply);
+        break;
+      }
       case 'office_sessions':
       case 'office_view': {
-        if (!status.enabled) {
-          send(result(data.id, { code: 'disabled' }, true));
+        const { recording } = currentStatus();
+        if (recording !== 'on') {
+          const code = { off: 'disabled', stopping: 'disabled', paused: 'paused' }[recording] ?? 'unavailable';
+          send(result(data.id, { code }, true));
           break;
         }
         if (data.params.name === 'office_sessions') {
@@ -101,12 +124,16 @@
         break;
       }
       case 'settings_update':
-        if (args.set.visualization) {
+        if (args.set.visualization && refusal) {
+          send(result(data.id, { code: 'unavailable', values: { visualization: false }, ...currentStatus(), reason: refusal }, true));
+        } else if (args.set.visualization) {
+          followSwitches();
           status.enabled = true;
           status.cleanupConfirmed = true;
           status.planTitlesAuthorized = true;
           send(result(data.id, { values: { visualization: true } }));
         } else cleanupRequest(() => {
+          followSwitches();
           status.enabled = false;
           status.cleanupConfirmed = !failCleanup;
           status.planTitlesAuthorized = false;
@@ -122,8 +149,8 @@
         }
         cleanupRequest(() => {
           if (!status.enabled) status.cleanupConfirmed = !failCleanup;
-          if (status.enabled || status.cleanupConfirmed) send(result(data.id, status));
-          else send(result(data.id, { ...status, code: 'cleanup_unconfirmed' }, true));
+          if (status.enabled || status.cleanupConfirmed) send(result(data.id, currentStatus()));
+          else send(result(data.id, { ...currentStatus(), code: 'cleanup_unconfirmed' }, true));
         });
         break;
     }

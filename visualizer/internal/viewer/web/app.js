@@ -13,7 +13,7 @@ const state = {
   sessions: [], session: null, cursor: null, view: null, model: null, viewError: null,
   sessionLabels: new Map(),
   sessionPageCursors: [""], sessionPageRequest: null, nextSessionCursor: "", sessionPageError: null, pagedSessions: false,
-  agent: null, desk: true, observation: null, observationOrigin: null, activityLimit: pageSize, initialized: false,
+  agent: null, desk: true, observation: null, observationOrigin: null, activityLimit: pageSize, initialized: false, stepping: 0n,
   officePage: 0, dispatchOffset: 0, traceReturn: null,
   panel: "list", replayOpen: false, mapEnd: null, collapsed: new Set(),
 };
@@ -30,7 +30,7 @@ const userLane = Symbol("User");
 const unknownLane = Symbol("Unknown actor");
 const statusLabels = new Map([
   ["started", "Started"], ["stopped", "Stopped"], ["completed", "Completed"],
-  ["conflicting", "Conflicting status"],
+  ["interrupted", "Interrupted"], ["end_not_observed", "End not observed"], ["conflicting", "Conflicting status"],
 ]);
 const roleLabels = new Map([
   ["coder_pro", "Coder Pro"], ["context_explorer", "Context Explorer"], ["diagram_writer", "Diagram Writer"],
@@ -50,11 +50,30 @@ const toolLabels = new Map([
   ["skill", "Skill"], ["web", "Web"], ["mcp", "MCP"], ["other", "Other"],
 ]);
 
+const reasonTexts = {
+  not_confirmed: "Recording is paused until you confirm it for this installation. Saved recordings are kept.",
+  install_changed: "The plugin was installed again. Recording is paused until you resume it. Saved recordings are kept.",
+  other_profile: "Recording was turned on from another profile. Resume to use it here instead. Saved recordings are kept.",
+  plugin_removed: "The plugin is no longer installed in this profile. Saved recordings are kept until they expire or you delete them.",
+  install_unverified: "This plugin installation could not be checked, so recording is paused. Saved recordings are kept.",
+  clock: "New sessions are not recorded because this Mac's clock moved back. Wait for the time to catch up, or turn recording off and on. Turning it off deletes saved recordings.",
+  home_mismatch: "Recording needs your normal home folder. Start the client without changing HOME and try again.",
+  launch_agents_unsafe: "Other users can change your LaunchAgents folder. Fix its permissions and try again.",
+  state_dir_unsafe: "The recording folder is not private to your account. Fix its permissions and try again.",
+  record_damaged: "The recording switch is damaged. Delete recordings to reset it. If that fails, see the visualizer guide.",
+  job_unverified: "The hourly cleanup job could not be checked. Try again, or see the visualizer guide.",
+  busy: "Another window is changing this setting. Try again.",
+  unknown: "The recording status could not be read. Try again.",
+};
+const cleanupFailedText = "The hourly cleanup job is not running, so recordings may stay longer than 30 days. Allow it in System Settings > General > Login Items, or turn recording off.";
+const resumable = ["not_confirmed", "install_changed", "other_profile"];
+
 let polling;
 let pending;
 let officeStatus;
+let shownRecording;
 let settingsBusy = false;
-const transport = createTransport({ refresh, setOfficeStatus, showConnection });
+const transport = createTransport({ refresh, setOfficeStatus, showConnection, clearOffice });
 
 function text(node, value) {
   if (node.textContent !== value) node.textContent = value;
@@ -98,7 +117,7 @@ function showConnection(heading, message, empty = false) {
   text(elements["connection-heading"], heading);
   text(elements.notice, message);
   elements.connection.toggleAttribute("data-empty", empty);
-  elements.connection.toggleAttribute("data-office-off", officeStatus?.enabled === false);
+  elements.connection.toggleAttribute("data-office-off", ["off", "stopping"].includes(recordingState()));
   elements["empty-office-art"].hidden = !empty;
   elements["retry-view"].hidden = state.viewError === null;
   elements.connection.hidden = !message;
@@ -112,11 +131,16 @@ function stopPolling() {
   pending = null;
 }
 
+function followLatest() {
+  state.cursor = null;
+  state.stepping = 0n;
+}
+
 function clearOffice() {
   resetSelection();
   state.sessions = [];
   state.session = null;
-  state.cursor = null;
+  followLatest();
   state.initialized = false;
   state.sessionPageCursors = [""];
   state.sessionPageRequest = null;
@@ -132,59 +156,110 @@ function showSettingsNotice(message) {
   elements["visualization-notice"].hidden = !message;
 }
 
+// recordingState is empty while the plugin has not said how the switch stands.
+function recordingState() {
+  if (!officeStatus) return "";
+  return ["on", "off", "stopping", "paused"].includes(officeStatus.recording) ? officeStatus.recording : "unknown";
+}
+
+function officeOpen() {
+  return !transport.native || (recordingState() === "on" && !settingsBusy);
+}
+
 function renderSettings() {
   const toggle = elements["visualization-toggle"];
-  const enabled = officeStatus?.enabled === true;
-  const inWorkspace = enabled && !elements["session-workspace"].hidden;
+  const recording = settingsBusy ? "" : recordingState();
+  const paused = recording === "paused";
+  const inWorkspace = recording === "on" && !elements["session-workspace"].hidden;
   const slot = elements[inWorkspace ? "visualization-active-slot" : "visualization-inactive-slot"];
-  if (toggle.parentElement !== slot) slot.append(toggle);
-  toggle.hidden = !officeStatus || !elements["visualization-confirm"].hidden;
-  toggle.disabled = settingsBusy;
+  if (toggle.parentElement !== slot) {
+    const focused = document.activeElement === toggle;
+    slot.prepend(toggle);
+    if (focused) toggle.focus({ preventScroll: true });
+  }
+  const confirming = !elements["visualization-confirm"].hidden;
+  toggle.hidden = confirming || !recording || recording === "unknown" || (paused && !resumable.includes(officeStatus.reason));
   if (inWorkspace) toggle.setAttribute("aria-label", "Disable visualization");
   else toggle.removeAttribute("aria-label");
-  const label = enabled ? (inWorkspace ? "Disable" : "Disable visualization") :
-    officeStatus?.cleanupConfirmed === false ? "Retry cleanup" : "Enable visualization";
-  text(toggle, label);
-  elements["visualization-feedback"].hidden = elements["visualization-confirm"].hidden && elements["visualization-notice"].hidden;
+  text(toggle, recording === "on" ? (inWorkspace ? "Disable" : "Disable visualization") :
+    paused ? "Resume visualization" : recording === "stopping" ? "Retry cleanup" : "Enable visualization");
+  elements["visualization-delete"].hidden = confirming || !(paused || recording === "unknown");
+  text(elements["visualization-disable"], recording === "on" ? "Turn off and delete recordings" : "Delete recordings");
+  const warnings = [];
+  if (recording === "on" && officeStatus.reason === "clock") warnings.push(reasonTexts.clock);
+  if ((recording === "on" || paused) && officeStatus.cleanupCheck === "failed") warnings.push(cleanupFailedText);
+  text(elements["visualization-warning"], warnings.join(" "));
+  elements["visualization-warning"].hidden = !warnings.length;
+  elements["visualization-feedback"].hidden = !confirming && !warnings.length && elements["visualization-notice"].hidden;
 }
 
 function setOfficeStatus(value) {
-  const previous = officeStatus;
+  const authorized = officeStatus?.planTitlesAuthorized;
   officeStatus = value;
-  if (!value?.enabled) {
-    stopPolling();
-    if (previous?.enabled !== value?.enabled || state.sessions.length) clearOffice();
+  if (settingsBusy) return;
+  showRecordingState();
+  if (value && value.planTitlesAuthorized !== authorized) renderCoordinatorPlan();
+}
+
+// Only off and stopping mean that the recordings are gone. Every other state
+// keeps the session, the position and the open panels for later.
+function showRecordingState() {
+  const recording = recordingState();
+  const changed = recording !== shownRecording;
+  shownRecording = recording;
+  if (changed) {
     elements["visualization-confirm"].hidden = true;
-    if (settingsBusy) showConnection("Updating visualization", "Waiting for the plugin settings to update…");
-    else if (value === null) showConnection("Office disconnected", "The Agent Crew plugin is unavailable. Retrying…");
-    else showConnection("Visualization is off", value.cleanupConfirmed === false
+    showSettingsNotice("");
+  }
+  if (recording === "on") {
+    if (changed) {
+      state.viewError = null;
+      if (state.view) showConnection("", "");
+      else showConnection("Loading the office", "Checking recorded sessions…");
+      renderSelection();
+      refresh();
+    }
+    renderSettings();
+    return;
+  }
+  stopPolling();
+  if (changed && (recording === "off" || recording === "stopping")) clearOffice();
+  if (changed) renderSelection();
+  if (!recording) showConnection("Office disconnected", "The Agent Crew plugin is unavailable. Retrying…");
+  else if (recording === "paused") showConnection("Visualization is paused", reasonTexts[officeStatus.reason] ?? reasonTexts.unknown);
+  else if (recording === "unknown") showConnection("Visualization status is unknown", reasonTexts[officeStatus.reason] ?? reasonTexts.unknown);
+  else showConnection("Visualization is off", recording === "stopping"
       ? "Recording cleanup is pending. Retry cleanup to finish deleting recordings from this installation."
       : "Enable visualization to record new Agent Crew workflows. Recording includes session metadata and Coordinator step titles, which can contain private details. Turning it off deletes recordings from this installation.", true);
-  } else if (!previous?.enabled) {
-    showConnection("Loading the office", "Checking recorded sessions…");
-    refresh();
-  } else if (previous.planTitlesAuthorized !== value.planTitlesAuthorized) {
-    renderCoordinatorPlan();
-  }
-  renderSettings();
 }
 
 async function changeVisualization(action) {
   if (settingsBusy) return;
   settingsBusy = true;
+  stopPolling();
   elements["visualization-confirm"].hidden = true;
   showSettingsNotice("");
+  renderSelection();
+  showConnection("Updating visualization", "Waiting for the plugin settings to update…");
+  let notice = "";
   try { await action(); }
   catch (error) {
-    if (error.code !== "cleanup_unconfirmed") {
-      showSettingsNotice("The setting could not be confirmed. Check the Agent Crew plugin settings.");
-    }
+    notice = reasonTexts[error.reason] ??
+      (error.code === "cleanup_unconfirmed" ? "" : "The setting could not be confirmed. Check the Agent Crew plugin settings.");
   }
-  finally {
-    settingsBusy = false;
-    if (officeStatus?.enabled === false) setOfficeStatus(officeStatus);
-    else renderSettings();
-  }
+  settingsBusy = false;
+  shownRecording = undefined;
+  showRecordingState();
+  showSettingsNotice(notice);
+  renderSettings();
+  const toggle = elements["visualization-toggle"];
+  (toggle.hidden ? elements["visualization-delete"] : toggle).focus();
+}
+
+function askDeletion() {
+  elements["visualization-confirm"].hidden = false;
+  renderSettings();
+  elements["visualization-cancel"].focus();
 }
 
 function resetSelection() {
@@ -213,7 +288,7 @@ function resetSelection() {
 function selectSession(id) {
   state.session = state.sessions.find((session) => session.id === id) ?? (state.session?.id === id ? state.session : null);
   state.sessionPageRequest = null;
-  state.cursor = null;
+  followLatest();
   resetSelection();
   renderSelection();
   showConnection("Choose a session", state.session ? "" : "Select a recorded session from the menu.");
@@ -261,7 +336,7 @@ async function refresh() {
         // A key can outlive every recording on its page after pruning.
         if (!state.session) {
           resetSelection();
-          state.cursor = null;
+          followLatest();
           showConnection("Session unavailable", "These recordings are no longer available. Loading the latest recordings…");
           renderSelection();
           renderWorkspace();
@@ -275,7 +350,7 @@ async function refresh() {
 
     if (!state.session) {
       resetSelection();
-      state.cursor = null;
+      followLatest();
       if (state.sessionPageError) showConnection("Recorded sessions unavailable", "Retry the recording list to continue.");
       else if (!state.sessions.length) showConnection("No recorded sessions", transport.native
         ? "Start a new Codex chat and run an Agent Crew skill within 10 minutes. Activity appears here automatically. If Codex requests hook approval, review the Agent Crew hooks in /hooks."
@@ -292,7 +367,10 @@ async function refresh() {
       const args = { session: state.session.id };
       if (state.cursor !== null) args.through = state.cursor;
       readingView = true;
-      const view = await transport.view(args, controller.signal);
+      let view = await transport.view(args, controller.signal);
+      while (pending === controller && passHiddenRow(view)) {
+        view = await transport.view({ ...args, through: state.cursor }, controller.signal);
+      }
       if (pending !== controller) return;
       state.view = view;
       state.model = snapshotModel(view);
@@ -315,6 +393,8 @@ async function refresh() {
   } catch (error) {
     if (pending !== controller || document.hidden) return;
     if (transport.native) {
+      // The transport is already reading the status that explains these.
+      if (["disabled", "paused", "unavailable"].includes(error.code)) return;
       if (!readingView && error.code === "sessions_unavailable" && transport.available()) {
         state.sessionPageError = state.sessionPageRequest ?? state.sessionPageCursors;
         state.sessionPageRequest = null;
@@ -331,7 +411,6 @@ async function refresh() {
         renderSelection();
         renderWorkspace();
       } else {
-        clearOffice();
         showConnection("Office disconnected", "Recorded activity is unavailable. Retrying…");
       }
       return;
@@ -341,11 +420,11 @@ async function refresh() {
     if (error.status === 401) {
       transport.forget?.();
       state.session = null;
-      state.cursor = null;
+      followLatest();
       showConnection("Viewer link expired", "Reopen the full link from the viewer command.");
     } else if (error.status === 404) {
       state.session = null;
-      state.cursor = null;
+      followLatest();
       showConnection("Session unavailable", "The selected session is no longer available.");
     } else showConnection("Viewer disconnected", "The local viewer is unavailable. Retrying…");
     renderSelection();
@@ -436,18 +515,19 @@ function renderSelection() {
   elements["session-page-notice"].hidden = !hasPageError;
   elements["retry-sessions"].hidden = !hasPageError;
   elements["session-pages"].hidden = !hasNewer && !hasOlder && !hasPageError;
-  elements["session-bar"].hidden = !options.length && elements["session-pages"].hidden;
+  elements["session-bar"].hidden = !officeOpen() || (!options.length && elements["session-pages"].hidden);
   elements["replay-toggle"].hidden = !state.session;
   elements["replay-toggle"].setAttribute("aria-expanded", String(state.replayOpen));
-  elements.playback.hidden = !state.session || !state.replayOpen;
-  renderPlayback(options.length ? state.session : null);
+  elements.playback.hidden = !officeOpen() || !state.session || !state.replayOpen;
+  renderPlayback(options.length && officeOpen() ? state.session : null);
 }
 
 function renderPlayback(session) {
   const replaying = session && state.cursor !== null;
-  elements.mode.dataset.mode = session && !state.viewError ? (replaying ? "replay" : "live") : "";
-  text(elements.mode, state.viewError ? "Activity unavailable" :
-    session ? (replaying ? "Replay" : "Following latest") : transport.native ? "Office" : "Local viewer");
+  const ended = session?.ended && !replaying;
+  elements.mode.dataset.mode = session && !state.viewError && !ended ? (replaying ? "replay" : "live") : "";
+  text(elements.mode, session && state.viewError ? "Activity unavailable" :
+    session ? (replaying ? "Replay" : ended ? "Session ended" : "Following latest") : transport.native ? "Office" : "Local viewer");
   const latest = BigInt(session?.through ?? 0);
   const requested = BigInt(state.cursor ?? state.view?.through ?? latest);
   const current = requested > latest ? latest : requested;
@@ -467,13 +547,14 @@ function renderPlayback(session) {
   text(elements.position, position);
 }
 
-function replayAt(cursor) {
+function replayAt(cursor, stepping = 0n) {
   if (!state.session) return;
   const next = cursor === null ? null : cursor.toString();
   if (state.cursor === next) return;
   const recovering = state.viewError !== null;
   state.viewError = null;
   state.cursor = next;
+  state.stepping = stepping;
   state.mapEnd = null;
   // The earlier cursor must never render fields from the previous snapshot.
   state.view = null;
@@ -489,18 +570,29 @@ function step(delta) {
   if (!state.session) return;
   const latest = BigInt(state.session.through);
   const point = BigInt(state.cursor ?? latest) + delta;
-  if (point >= 0n && point <= latest) replayAt(point);
+  if (point >= 0n && point <= latest) replayAt(point, delta);
+}
+
+// passHiddenRow moves a replay step past the rows that the timeline leaves out.
+function passHiddenRow(view) {
+  if (state.cursor === null) return false;
+  const through = BigInt(view.through);
+  const shown = BigInt(view.activity.at(-1)?.sequence ?? (view.activityTruncated ? through : 0));
+  const next = state.stepping < 0n ? shown : through + state.stepping;
+  if (!state.stepping || shown === through || next > BigInt(state.session.through)) return false;
+  state.cursor = next.toString();
+  return true;
 }
 
 function snapshotModel(view) {
   const agents = new Map(view.agents
-    .filter((agent) => characterDesigns.has(agent.role) && ["started", "stopped", "completed"].includes(agent.status))
+    .filter((agent) => characterDesigns.has(agent.role) && ["started", "stopped", "completed", "interrupted", "end_not_observed"].includes(agent.status))
     .map((agent) => [agent.id, agent]));
   const excludedAgents = new Set(view.agents.filter((agent) => !agents.has(agent.id)).map((agent) => agent.id));
   const events = new Map();
   const activity = [];
   const sessionMessages = new Map();
-  let completed = 0;
+  let finished = 0;
   let handoffs = 0;
   const ordinal = new Map();
   const latest = new Map();
@@ -519,7 +611,7 @@ function snapshotModel(view) {
     // Encounter order remains stable when a previously ineligible agent becomes visible.
     for (const id of identities) remember(id);
     if (item.actor) latest.set(item.actor, item);
-    const sessionEvent = ["startup", "resume", "compact", "prompt", "enroll", "turn_end", "session_end"].includes(item.kind);
+    const sessionEvent = ["startup", "resume", "prompt", "enroll", "turn_end", "session_end"].includes(item.kind);
     if ((!sessionEvent && item.actor && !agents.has(item.actor)) || excludedAgents.has(item.target)) continue;
     events.set(item.sequence, item);
     activity.push(item);
@@ -549,7 +641,7 @@ function snapshotModel(view) {
   for (const agent of view.agents) {
     remember(agent.id);
     if (view.activityTruncated && Number.isSafeInteger(agent.ordinal) && agent.ordinal > 0) ordinal.set(agent.id, agent.ordinal);
-    if (agents.has(agent.id) && agent.status === "completed") completed++;
+    if (agents.has(agent.id) && ["stopped", "completed"].includes(agent.status)) finished++;
   }
   const issues = view.issues.filter((issue) => !issue.agent || agents.has(issue.agent));
   for (const issue of issues) {
@@ -564,7 +656,7 @@ function snapshotModel(view) {
   for (const [role, group] of groupByLabel(officeRoster, (agent) => roleName(agent.role))) {
     group.forEach((agent, index) => agentNames.set(agent.id, group.length > 1 ? role + " " + letterLabel(index) : role));
   }
-  return { agents, events, activity, sessionMessages, completed, handoffs, issues, ordinal, latest, related, assignment, handoff,
+  return { agents, events, activity, sessionMessages, finished, handoffs, issues, ordinal, latest, related, assignment, handoff,
     relationshipNotes, rows, prompt, officeRoster, officeIndex, agentNames, sessionTransfers, agentTransfers };
 }
 
@@ -663,12 +755,13 @@ function eventInfo(item) {
   switch (item.kind) {
     case "startup": return ["Session started", "started", "↳"];
     case "resume": return ["Session resumed", "resumed", "↻"];
-    case "compact": return ["Context compacted", "compacted context", "≡"];
     case "prompt": return ["User request", "submitted a request", "“", "message"];
+    case "plan_update": return ["Plan updated", "updated the plan", "≡"];
     case "enroll": return ["Recording enabled", "enabled recording", "◇"];
     case "start": return ["Agent started", "started", "▶"];
     case "stop": return ["Agent stopped", "stopped", "■"];
     case "complete": return ["Agent completed", "completed", "✓", "complete"];
+    case "interrupted": return ["Agent interrupted", item.target ? "interrupted" : "interrupted an agent", "■"];
     case "dispatch": return ["Dispatch", "dispatched", "↗", "message"];
     case "handoff": return ["Handoff", "handed off to", "→", "message"];
     case "turn_end": return ["Turn ended", "ended a turn", "■"];
@@ -683,6 +776,8 @@ function eventInfo(item) {
 }
 
 function observedAction(agent) {
+  // The last recorded action of these is not what they are doing now.
+  if (["interrupted", "end_not_observed"].includes(agent.status)) return statusLabels.get(agent.status);
   const item = state.model.latest.get(agent.id);
   if (!item) {
     const { actionIcon, actionPhase } = agent;
@@ -691,14 +786,22 @@ function observedAction(agent) {
     const toolPhase = actionPhase === "working" ? "before" : actionPhase === "result" ? "after" : actionPhase;
     return actionIcon ? eventInfo({ kind: "tool", tool: actionIcon, toolPhase })[0] : agentStatus(agent);
   }
+  // A row that the timeline leaves out can reopen a finished worker.
+  if (agent.status === "started" && ["stop", "complete"].includes(item.kind)) return statusLabels.get(agent.status);
   switch (item.kind) {
     case "start": return "Started";
     case "stop": return "Stopped";
     case "complete": return "Completed";
     case "dispatch": return "Sent a task";
     case "handoff": return "Sent handoff";
-    default: return eventInfo(item)[0];
+    default: return latestAction(item);
   }
+}
+
+// An agent's latest row is one that it caused. The timeline names the target
+// of an interrupt instead.
+function latestAction(item) {
+  return item.kind === "interrupted" ? "Sent an interrupt" : eventInfo(item)[0];
 }
 
 function toolActivity(item) {
@@ -735,7 +838,8 @@ function recordedEventDescription(item) {
     return action + recipient;
   }
   const [label] = eventInfo(item);
-  return item.actor && state.model.agents.has(item.actor) ? actorName(item) + " · " + label : label;
+  const subject = item.kind === "interrupted" ? item.target : item.actor;
+  return state.model.agents.has(subject) ? agentName(subject) + " · " + label : label;
 }
 
 function actorName(item) {
@@ -874,7 +978,7 @@ function updateAgent(node, row) {
   text(node.icon, agent.role ? agent.role.split("_").map((word) => word[0]).join("").slice(0, 2).toUpperCase() : "?");
   text(node.status, agentStatus(agent));
   const latest = state.model.latest.get(agent.id);
-  text(node.last, latest ? eventInfo(latest)[0] + " · " + formatTime(latest.at, false) :
+  text(node.last, latest ? latestAction(latest) + " · " + formatTime(latest.at, false) :
     state.view?.activityTruncated ? "No direct activity in this view" : "No direct activity observed");
   node.last.title = node.last.textContent;
   const parent = parentName(agent);
@@ -905,7 +1009,7 @@ function renderTeam(agent) {
     collapsedDepth = state.collapsed.has(row.agent.id) ? row.depth : Infinity;
   }
   const badges = [];
-  for (const status of ["started", "stopped", "completed"]) {
+  for (const status of ["started", "stopped", "completed", "interrupted", "end_not_observed"]) {
     const count = counts.get(status);
     if (!count) continue;
     const badge = element("li", count.toLocaleString() + " " + (statusLabels.get(status) ?? "Unknown"), "team-status");
@@ -947,7 +1051,7 @@ function renderContext(agent) {
   text(elements["last-activity"], formatTime(session?.lastActivity));
   const latest = agent ? state.model.latest.get(agent.id) : null;
   text(elements["agent-parent"], agent ? parentName(agent) : "");
-  text(elements["agent-latest"], latest ? eventInfo(latest)[0] :
+  text(elements["agent-latest"], latest ? latestAction(latest) :
     state.view?.activityTruncated ? "No direct activity in this view" : "No direct activity observed");
   text(elements["agent-time"], formatTime(latest?.at));
 
@@ -1184,7 +1288,7 @@ function renderOffice() {
   elements["office-next"].disabled = state.officePage >= lastPage;
   text(elements["office-page"], (state.officePage + 1) + " / " + (lastPage + 1));
   text(elements["game-agents"], model ? roster.length.toLocaleString() : "—");
-  text(elements["game-completed"], model ? model.completed.toLocaleString() : "—");
+  text(elements["game-finished"], model ? model.finished.toLocaleString() : "—");
   text(elements["game-handoffs"], model ? model.handoffs.toLocaleString() : "—");
   const truncated = Boolean(state.view?.activityTruncated);
   text(elements["game-handoff-label"], truncated ? "Handoffs shown" : "Handoffs");
@@ -1711,23 +1815,21 @@ elements["replay-toggle"].addEventListener("click", () => {
   renderSelection();
 });
 elements["visualization-toggle"].addEventListener("click", (event) => {
-  if (!event.isTrusted || !officeStatus || settingsBusy) return;
-  if (!officeStatus.enabled) {
-    if (officeStatus.cleanupConfirmed === false) changeVisualization(() => transport.retryCleanup());
-    else changeVisualization(() => transport.update(true));
-  } else {
-    elements["visualization-confirm"].hidden = false;
-    renderSettings();
-    elements["visualization-cancel"].focus();
+  if (!event.isTrusted || settingsBusy) return;
+  switch (recordingState()) {
+    case "on": askDeletion(); break;
+    case "stopping": changeVisualization(() => transport.retryCleanup()); break;
+    case "off": case "paused": changeVisualization(() => transport.update(true));
   }
 });
+elements["visualization-delete"].addEventListener("click", askDeletion);
 elements["visualization-cancel"].addEventListener("click", () => {
   elements["visualization-confirm"].hidden = true;
   renderSettings();
-  elements["visualization-toggle"].focus();
+  elements[recordingState() === "on" ? "visualization-toggle" : "visualization-delete"].focus();
 });
 elements["visualization-disable"].addEventListener("click", (event) => {
-  if (event.isTrusted && officeStatus?.enabled === true && !elements["visualization-confirm"].hidden) {
+  if (event.isTrusted && !elements["visualization-confirm"].hidden) {
     changeVisualization(() => transport.update(false));
   }
 });
@@ -1803,8 +1905,10 @@ document.addEventListener("visibilitychange", () => {
   if (document.hidden) {
     stopPolling();
     transport.suspend?.();
-  } else if (transport.resume) transport.resume();
-  else refresh();
+  } else {
+    transport.resume?.();
+    refresh();
+  }
 });
 
 new ResizeObserver(updateMessageDisclosure).observe(elements["office-scene"]);

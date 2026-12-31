@@ -103,14 +103,22 @@ func AppView(ctx context.Context, reader recording.Reader, id string, through *u
 // ErrViewTooLarge indicates that the snapshot exceeds the budget without activity.
 var ErrViewTooLarge = errors.New("recorded snapshot exceeds the response size limit")
 
+// liveRows limits the activity sent while the office follows a session. The
+// office asks for a new view after every change.
+const liveRows = 500
+
 // AppViewBounded keeps the full snapshot and the longest suffix of projected
 // activity that fits the caller's encoded response budget, including framing.
+// Without a replay position it keeps no more than the newest rows.
 func AppViewBounded(ctx context.Context, reader recording.Reader, id string, through *uint64, fits func(any) bool) (any, error) {
 	recorded, err := reader.Read(ctx, id, through)
 	if err != nil {
 		return nil, err
 	}
 	view := viewFrom(recorded)
+	if through == nil && len(view.Activity) > liveRows {
+		view.truncate(view.Activity[len(view.Activity)-liveRows:])
+	}
 	if fits(view) {
 		return view, nil
 	}
@@ -118,9 +126,7 @@ func AppViewBounded(ctx context.Context, reader recording.Reader, id string, thr
 	if len(activity) == 0 {
 		return nil, ErrViewTooLarge
 	}
-	view.ActivityTruncated = true
-	view.preserveAgentOrdinals()
-	view.Activity = activity[len(activity):]
+	view.truncate(activity[len(activity):])
 	if !fits(view) {
 		return nil, ErrViewTooLarge
 	}

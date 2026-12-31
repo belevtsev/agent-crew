@@ -92,10 +92,10 @@ func TestMetadataAllowlistAndReplayAtCursor(t *testing.T) {
 	id := enroll(t, s, privateSession)
 	root := Input{Client: Codex, Session: privateSession, Project: privateProject, Actor: privateActor, Role: "coder"}
 	observe(t, s, root, Start)
-	child := Input{Client: Codex, Session: privateSession, Project: privateProject, Actor: "child-canary", Parent: privateActor, Role: "ROLE_CANARY_70598"}
+	child := Input{Client: Codex, Session: privateSession, Project: privateProject, Actor: "child-canary", Parent: privateActor, Turn: privateTurn, Role: "ROLE_CANARY_70598"}
 	observe(t, s, child, Start)
 	tool := child
-	tool.Call, tool.Turn, tool.Tool, tool.ToolPhase = privateCall, privateTurn, "TOOL_CANARY_76544", "before"
+	tool.Call, tool.Tool, tool.ToolPhase = privateCall, "TOOL_CANARY_76544", "before"
 	tool.Details = []Detail{{CommandDetail, "COMMAND_CANARY_63265"}}
 	tool.Text = "RAW_TOOL_CANARY_59921"
 	observe(t, s, tool, Tool)

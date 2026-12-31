@@ -168,23 +168,12 @@ CREATE TABLE IF NOT EXISTS office_plan_receipts (
     UNIQUE (session_id, turn_id, call_id)
 ) WITHOUT ROWID`
 
-func hasPlanTable(ctx context.Context, tx *sql.Tx, name string) (bool, error) {
+func hasTable(ctx context.Context, tx *sql.Tx, name string) (bool, error) {
 	var present bool
 	if err := tx.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM sqlite_schema WHERE type='table' AND name=?)`, name).Scan(&present); err != nil {
-		return false, databaseError(ctx, "cannot inspect office plan storage")
+		return false, databaseError(ctx, "cannot inspect optional recording storage")
 	}
 	return present, nil
-}
-
-func maintainPlanReceipts(ctx context.Context, tx *sql.Tx, latest int64, rollback bool) error {
-	present, err := hasPlanTable(ctx, tx, "office_plan_receipts")
-	if err != nil || !present {
-		return err
-	}
-	if rollback {
-		return execute(ctx, tx, "DELETE FROM office_plan_receipts")
-	}
-	return execute(ctx, tx, "DELETE FROM office_plan_receipts WHERE expires_at<=?", latest)
 }
 
 func canonicalPlanTurn(client Client, session, turn, call string) (string, bool) {
@@ -203,7 +192,7 @@ func canonicalPlanTurn(client Client, session, turn, call string) (string, bool)
 }
 
 func latestPlanRevision(ctx context.Context, tx *sql.Tx, session string) (uint64, error) {
-	present, err := hasPlanTable(ctx, tx, "office_plans")
+	present, err := hasTable(ctx, tx, "office_plans")
 	if err != nil || !present {
 		return 0, err
 	}
@@ -235,8 +224,11 @@ func (s *Store) IssuePlanReceipt(ctx context.Context, client Client, session, tu
 		if wall.Before(now) {
 			return ErrNotEligible
 		}
-		id := identity(key, "session", string(client), session)
 		return transact(ctx, db, func(tx *sql.Tx) error {
+			id, err := boundSession(ctx, tx, key, client, session, call, now)
+			if err != nil {
+				return err
+			}
 			summary, err := getSummary(ctx, tx, id)
 			if errors.Is(err, ErrNotFound) || err == nil && summary.Ended {
 				return ErrNotEligible
@@ -249,7 +241,7 @@ func (s *Store) IssuePlanReceipt(ctx context.Context, client Client, session, tu
 				return err
 			}
 			if plan.Revision <= revision {
-				return ErrNotEligible
+				return RevisionError{Reason: ErrPlanRevision, Last: revision}
 			}
 			var usedCall bool
 			source := identity(key, "office-plan-activity", turn, call)
@@ -336,7 +328,7 @@ func (s *Store) confirmPlan(ctx context.Context, input Input) error {
 			if err != nil {
 				return err
 			}
-			present, err := hasPlanTable(ctx, tx, "office_plan_receipts")
+			present, err := hasTable(ctx, tx, "office_plan_receipts")
 			if err != nil {
 				return err
 			}
@@ -382,7 +374,7 @@ WHERE token=? AND session_id=? AND turn_id=? AND call_id=? AND digest=? AND expi
 }
 
 func readPlan(ctx context.Context, tx *sql.Tx, session string, cursor uint64) (*Plan, error) {
-	present, err := hasPlanTable(ctx, tx, "office_plans")
+	present, err := hasTable(ctx, tx, "office_plans")
 	if err != nil || !present {
 		return nil, err
 	}

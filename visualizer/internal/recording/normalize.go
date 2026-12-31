@@ -41,7 +41,7 @@ func validInput(in Input) bool {
 	if (in.Client != Codex && in.Client != Claude) || in.Session == "" {
 		return false
 	}
-	for _, value := range []string{in.Session, in.Project, in.Actor, in.Parent, in.Target, in.Turn, in.Call} {
+	for _, value := range []string{in.Session, in.Project, in.Actor, in.Parent, in.Target, in.Turn, in.Call, in.AgentPath} {
 		if len(value) > maxIdentityInput {
 			return false
 		}
@@ -65,6 +65,12 @@ func validInput(in Input) bool {
 		return filepath.IsAbs(in.Project) && filepath.Clean(in.Project) == in.Project && !strings.ContainsRune(in.Project, 0)
 	case Start, Stop, Complete:
 		return in.Actor != ""
+	case Interrupted:
+		return in.Call != ""
+	case Active:
+		return in.Client == Codex && in.Actor != "" && in.Turn != ""
+	case ToolBinding:
+		return in.Client == Claude && in.Call != ""
 	default:
 		return false
 	}
@@ -93,7 +99,7 @@ func normalize(key [32]byte, session string, in Input, detailed bool) (string, A
 		Role:   allowedRole(in.Role),
 	}
 	switch in.Kind {
-	case Tool, Dispatch, Handoff, Complete:
+	case Tool, Dispatch, Handoff, Interrupted, Complete:
 		a.Tool = toolCategory(in.Tool)
 		a.ToolPhase = toolPhase(in.ToolPhase)
 	}
@@ -117,7 +123,7 @@ func normalize(key [32]byte, session string, in Input, detailed bool) (string, A
 			return "", Activity{}
 		}
 		parts = []string{a.ToolPhase, in.Turn, in.Call}
-	case Dispatch, Handoff:
+	case Dispatch, Handoff, Interrupted:
 		if in.Call != "" {
 			parts = []string{in.Turn, in.Call}
 		} else if in.Target != "" {
@@ -165,7 +171,9 @@ func CodexFallbackRole(raw string) string {
 
 func toolCategory(raw string) string {
 	switch raw {
-	case "agent", "Agent", "Task", "spawn_agent", "send_input", "multi_agent_v1send_input", "wait_agent", "close_agent":
+	case "agent", "Agent", "Task", "spawn_agent", "send_input", "multi_agent_v1send_input", "wait_agent", "close_agent",
+		"collaborationspawn_agent", "collaborationsend_message", "collaborationfollowup_task", "collaborationinterrupt_agent",
+		"collaborationwait_agent", "collaborationlist_agents":
 		return "agent"
 	case "shell", "Bash", "exec_command":
 		return "shell"
