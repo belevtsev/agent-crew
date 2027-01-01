@@ -614,19 +614,27 @@ func testPixelChrome() async throws {
 }
 
 @MainActor
-func requireBadgeLayout(in document: String, at width: Int, height: Int? = nil) async throws {
+func requireBadgeLayout(in document: String, at width: Int, height: Int? = nil, alwaysVisibleScrollbars: Bool = false) async throws {
     let expectedHeight = height.map(String.init) ?? "height"
+    // Always-visible scrollbars narrow the page inside an unchanged window.
+    let pageWidth = alwaysVisibleScrollbars ? "d.documentElement.clientWidth" : "width"
     let diagnostics = """
         (() => {
             const d = \(document);
             const { innerWidth: width, innerHeight: height } = d.defaultView;
-            if (width !== \(width) || height !== \(expectedHeight) || d.documentElement.scrollWidth !== width) {
+            if (width !== \(width) || height !== \(expectedHeight) || d.documentElement.scrollWidth !== \(pageWidth)) {
                 return 'unexpected viewport or overflow at ' + width + '×' + height;
             }
             const bounds = node => node.getBoundingClientRect();
             const scene = bounds(d.getElementById('office-scene'));
             const label = node => node.closest('.agent-desk')?.querySelector('.seat-role').textContent ?? 'Coordinator';
             const overlap = (a, b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+            const unnamed = [...d.querySelectorAll('.agent-desk')].find(desk =>
+                [...desk.querySelectorAll('.seat-role, .seat-role-compact')].filter(node => node.getClientRects().length > 0).length !== 1);
+            if (unnamed) return label(unnamed) + ' does not show exactly one role name';
+            const coordinator = bounds(d.querySelector('.session-desk .station-tag'));
+            const covered = [...d.querySelectorAll('.agent-desk .station-tag')].find(tag => overlap(coordinator, bounds(tag)));
+            if (covered) return 'Coordinator label overlaps ' + label(covered) + ' label';
             const obstacles = [...d.querySelectorAll('.office-station .station-tag, .pixel-agent, .desk-avatar')];
             const badges = [...d.querySelectorAll('.seat-activity:not([hidden])')];
             if (badges.length !== 5) return 'expected five activity badges, saw ' + badges.length;
@@ -1182,6 +1190,22 @@ func openTransferHistory() async throws {
 }
 
 @MainActor
+func testAlwaysVisibleScrollbars() async throws {
+    try await require("document.getElementById('position')?.textContent === 'Recorded event 86 of 86'",
+                      "The metadata-only recording did not load")
+    for width in [320, 1280] {
+        resizeViewer(width: width, height: 850)
+        try await require("""
+            (() => {
+                const page = document.documentElement;
+                return innerWidth === \(width) && page.clientWidth < innerWidth && page.scrollWidth === page.clientWidth;
+            })()
+            """, "Always-visible scrollbars took no space or the page overflowed at \(width)px")
+        try await requireBadgeLayout(in: "document", at: width, height: 850, alwaysVisibleScrollbars: true)
+    }
+}
+
+@MainActor
 func testMetadataOffice() async throws {
     resizeViewer(width: 1280, height: 720)
     try await require("document.getElementById('position')?.textContent === 'Recorded event 86 of 86'",
@@ -1254,7 +1278,7 @@ func testMetadataOffice() async throws {
         document.getElementById('context-incoming-text').textContent === 'Last activity · Got search results'
         """, "A worker without a session assignment did not show their own recorded activity")
     _ = try await evaluate("document.getElementById('session-desk').click()")
-    for width in [320, 375, 435, 436, 768, 815, 980, 981, 1440] {
+    for width in [320, 375, 435, 436, 650, 768, 815, 980, 981, 1440] {
         resizeViewer(width: width, height: 850)
         try await requireVisibleModelLabels(in: "document", at: width)
         try await require("""
@@ -2013,7 +2037,7 @@ Task { @MainActor in
             print("Native session page navigation, pinning, ties, expiry, retry and revocation passed")
             finishBackgroundScenario()
         }
-        if scenario != "game" && scenario != "chrome" && scenario != "session-picker" && scenario != "metadata-office" {
+        if scenario != "game" && scenario != "chrome" && scenario != "session-picker" && scenario != "metadata-office" && scenario != "scrollbars" {
             try await require("document.getElementById('session-picker')?.value === 'session-A'",
                               "The selected recording did not load")
             _ = try await evaluate("""
@@ -2025,6 +2049,10 @@ Task { @MainActor in
         case "metadata-office":
             try await testMetadataOffice()
             print("Metadata-only transfer focus, paging, wall activity, and enrollment guidance passed")
+            finishBackgroundScenario()
+        case "scrollbars":
+            try await testAlwaysVisibleScrollbars()
+            print("Always-visible scrollbars without overflow or overlaps passed")
             finishBackgroundScenario()
         case "session-picker":
             try await testSessionPickerLabels()
