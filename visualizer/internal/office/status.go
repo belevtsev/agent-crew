@@ -141,7 +141,7 @@ func (s *Service) Status(ctx context.Context) (Status, error) {
 		return Status{Recording: Stopping}, nil
 	}
 	ahead, err := recording.ClockAhead(ctx, s.root, cfg.Generation, s.now())
-	if errors.Is(err, recording.ErrUnsupportedDatabase) {
+	if errors.Is(err, recording.ErrUnsupportedDatabase) || errors.Is(err, recording.ErrDamagedDatabase) {
 		return unknownStatus(err)
 	}
 	if reason := s.consent(cfg.Generation); reason != "" {

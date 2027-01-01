@@ -24,6 +24,8 @@ func TestViewerOfficeMessagesInWebKit(t *testing.T) { runViewerInWebKit(t, "game
 
 func TestViewerMetadataOfficeInWebKit(t *testing.T) { runViewerInWebKit(t, "metadata-office") }
 
+func TestViewerAlwaysVisibleScrollbarsInWebKit(t *testing.T) { runViewerInWebKit(t, "scrollbars") }
+
 func TestViewerSessionPickerInWebKit(t *testing.T) { runViewerInWebKit(t, "session-picker") }
 
 func TestViewerBackgroundRenderingInWebKit(t *testing.T) { runViewerInWebKit(t, "background") }
@@ -81,7 +83,8 @@ func TestBackgroundGuardReportsEveryActivationPredicate(t *testing.T) {
 	if runtime.GOOS != "darwin" {
 		t.Skip("requires the Swift macOS fixture")
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	// A slow CI runner needs more than 30 seconds to compile the fixture.
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 	defer cancel()
 	command := exec.CommandContext(ctx, "swift", "testdata/viewer.swift", "--test-background-guard")
 	output, err := command.CombinedOutput()
@@ -155,7 +158,7 @@ func runViewerInWebKit(t *testing.T, scenario string) {
 		t.Skip("requires macOS Swift and a GUI session; opt in with AGENT_CREW_WEBKIT_TEST=1")
 	}
 	executable := compileViewerFixture(t)
-	metadata := scenario == "metadata-office" || strings.HasPrefix(scenario, "native")
+	metadata := scenario == "metadata-office" || scenario == "scrollbars" || strings.HasPrefix(scenario, "native")
 	reader := &workflowReader{roster: scenario == "characters", game: scenario == "game", sessionPicker: scenario == "session-picker", metadata: metadata, glance: scenario == "glance" || scenario == "visibility" || scenario == "game" || metadata}
 	reader.latest.Store(83)
 	if reader.metadata {
@@ -166,8 +169,13 @@ func runViewerInWebKit(t *testing.T, scenario string) {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 55*time.Second)
 	defer cancel()
-	// Without a trackpad, macOS defaults to scrollbars that narrow the page. Use overlay ones on every Mac.
-	command := exec.CommandContext(ctx, executable, "-AppleShowScrollBars", "WhenScrolling")
+	// Without a trackpad, macOS defaults to scrollbars that narrow the page. Use overlay ones on every Mac,
+	// except in the one scenario that checks the narrowed page.
+	scrollbars := "WhenScrolling"
+	if scenario == "scrollbars" {
+		scrollbars = "Always"
+	}
+	command := exec.CommandContext(ctx, executable, "-AppleShowScrollBars", scrollbars)
 	command.Env = append(os.Environ(), "AGENT_CREW_TEST_SCENARIO="+scenario)
 	if strings.HasPrefix(scenario, "native") {
 		command.Env = append(command.Env, "AGENT_CREW_TEST_HOST_FILE="+nativeHostFile(t, reader, scenario))

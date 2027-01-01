@@ -51,7 +51,7 @@ func inspect(ctx context.Context, root, generation, query string, value any) err
 			return err
 		}
 		if err := db.QueryRowContext(ctx, query).Scan(value); err != nil {
-			return databaseError(ctx, "cannot inspect local recording database")
+			return readError(ctx, err, "cannot inspect local recording database")
 		}
 		return nil
 	})

@@ -125,7 +125,7 @@ func TestPaneAlwaysReportsTheSwitch(t *testing.T) {
 		t.Fatal(err)
 	}
 	damageDatabase(t, root)
-	if got, err := pane("status"); err != nil || got["recording"] != "paused" {
+	if got, err := pane("status"); err != nil || got["recording"] != "unknown" || got["reason"] != "record_damaged" {
 		t.Errorf("status with a damaged database = %v, %v", got, err)
 	}
 }

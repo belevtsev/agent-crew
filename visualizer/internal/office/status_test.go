@@ -300,27 +300,45 @@ func TestRetryRefusesAForeignReserve(t *testing.T) {
 
 // Deletion must never depend on reading the recordings.
 func TestDeleteRemovesRecordingsTheProgramCannotRead(t *testing.T) {
-	for name, version := range map[string]int{"version 2": 2, "version 99": 99, "not a database": 0} {
-		t.Run(name, func(t *testing.T) {
+	version := func(number int) func(*testing.T, string) {
+		return func(t *testing.T, database string) {
+			t.Helper()
+			db, err := sql.Open("sqlite", database)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer db.Close()
+			if _, err := db.Exec(fmt.Sprintf("PRAGMA user_version=%d", number)); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	for _, test := range []struct {
+		name   string
+		damage func(t *testing.T, database string)
+		cause  error
+	}{
+		{"version 2", version(2), recording.ErrUnsupportedDatabase},
+		{"version 99", version(99), recording.ErrUnsupportedDatabase},
+		{"not a database", func(t *testing.T, database string) {
+			if err := os.WriteFile(database, []byte(strings.Repeat("not SQLite ", 512)), 0o600); err != nil {
+				t.Fatal(err)
+			}
+		}, recording.ErrDamagedDatabase},
+		// The header names more pages than the file still has.
+		{"truncated", func(t *testing.T, database string) {
+			if err := os.Truncate(database, 4096); err != nil {
+				t.Fatal(err)
+			}
+		}, recording.ErrDamagedDatabase},
+	} {
+		t.Run(test.name, func(t *testing.T) {
 			f := newFixture(t)
 			svc, root := enabled(t, f, recording.Claude)
 			recordOfficeFixture(t, svc, f.ctx, "record")
 			requireCount(t, svc, f.ctx, 1)
 			database := filepath.Join(root, state.DatabaseName)
-			if version == 0 {
-				if err := os.WriteFile(database, []byte(strings.Repeat("not SQLite ", 512)), 0o600); err != nil {
-					t.Fatal(err)
-				}
-			} else {
-				db, err := sql.Open("sqlite", database)
-				if err != nil {
-					t.Fatal(err)
-				}
-				defer db.Close()
-				if _, err := db.Exec(fmt.Sprintf("PRAGMA user_version=%d", version)); err != nil {
-					t.Fatal(err)
-				}
-			}
+			test.damage(t, database)
 			// Files with a member that the program no longer knows stay deletable.
 			for _, name := range []string{"activation.json", ".activation.revoking"} {
 				path := filepath.Join(root, name)
@@ -336,24 +354,32 @@ func TestDeleteRemovesRecordingsTheProgramCannotRead(t *testing.T) {
 			if _, err := svc.List(f.ctx); err == nil || errors.Is(err, state.ErrInactive) {
 				t.Fatalf("the damaged recordings were read or recording is off: %v", err)
 			}
-			if version != 0 {
-				before, err := os.ReadFile(database)
-				if err != nil {
-					t.Fatal(err)
-				}
-				requireState(t, svc, Unknown, ReasonRecordDamaged)
-				removeBinding(t, root) // A paused recording must not hide the cause.
-				requireState(t, svc, Unknown, ReasonRecordDamaged)
-				if status, err := svc.SetEnabled(f.ctx, true); err == nil || status.Recording != Unknown || status.Reason != ReasonRecordDamaged {
-					t.Errorf("enable = %+v, %v", status, err)
-				}
-				f.now = f.now.Add(31 * 24 * time.Hour)
-				if err := svc.cleanup(f.ctx, f.job.job.Generation); !errors.Is(err, recording.ErrUnsupportedDatabase) {
-					t.Errorf("cleanup = %v", err)
-				}
-				if after, err := os.ReadFile(database); err != nil || string(after) != string(before) {
-					t.Errorf("the refused recordings changed: %v", err)
-				}
+			before, err := os.ReadFile(database)
+			if err != nil {
+				t.Fatal(err)
+			}
+			calls := len(f.job.calls)
+			requireState(t, svc, Unknown, ReasonRecordDamaged)
+			if err := svc.Hook(f.ctx, strings.NewReader(`{"session_id":"other","hook_event_name":"SessionStart","source":"startup"}`)); !errors.Is(err, test.cause) {
+				t.Errorf("hook = %v, want %v", err, test.cause)
+			}
+			removeBinding(t, root) // A paused recording must not hide the cause.
+			requireState(t, svc, Unknown, ReasonRecordDamaged)
+			if status, err := svc.SetEnabled(f.ctx, true); err == nil || status.Recording != Unknown || status.Reason != ReasonRecordDamaged {
+				t.Errorf("enable = %+v, %v", status, err)
+			}
+			if status, err := svc.RetryCleanup(f.ctx); err == nil || status.Recording != Unknown || status.Reason != ReasonRecordDamaged {
+				t.Errorf("retry = %+v, %v", status, err)
+			}
+			f.now = f.now.Add(31 * 24 * time.Hour)
+			if err := svc.cleanup(f.ctx, f.job.job.Generation); !errors.Is(err, test.cause) {
+				t.Errorf("cleanup = %v, want %v", err, test.cause)
+			}
+			if after, err := os.ReadFile(database); err != nil || string(after) != string(before) {
+				t.Errorf("the refused recordings changed: %v", err)
+			}
+			if len(f.job.calls) != calls {
+				t.Errorf("a refused change reached the job: %v", f.job.calls[calls:])
 			}
 			for _, suffix := range []string{"-journal", "-wal", "-shm"} {
 				if err := os.WriteFile(database+suffix, []byte("leftover"), 0o600); err != nil {
@@ -373,6 +399,54 @@ func TestDeleteRemovesRecordingsTheProgramCannotRead(t *testing.T) {
 			if !slices.Contains(f.job.calls, "remove") {
 				t.Errorf("the cleanup job was not removed: %v", f.job.calls)
 			}
+		})
+	}
+}
+
+// A failure that passes must never invite the user to delete good recordings.
+func TestPassingDatabaseFailureKeepsRecordingOn(t *testing.T) {
+	for _, test := range []struct {
+		name string
+		fail func(t *testing.T, database string) (release func())
+	}{
+		{"locked", func(t *testing.T, database string) func() {
+			db, err := sql.Open("sqlite", database)
+			if err != nil {
+				t.Fatal(err)
+			}
+			t.Cleanup(func() { db.Close() })
+			db.SetMaxOpenConns(1)
+			if _, err := db.Exec("BEGIN EXCLUSIVE"); err != nil {
+				t.Fatal(err)
+			}
+			return func() {
+				if _, err := db.Exec("ROLLBACK"); err != nil {
+					t.Fatal(err)
+				}
+				if err := db.Close(); err != nil {
+					t.Fatal(err)
+				}
+			}
+		}},
+		// The next write discards what an interrupted one left.
+		{"interrupted write", func(t *testing.T, database string) func() {
+			if err := os.WriteFile(database+"-journal", []byte("leftover"), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			return func() {}
+		}},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			f := newFixture(t)
+			svc, root := enabled(t, f, recording.Claude)
+			recordOfficeFixture(t, svc, f.ctx, "record")
+			release := test.fail(t, filepath.Join(root, state.DatabaseName))
+			if _, err := recording.ClockAhead(f.ctx, root, f.job.job.Generation, f.now); err == nil || errors.Is(err, recording.ErrDamagedDatabase) {
+				t.Errorf("clock = %v, want a failure that is not damage", err)
+			}
+			requireState(t, svc, On, "")
+			release()
+			requireCount(t, svc, f.ctx, 1)
 		})
 	}
 }

@@ -183,6 +183,10 @@ var ErrInvalidCursor = errors.New("invalid recording cursor")
 // create. Its files stay unchanged.
 var ErrUnsupportedDatabase = errors.New("unsupported recording database version")
 
+// ErrDamagedDatabase reports a file that SQLite says is corrupt or not a
+// database. A locked, busy or unreachable file never counts as damaged.
+var ErrDamagedDatabase = errors.New("recording database is damaged")
+
 // RevisionError reports the last accepted plan revision with a refusal. The
 // revision is zero when no plan has been accepted.
 type RevisionError struct {
