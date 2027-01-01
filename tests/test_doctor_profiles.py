@@ -78,7 +78,7 @@ class DoctorProfiles(unittest.TestCase):
                              "PASS [codex] ROLES", "PASS [claude] ROLES",
                              "PASS [codex] SKILLS", "PASS [claude] SKILLS", balanced=True)
         self.assertEqual(output.count("14 role assignments match."), 2)
-        self.assertEqual(output.count("6 skill entry points found."), 2)
+        self.assertEqual(output.count("1 skill entry point found."), 2, output)
         # The README passes the whole script to sh -c. Linux allows 128 KiB for one argument.
         self.assertLess(len(self.script), 128 * 1024)
         self.assertEqual(before, path_snapshot(self.home))
@@ -98,42 +98,55 @@ class DoctorProfiles(unittest.TestCase):
     def test_skills_only_in_the_codex_profile_are_missing(self):
         profile = self.codex / "skills"
         self.skills.rename(profile)
-        output = self.doctor("codex", "WARN [codex] SKILL_MISSING - archify, clarify, coding-team")
+        output = self.doctor("codex", "WARN [codex] SKILL_MISSING - agent-crew")
         self.assertNotIn("PASS [codex] SKILLS", output)
         shutil.copytree(profile, self.skills)
-        self.doctor("codex", "ERROR [codex] SKILL_DUPLICATE - clarify")
+        self.doctor("codex", "ERROR [codex] SKILL_DUPLICATE - agent-crew")
 
     def test_leftovers_in_the_codex_profile_are_ignored(self):
         profile = self.codex / "skills"
         (profile / "clarify").mkdir(parents=True)  # Retirement removes files and leaves directories.
-        (profile / "archify").write_text(PRIVATE)
+        (profile / "coding-teams").write_text(PRIVATE)
         (profile / "team-audit").symlink_to(self.home / PRIVATE)
         self.doctor("codex", "PASS [codex] SKILLS")
+
+    def test_personal_former_skills_are_ignored_in_all_client_skill_roots(self):
+        for root in (self.skills, self.codex / "skills", self.claude / "skills"):
+            for name in ("archify", "coding-team", "coding-teams", "team-audit", "test-first", "clarify"):
+                entry = root / name / "SKILL.md"
+                entry.parent.mkdir(parents=True, exist_ok=True)
+                if entry.exists():
+                    continue
+                entry.write_text(f"---\nname: {name}\ndescription: {PRIVATE}\n---\n")
+        before = path_snapshot(self.home)
+        output = self.doctor("both", "PASS [codex] SKILLS", "PASS [claude] SKILLS")
+        self.assertEqual(output.count("1 skill entry point found."), 2, output)
+        self.assertEqual(path_snapshot(self.home), before)
 
     def test_nameless_skill_counts_under_its_directory_name(self):
         extra = self.codex / "skills/my-notes/SKILL.md"
         extra.parent.mkdir(parents=True)
         extra.write_text(PRIVATE)
         self.doctor("codex", "PASS [codex] SKILLS")
-        copy = self.codex / "skills/clarify/SKILL.md"
+        copy = self.codex / "skills/agent-crew/SKILL.md"
         copy.parent.mkdir()
         for text in (PRIVATE, f"---\ndescription: {PRIVATE}\n---\n"):
             with self.subTest(text=text):
                 copy.write_text(text)
-                output = self.doctor("codex", "ERROR [codex] SKILL_DUPLICATE - clarify is")
+                output = self.doctor("codex", "ERROR [codex] SKILL_DUPLICATE - agent-crew is")
                 self.assertNotIn("PASS [codex] SKILLS", output)
 
     def test_other_declared_names_do_not_fall_back_to_the_directory(self):
-        other = self.codex / "skills/clarify/SKILL.md"
+        other = self.codex / "skills/agent-crew/SKILL.md"
         other.parent.mkdir(parents=True)
-        for value in ("My notes", '"My notes"', "'My notes' # clarify", "notes!"):
+        for value in ("My notes", '"My notes"', "'My notes' # agent-crew", "notes!"):
             with self.subTest(value=value):
                 other.write_text(f"---\nname: {value}\n---\n")
                 self.doctor("codex", "PASS [codex] SKILLS")
-        for value in ("", '""', "# clarify", "'clarify"):
+        for value in ("", '""', "# agent-crew", "'agent-crew"):
             with self.subTest(value=value):
                 other.write_text(f"---\nname: {value}\n---\n")
-                self.doctor("codex", "ERROR [codex] SKILL_DUPLICATE - clarify is")
+                self.doctor("codex", "ERROR [codex] SKILL_DUPLICATE - agent-crew is")
 
     def test_ordinary_yaml_in_a_managed_role_reports_the_changed_field(self):
         role = self.claude / "agents/coder.md"
@@ -330,10 +343,12 @@ bearer_token_env_var = "UNSET"
         (self.codex / "agents/github.toml").write_text(f'name = "github"\nmodel = {PRIVATE}')
         (self.claude / "agents/jira.md").write_text(
             f"---\nname: jira\nmodel: '{PRIVATE}'\nmodel: other\n---\n")
-        (self.skills / "clarify/SKILL.md").unlink()
-        (self.claude / "skills/team-audit/SKILL.md").write_text("---\nname: wrong\n---\n")
+        (self.skills / "agent-crew/SKILL.md").unlink(missing_ok=True)
+        claude_entry = self.claude / "skills/agent-crew/SKILL.md"
+        claude_entry.parent.mkdir(exist_ok=True)
+        claude_entry.write_text("---\nname: wrong\n---\n")
         self.doctor("both", "ERROR [codex] ROLE_INVALID - github", "ERROR [claude] ROLE_INVALID - jira",
-                    "WARN [codex] SKILL_MISSING - clarify", "ERROR [claude] SKILL_INVALID - team-audit")
+                    "WARN [codex] SKILL_MISSING - agent-crew", "ERROR [claude] SKILL_INVALID - agent-crew")
 
     def test_duplicate_declarations(self):
         (self.codex / f"agents/{PRIVATE}.toml").write_text("'name' = 'coder'")
@@ -342,10 +357,10 @@ bearer_token_env_var = "UNSET"
         (nested / f"{PRIVATE}.md").write_text('---\n"name": "coder-pro" # quoted\n---\n')
         extra = self.skills / PRIVATE
         extra.mkdir()
-        (extra / "SKILL.md").write_text("---\nname: 'coding-team'\n---\n")
+        (extra / "SKILL.md").write_text("---\nname: 'agent-crew'\n---\n")
         self.doctor("both", "ERROR [codex] ROLE_DUPLICATE - coder",
                     "ERROR [claude] ROLE_DUPLICATE - coder-pro",
-                    "ERROR [codex] SKILL_DUPLICATE - coding-team")
+                    "ERROR [codex] SKILL_DUPLICATE - agent-crew")
 
     def test_refuses_symlinks_and_special_files(self):
         self.config.unlink()
@@ -386,8 +401,8 @@ bearer_token_env_var = "UNSET"
         self.doctor("claude", "ERROR [claude] ROLE_DUPLICATE - coder is", "PASS [claude] SKILLS")
         write(deep="debugger")
         self.doctor("claude", "ERROR [claude] ROLE_DUPLICATE - debugger is", "PASS [claude] SKILLS")
-        write(skill="clarify")
-        self.doctor("claude", "ERROR [claude] SKILL_DUPLICATE - clarify is", "PASS [claude] ROLES")
+        write(skill="agent-crew")
+        self.doctor("claude", "ERROR [claude] SKILL_DUPLICATE - agent-crew is", "PASS [claude] ROLES")
 
     def test_unreadable_aliases_prevent_clean_discovery(self):
         nested = self.claude / "agents/nested"
@@ -395,8 +410,8 @@ bearer_token_env_var = "UNSET"
         for client, kind, alias, target in (
             ("codex", "ROLES", self.codex / f"agents/{PRIVATE}.toml", "coder.toml"),
             ("claude", "ROLES", nested / f"{PRIVATE}.md", "../coder.md"),
-            ("codex", "SKILLS", self.skills / PRIVATE, "coding-team"),
-            ("claude", "SKILLS", self.claude / "skills" / PRIVATE, "clarify"),
+            ("codex", "SKILLS", self.skills / PRIVATE, "agent-crew"),
+            ("claude", "SKILLS", self.claude / "skills" / PRIVATE, "agent-crew"),
             ("codex", "ROLES", self.codex / f"agents/{PRIVATE}.toml", None),
         ):
             with self.subTest(client=client, kind=kind, target=target):

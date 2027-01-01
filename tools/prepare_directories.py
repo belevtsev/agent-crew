@@ -7,8 +7,9 @@ import re
 from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 
 if __package__:
-    from . import claude_directory
+    from . import build, claude_directory
 else:
+    import build
     import claude_directory
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -27,9 +28,10 @@ SERVICE_DATA = (
 LOCAL_TOOLS = (
     "The workflows can use Git, the local shell, Node.js, and your project's tests. "
     f"{SERVICE_DATA}\n\n"
-    "The Archify skill uses Node.js and tar to check and unpack a bundled copy of "
-    "Archify 3.4.0 into a private temporary directory. Update checks are disabled. "
-    "See [Bundled Archify](skills/archify/UPSTREAM.md) for the source and notices."
+    "Diagram Writer can use the bundled Archify 3.4.0 renderer by tt-a1i. "
+    "The launcher uses Node.js and tar to check and unpack it into a private temporary "
+    "directory with update checks disabled. "
+    f"See the [upstream source and notices]({build.ARCHIFY_DIR}/UPSTREAM.md)."
 )
 
 
@@ -69,7 +71,7 @@ def listing(archive: ZipFile, client: str, version: str, commit: str, icon: byte
         local_tools = LOCAL_TOOLS
         setup = (
             "Use Agent Crew in a local Codex session with a Git checkout. The plugin installs "
-            "six workflow skills. Workflows that dispatch named specialists also require the "
+            "one workflow entry. Workflows that dispatch named specialists also require the "
             "matching role-only setup and a fresh Codex session. Setup uses a POSIX shell "
             "on macOS or Linux."
         )
@@ -100,6 +102,7 @@ def listing(archive: ZipFile, client: str, version: str, commit: str, icon: byte
             "```sh\n"
             "sh install.sh --target codex --roles-only --bundle agent-crew.tar.gz\n"
             "```\n\n"
+            f"Choose **Agent Crew** in the `$` menu or enter `${build.PLUGIN_SKILL}` with your request.\n\n"
             f"[Setup and verification]({docs}#match-the-native-roles-to-the-plugin)"
         )
     else:
@@ -107,12 +110,12 @@ def listing(archive: ZipFile, client: str, version: str, commit: str, icon: byte
             "The plugin includes no hooks, executable helpers or automatic downloads. "
             "Diagrams default to editable Mermaid source and need no renderer. "
             "Archify rendering is optional and requires an existing, trusted installation "
-            "and your explicit request.\n\n"
+            f"and your explicit authorization. See the [diagram guide]({build.SKILL_DIR}/references/archify.md).\n\n"
             "Workflows can use Git, the local shell and your project's tests. "
             f"{SERVICE_DATA}"
         )
         setup = (
-            "The plugin supplies six skills and fourteen named specialists. Use Claude Code "
+            "The plugin supplies one workflow entry and fourteen named specialists. Use Claude Code "
             "in a Git checkout for the full coding, verification, and review workflows. "
             "Local tools and specialist roles depend on the Claude surface and session."
         )
@@ -126,12 +129,9 @@ def listing(archive: ZipFile, client: str, version: str, commit: str, icon: byte
         quick_start = (
             "Start a fresh Claude Code session in a Git checkout and try a read-only handoff.\n\n"
             "```text\n"
-            "/agent-crew:coding-team Ask agent-crew:lookup to find the README title without editing.\n"
+            "/agent-crew Ask agent-crew:lookup to find the README title without editing.\n"
             "```\n\n"
-            "To draft a diagram, try this command.\n\n"
-            "```text\n"
-            "/agent-crew:archify Draft a Mermaid flowchart of the build process.\n"
-            "```\n\n"
+            f"You can also use `/{build.PLUGIN_SKILL}`.\n\n"
             f"[Setup and verification]({manifest['documentationUrl']})"
         )
     files[manifest_path] = (json.dumps(manifest, indent=2) + "\n").encode()

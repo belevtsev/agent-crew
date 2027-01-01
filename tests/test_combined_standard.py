@@ -76,7 +76,7 @@ class CombinedStandardTests(unittest.TestCase):
         self.assertEqual([self.events[i]["exit_code"] for i in (0, 2, 4)], [1, 0, 0])
         for client in build.PLATFORMS:
             with self.subTest(client=client):
-                policy = self.files[f"{client}/skills/test-first/references/review-policy.md"].decode()
+                policy = self.files[f"{client}/skills/agent-crew/references/review-policy.md"].decode()
                 row = next(line for line in policy.splitlines() if line.startswith("| Standard |"))
                 self.assertEqual(row.split("|")[3].strip(), "`coder`")
                 self.assertEqual(row.split("|")[-2].split("`")[1::2], [self.events[3]["role"]])

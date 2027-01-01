@@ -47,9 +47,9 @@ Say why a script or a test cannot enforce it and which shipped text it replaces.
 First install the [development requirements](README.md#development). Before review run these tests, which check the wording, and leave the rest of the suite to CI:
 
 ```sh
-PYTHONPATH=tests python3 -m unittest -v test_build test_native_coordination test_skill_routing test_plugin_packages test_claude_directory
+PYTHONPATH=tests python3 -m unittest -v test_build test_native_coordination test_skill_routing test_plugin_packages test_claude_directory test_integrated_plugins
 ```
 
-- If `skills/test-first/references/review-policy.md` changed, add `test_combined_standard`.
-- If `skills/coding-team/references/skill-routing.md` changed, add `test_guidelines`.
+- If `skills/agent-crew/references/review-policy.md` changed, add `test_combined_standard`.
+- If `skills/agent-crew/references/skill-routing.md` changed, add `test_guidelines`.
 - If one of the seven guides listed in `tools/measure_prompts.py` changed, also run `python3 tools/measure_prompts.py --check`, which needs `tiktoken==0.14.0`.

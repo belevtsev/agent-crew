@@ -1,0 +1,36 @@
+package recording
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+	"time"
+)
+
+func bindToolCall(ctx context.Context, tx *sql.Tx, key [32]byte, session string, input Input, wall, now time.Time) error {
+	if wall.Before(now) {
+		return nil
+	}
+	return execute(ctx, tx, `INSERT INTO office_calls SELECT ?, ?, ? WHERE (SELECT count(*) FROM office_calls) < ?
+ON CONFLICT(call_id) DO UPDATE SET session_id=excluded.session_id, expires_at=excluded.expires_at`,
+		identity(key, "office-call", input.Call), session, now.Add(receiptTTL).UnixNano(), receiptLimit)
+}
+
+// boundSession prefers the session its hook reported for this call over the
+// session named by the server.
+func boundSession(ctx context.Context, tx *sql.Tx, key [32]byte, client Client, named, call string, now time.Time) (string, error) {
+	named = identity(key, "session", string(client), named)
+	if client != Claude {
+		return named, nil
+	}
+	var session string
+	err := tx.QueryRowContext(ctx, "SELECT session_id FROM office_calls WHERE call_id=? AND expires_at>?",
+		identity(key, "office-call", call), now.UnixNano()).Scan(&session)
+	if errors.Is(err, sql.ErrNoRows) {
+		return named, nil
+	}
+	if err != nil {
+		return "", databaseError(ctx, "cannot read the session of an office call")
+	}
+	return session, nil
+}

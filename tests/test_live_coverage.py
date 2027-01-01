@@ -183,19 +183,17 @@ class SupplementalEvidenceTests(unittest.TestCase):
         self.assertNotIn("labels.py:1", INSPECTION.native_case("codex").request)
         self.assertNotIn("Read slip", DIAGRAM.native_case("codex").request)
 
-    def test_direct_skill_cases_invoke_native_commands_without_specialists_or_writes(self):
-        for specimen, skill in ((CLARIFY, "clarify"), (TEST_FIRST, "test-first"), (ARCHIFY, "archify")):
+    def test_direct_cases_invoke_native_commands_without_specialists_or_writes(self):
+        for specimen in (CLARIFY, TEST_FIRST):
             for client in ("codex", "claude"):
-                with self.subTest(skill=skill, client=client):
+                with self.subTest(case=specimen.name, client=client):
                     case = specimen.native_case(client)
-                    self.assertEqual(case.skill, skill)
                     self.assertEqual(case.roles, ())
                     self.assertFalse(case.allowed_changes)
                     self.assertIsNone(case.checks)
-                    prefix = f"Use the installed ${skill} skill." if client == "codex" else f"/{skill} "
+                    prefix = "Use the installed $agent-crew skill." if client == "codex" else "/agent-crew "
                     self.assertTrue(task_prompt(case, client).startswith(prefix))
                     self.assertIn("without spawning specialists", case.request)
-        self.assertEqual(DIAGRAM.skill, "coding-team")
         self.assertEqual(DIAGRAM.roles, ("diagram_writer",))
 
     def test_routing_requires_body_only_guidance_and_a_separate_archive_fallback(self):
@@ -210,7 +208,6 @@ class SupplementalEvidenceTests(unittest.TestCase):
         for client in ("codex", "claude"):
             with self.subTest(client=client):
                 case = SKILL_ROUTING.native_case(client)
-                self.assertEqual(case.skill, "coding-team")
                 self.assertEqual(case.roles, ("architect", "reviewer"))
                 self.assertFalse(case.allowed_changes)
                 request = task_prompt(case, client)
@@ -268,7 +265,7 @@ class SupplementalEvidenceTests(unittest.TestCase):
                 root = Path(directory)
                 env = live_eval.setup_environment(root / "scratch")
                 skills, agents = live_eval.package_layout(client, env)
-                base = skills / "coding-team"
+                base = skills / "agent-crew"
                 base.mkdir(parents=True)
                 (base / "SKILL.md").write_text("synthetic packaged skill\n")
                 agents.mkdir(parents=True)
@@ -293,9 +290,9 @@ class SupplementalEvidenceTests(unittest.TestCase):
                 self.assertEqual(mode, "project_install_with_separate_auth_scope")
                 project = workspace / active / "skills"
                 self.assertEqual({path.name for path in project.iterdir()}, {
-                    "coding-team", *(skill.name for skill in SKILL_ROUTING.project_skills),
+                    "agent-crew", *(skill.name for skill in SKILL_ROUTING.project_skills),
                 })
-                self.assertEqual((project / "coding-team/SKILL.md").read_text(), "synthetic packaged skill\n")
+                self.assertEqual((project / "agent-crew/SKILL.md").read_text(), "synthetic packaged skill\n")
                 self.assertFalse((workspace / inactive / "skills").exists())
                 self.assertEqual(list(auth.iterdir()), [])
                 self.assertEqual(list(skills.iterdir()), [base])
@@ -412,7 +409,7 @@ class SupplementalEvidenceTests(unittest.TestCase):
         for client in ("codex", "claude"):
             case = specimen.native_case(client)
             prompt = task_prompt(case, client)
-            self.assertTrue(prompt.startswith("Use the installed $test-first" if client == "codex" else "/test-first "))
+            self.assertTrue(prompt.startswith("Use the installed $agent-crew" if client == "codex" else "/agent-crew "))
             self.assertFalse(case.roles or case.allowed_changes or case.checks)
             self.assertIn("without spawning specialists", prompt)
             self.assertNotRegex(prompt + json.dumps(specimen.files), r"risk[-_]reviewer")
@@ -457,7 +454,7 @@ class SupplementalEvidenceTests(unittest.TestCase):
             "diagram_source": draft,
             "render_status": "unverified",
         }
-        trace = CoverageTrace(ARCHIFY.evidence, standalone=True)
+        trace = CoverageTrace(ARCHIFY.evidence)
         trace.record_findings(EVIDENCE_PREFIX + json.dumps(findings), tuple(findings))
         self.assertEqual(trace.final_findings, dict.fromkeys(findings, True))
         self.assertNotIn("Read export job", json.dumps(trace.report()))
@@ -467,7 +464,7 @@ class SupplementalEvidenceTests(unittest.TestCase):
         node = shutil.which("node")
         if node:
             with tempfile.TemporaryDirectory() as tmp:
-                cli = TOOLS.parent / "skills/archify/bin/archify.mjs"
+                cli = TOOLS.parent / "skills/agent-crew/archify/bin/archify.mjs"
                 (Path(tmp) / "diagram.json").write_text(json.dumps(draft))
                 validation = subprocess.run(
                     [node, str(cli), "validate", "architecture", "diagram.json", "--quality", "showcase", "--json"],
@@ -485,6 +482,20 @@ class SupplementalEvidenceTests(unittest.TestCase):
             candidate = deepcopy(draft)
             mutate(candidate)
             self.assertFalse(ARCHIFY.evidence["diagram_source"].check(candidate))
+
+    def test_architecture_draft_dispatches_the_native_diagram_writer(self):
+        self.assertEqual(ARCHIFY.name, "skill-archify")
+        for client, role, prefix in (
+            ("codex", "diagram_writer", "Use the installed $agent-crew skill."),
+            ("claude", "diagram-writer", "/agent-crew "),
+        ):
+            with self.subTest(client=client):
+                case = ARCHIFY.native_case(client)
+                self.assertTrue(task_prompt(case, client).startswith(prefix))
+                self.assertEqual(case.roles, ("diagram_writer",))
+                self.assertIn(f"`{role}`", case.request)
+                self.assertFalse(case.allowed_changes)
+                self.assertIsNone(case.checks)
 
     def test_diagram_uses_native_specialist_and_requires_read_only_inline_source(self):
         for client, name in (("codex", "diagram_writer"), ("claude", "diagram-writer")):
@@ -620,6 +631,38 @@ class SupplementalEvidenceTests(unittest.TestCase):
 
 
 class CoverageGateTests(unittest.TestCase):
+    def test_gate_checks_catalog_evidence_from_native_initialization(self):
+        case = CLARIFY.native_case("claude")
+        for skills, accepted in (
+            (["agent-crew", "private:label"], True),
+            (["agent-crew", "agent-crew"], False),
+            (["agent-crew", "agent-crew:coding-team"], False),
+            (["agent-crew", "agent-crew:agent-crew"], False),
+        ):
+            with self.subTest(skills=skills):
+                trace = CoverageTrace(CLARIFY.evidence, standalone=True)
+                trace.observe("claude", {"type": "system", "subtype": "init", "session_id": "root",
+                                         "skills": skills}, case.required_findings)
+                live_eval.assess_native(case, "claude", False, {}, trace, {}, {}, {}, None, None, 0, False, 2)
+                report = good_report("claude")
+                run = next(run for run in report["runs"] if run["case"] == case.name)
+                run["observed"]["native_skills"] = trace.report()["native_skills"]
+                self.assertEqual(verify_coverage(report, "claude", ASSETS, VERSION), accepted)
+
+    def test_gate_rejects_non_public_native_skill_catalog_evidence(self):
+        for skills in (["coding-team"], ["agent-crew", "test-first"], ["agent-crew", "agent-crew"]):
+            with self.subTest(skills=skills):
+                report = good_report("claude")
+                report["runs"][0]["observed"]["native_skills"] = skills
+                self.assertFalse(verify_coverage(report, "claude", ASSETS, VERSION))
+
+    def test_gate_accepts_single_public_install_and_native_skill_catalogs(self):
+        report = good_report("claude")
+        report["assets"]["balanced"]["installed_skills"] = ["agent-crew"]
+        for run in report["runs"]:
+            run["observed"]["native_skills"] = ["agent-crew"]
+        self.assertTrue(verify_coverage(report, "claude", ASSETS, VERSION))
+
     def test_only_the_command_case_requires_a_verifier_run_besides_the_parent(self):
         for client in ("codex", "claude"):
             report = good_report(client)
@@ -741,8 +784,8 @@ class CoverageGateTests(unittest.TestCase):
 
     def test_gate_requires_each_direct_skill_and_rejects_unexpected_children(self):
         original = good_report("codex")
-        for specimen in (CLARIFY, TEST_FIRST, ARCHIFY):
-            with self.subTest(skill=specimen.skill):
+        for specimen in (CLARIFY, TEST_FIRST):
+            with self.subTest(case=specimen.name):
                 index = next(i for i, run in enumerate(original["runs"]) if run["case"] == specimen.name)
                 missing = deepcopy(original)
                 missing["runs"].pop(index)
@@ -753,6 +796,15 @@ class CoverageGateTests(unittest.TestCase):
                 self.assertFalse(verify_coverage(spawned, "codex", ASSETS, VERSION))
                 observed["peak_bound_from_stream"] = 1
                 self.assertFalse(verify_coverage(spawned, "codex", ASSETS, VERSION))
+
+    def test_gate_requires_the_architecture_draft_specialist(self):
+        for client in ("codex", "claude"):
+            with self.subTest(client=client):
+                report = good_report(client)
+                self.assertTrue(verify_coverage(report, client, ASSETS, VERSION))
+                case = next(run for run in report["runs"] if run["case"] == "skill-archify")
+                case["observed"].update(agents=[], peak_bound_from_stream=0)
+                self.assertFalse(verify_coverage(report, client, ASSETS, VERSION))
 
     def test_gate_requires_diagram_outcome_and_unchanged_checkout(self):
         def diagram_run(report):

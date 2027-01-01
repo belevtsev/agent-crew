@@ -89,7 +89,7 @@ exit "$result"
         self.assertEqual(self.once, ["codex"])
 
     def test_differing_inputs_run_every_client(self):
-        shared = {f"{client}/skills/coding-team/{folder}/{name}": b"Text.\n```sh\ntrue\n```\n"
+        shared = {f"{client}/skills/agent-crew/{folder}/{name}": b"Text.\n```sh\ntrue\n```\n"
                   for client in build.PLATFORMS
                   for folder, names in (("scripts", SCRIPTS), ("references", GUIDES)) for name in names}
         self.assertEqual(clients_to_run(git_inputs(shared)), ["codex"])
@@ -97,7 +97,7 @@ exit "$result"
             with self.subTest(path=path):
                 changed = {**shared, path: shared[path].replace(b"true", b"false")}
                 self.assertEqual(clients_to_run(git_inputs(changed)), ["codex", "claude"])
-        prose = "claude/skills/coding-team/references/review.md"
+        prose = "claude/skills/agent-crew/references/review.md"
         self.assertEqual(clients_to_run(git_inputs({**shared, prose: b"Other. " + shared[prose]})), ["codex"])
 
     def test_clean_intake_and_exact_commit_in_place(self):

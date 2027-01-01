@@ -222,8 +222,15 @@ class WorkflowTests(unittest.TestCase):
         python.write_text('#!/bin/sh\nif [ "$1" = -m ]; then echo "ran $*"; exit; fi\n'
                           'shift\nexec "$real_python" -B "$selector" "$@"\n')
         python.chmod(0o755)
+        python.with_name("python3").symlink_to(python)
+        git_fixture = python.with_name("git")
+        git_fixture.write_text('#!/bin/sh\nif [ "$1" = diff ] && [ "${FAIL_DIFF:-0}" = 1 ]; then exit 42; fi\n'
+                               'exec "$real_git" "$@"\n')
+        git_fixture.chmod(0o755)
+        output = root / "github output"
         env = {"PATH": f"{python.parent}:{os.environ['PATH']}", "HOME": temp.name, "RUNNER_TEMP": temp.name,
-               "GIT_CONFIG_NOSYSTEM": "1", "real_python": sys.executable,
+               "GITHUB_OUTPUT": str(output), "GIT_CONFIG_NOSYSTEM": "1", "real_python": sys.executable,
+               "real_git": shutil.which("git"),
                "selector": str(ROOT / "tools/ci_scope.py")}
         repo = root / "repo"
         repo.mkdir()
@@ -246,32 +253,161 @@ class WorkflowTests(unittest.TestCase):
         merge("page", "README.md")
         merge("code", "build.py")
         bash = shutil.which("bash")
-        for revision, event, base, reduced in (
-            ("merge-page", "pull_request", "main", True),
+        webkit = next(step for step in self.workflow["jobs"]["webkit"]["steps"] if step.get("id") == "scope")
+        for revision, event, base, fail_diff, reduced in (
+            ("merge-page", "pull_request", "main", "0", True),
             # GitHub starts no new run when the base changes, so this result may later stand for main.
-            ("merge-page", "pull_request", "topic", False),
-            ("merge-page", "push", "", False),
-            ("merge-code", "pull_request", "main", False),
+            ("merge-page", "pull_request", "topic", "0", False),
+            ("merge-page", "push", "", "0", False),
+            ("merge-code", "pull_request", "main", "0", False),
             # Not a merge commit, so there is no base to compare with.
-            ("page", "pull_request", "main", False),
+            ("page", "pull_request", "main", "0", False),
+            ("merge-page", "pull_request", "main", "1", False),
         ):
             git("checkout", "-q", revision)
-            for part in ("git", "rest"):
-                with self.subTest(revision=revision, event=event, base=base, part=part):
+            for part in ("installer", "git", "rest"):
+                with self.subTest(revision=revision, event=event, base=base, fail_diff=fail_diff, part=part):
+                    output.write_text("existing=untouched\n")
                     result = subprocess.run([bash, "--noprofile", "--norc", "-eo", "pipefail", "-c", self.step["run"]],
-                                            cwd=repo, env={**env, "PART": part, "EVENT": event, "BASE": base},
+                                            cwd=repo, env={**env, "PART": part, "EVENT": event, "BASE": base,
+                                                           "FAIL_DIFF": fail_diff},
                                             capture_output=True, text=True)
                     self.assertEqual(result.returncode, 0, result.stderr)
                     whole = run("--part", part, "--full").stdout.decode().strip()
-                    expected = {"git": "none", "rest": " ".join(DOCUMENTATION)}[part] if reduced else whole
+                    reduced_selection = " ".join(DOCUMENTATION) if part == "rest" else "none"
+                    expected = reduced_selection if reduced else whole
                     command = "" if expected == "none" else f"ran -m unittest -v {expected}\n"
                     self.assertEqual(result.stdout, f"Selected: {expected}\n{command}")
+                    signal = "real_plugin_build=true\n" if part == "rest" and not reduced else ""
+                    self.assertEqual(output.read_text(), "existing=untouched\n" + signal)
+            with self.subTest(revision=revision, event=event, base=base, fail_diff=fail_diff, job="webkit"):
+                output.write_text("")
+                result = subprocess.run([bash, "--noprofile", "--norc", "-eo", "pipefail", "-c", webkit["run"]],
+                                        cwd=repo, env={**env, "EVENT": event, "BASE": base, "FAIL_DIFF": fail_diff},
+                                        capture_output=True, text=True)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual(output.read_text(), "" if reduced else "run=true\n")
+
+    def test_plugin_build_signal_requires_exact_rest_module(self):
+        with TemporaryDirectory(prefix="ci plugin signal ") as temp:
+            root = Path(temp)
+            python = root / "python"
+            python.write_text('#!/bin/sh\nif [ "$1" != -m ]; then printf "%s\\n" "$TEST_SELECTION"; fi\n')
+            python.chmod(0o755)
+            output = root / "github output"
+            for part, selection, expected in (
+                ("rest", "test_site test_integrated_plugins test_tail", "real_plugin_build=true\n"),
+                ("rest", "test_integrated_plugins_extra test_integrated_plugins.IntegratedPlugins", ""),
+                ("git", "test_integrated_plugins", ""),
+            ):
+                with self.subTest(part=part, selection=selection):
+                    output.write_text("")
+                    result = subprocess.run(
+                        [shutil.which("bash"), "--noprofile", "--norc", "-eo", "pipefail", "-c", self.step["run"]],
+                        cwd=root, env={"PATH": f"{root}:{os.environ['PATH']}", "EVENT": "push", "BASE": "",
+                                       "PART": part, "TEST_SELECTION": selection, "GITHUB_OUTPUT": str(output)},
+                        capture_output=True, text=True,
+                    )
+                    self.assertEqual(result.returncode, 0, result.stderr)
+                    self.assertEqual(output.read_text(), expected)
+
+    def test_real_plugin_build_prepares_modules_before_opted_in_tests(self):
+        steps = self.job["steps"]
+        real_builds = [step for step in steps if step.get("name") == "Check real integrated plugin builds"]
+        self.assertEqual(len(real_builds), 1, "Validate must run the real integrated build in its own step")
+        step, = real_builds
+        self.assertGreater(steps.index(step), steps.index(self.step))
+        self.assertEqual(step["if"], f"steps.{self.step['id']}.outputs.real_plugin_build == 'true'")
+        self.assertEqual(step["shell"], "bash")
+        self.assertNotIn("continue-on-error", step)
+        with TemporaryDirectory(prefix="ci real plugin build ") as temp:
+            root = Path(temp)
+            go = root / "go"
+            go.write_text('#!/bin/sh\nprintf "go %s\\n" "$*" >> "$CALLS"\n'
+                          'case "$*" in\n'
+                          '  "-C visualizer mod download") exit "$DOWNLOAD_EXIT" ;;\n'
+                          '  "-C visualizer mod verify") exit "$VERIFY_EXIT" ;;\n'
+                          '  *) exit 98 ;;\n'
+                          'esac\n')
+            go.chmod(0o755)
+            python = root / "python"
+            python.write_text('#!/bin/sh\nprintf "python %s %s %s %s %s\\n" '
+                              '"$GOPROXY" "$GOTOOLCHAIN" "$AGENT_CREW_TEST_REAL_PLUGIN_BUILD" '
+                              '"$PYTHONPATH" "$*" >> "$CALLS"\nexit "$TEST_EXIT"\n')
+            python.chmod(0o755)
+            calls = root / "commands"
+            expected = ["go -C visualizer mod download", "go -C visualizer mod verify",
+                        "python off local 1 tests -m unittest -v test_integrated_plugins.IntegratedPlugins"]
+            for download, verify, test, stop, count in ((0, 0, 0, 0, 3), (21, 0, 0, 21, 1),
+                                                        (0, 22, 0, 22, 2), (0, 0, 23, 23, 3)):
+                with self.subTest(download=download, verify=verify, test=test):
+                    calls.write_text("")
+                    env = {"PATH": f"{root}:{os.environ['PATH']}", "CALLS": str(calls), "DOWNLOAD_EXIT": str(download),
+                           "VERIFY_EXIT": str(verify), "TEST_EXIT": str(test)}
+                    result = subprocess.run(
+                        [shutil.which("bash"), "--noprofile", "--norc", "-eo", "pipefail", "-c", step["run"]],
+                        cwd=root, env=env, capture_output=True, text=True,
+                    )
+                    self.assertEqual(result.returncode, stop, result.stderr)
+                    self.assertEqual(calls.read_text().splitlines(), expected[:count])
+
+    def test_go_toolchain_is_pinned_before_every_go_command(self):
+        steps = self.job["steps"]
+        setups = [step for step in steps if step.get("uses", "").startswith("actions/setup-go@")]
+        self.assertEqual(len(setups), 1, "Validate must install Go exactly once")
+        setup, = setups
+        self.assertRegex(setup["uses"], r"@[0-9a-f]{40}$")
+        self.assertRegex(setup["with"]["go-version"], r"^\d+\.\d+\.\d+$")
+        self.assertEqual(setup["if"], "matrix.part == 'rest'")
+        users = [step for step in steps if re.search(r"(?m)^\s*go |\bgofmt ", step.get("run", ""))]
+        self.assertGreaterEqual(len(users), 2)
+        for step in users:
+            self.assertGreater(steps.index(step), steps.index(setup), step.get("name"))
+            self.assertNotIn("continue-on-error", step)
+            self.assertIn(step.get("if"), ("matrix.part == 'rest'",
+                                           f"steps.{self.step['id']}.outputs.real_plugin_build == 'true'"))
+        module, = [step for step in steps if step.get("name") == "Check the visualizer Go module"]
+        # Absent for a documentation-only pull request, and set only in the rest part.
+        self.assertEqual(module["if"], f"steps.{self.step['id']}.outputs.real_plugin_build == 'true'")
+        self.assertGreater(steps.index(module), steps.index(self.step))
+        # A missing Node.js must fail the UI script tests here instead of skipping them.
+        self.assertEqual(module["env"], {"GOTOOLCHAIN": "local", "AGENT_CREW_REQUIRE_NODE": "1"})
+        node, = [step for step in steps if step.get("uses", "").startswith("actions/setup-node@")]
+        self.assertNotIn("if", node)
+        self.assertLess(steps.index(node), steps.index(module))
+        for command in ("go -C visualizer vet ./...", "go -C visualizer test -race -count=1 ./..."):
+            self.assertIn(command, module["run"].splitlines())
+
+    def test_go_module_requires_the_version_that_ci_installs(self):
+        setup, = [step for step in self.job["steps"] if step.get("uses", "").startswith("actions/setup-go@")]
+        module = (ROOT / "visualizer/go.mod").read_text(encoding="utf-8")
+        self.assertEqual(re.findall(r"(?m)^go (\S+)$", module), [setup["with"]["go-version"]])
+        self.assertNotRegex(module, r"(?m)^toolchain ")
+
+    def test_webkit_scenarios_run_in_their_own_job(self):
+        job = self.workflow["jobs"]["webkit"]
+        self.assertEqual(job["runs-on"], "macos-latest")
+        self.assertEqual(job["timeout-minutes"], 30)
+        self.assertNotIn("continue-on-error", str(job))
+        # The same pins and the same Go version as the test jobs.
+        for action in ("actions/checkout@", "actions/setup-go@"):
+            ours, theirs = ([(step["uses"], step["with"]) for step in steps if step.get("uses", "").startswith(action)]
+                            for steps in (job["steps"], self.job["steps"]))
+            self.assertEqual(ours, theirs)
+        scope = next(index for index, step in enumerate(job["steps"]) if step.get("id") == "scope")
+        for step in job["steps"][scope + 1:]:
+            self.assertEqual(step.get("if"), "steps.scope.outputs.run == 'true'", step.get("name"))
+        last = job["steps"][-1]
+        self.assertEqual(last["env"], {"GOTOOLCHAIN": "local", "AGENT_CREW_WEBKIT_TEST": "1"})
+        self.assertEqual(last["run"].splitlines()[-1],
+                         "go -C visualizer test -v -timeout 20m -count=1 ./internal/viewer")
 
     def test_workflow_shape_is_unchanged(self):
         self.assertEqual(self.workflow["name"], "Validate")
-        self.assertEqual(list(self.workflow["jobs"]), ["test"])
-        self.assertNotIn("name", self.job)
-        self.assertNotIn("if", self.job)
+        self.assertEqual(list(self.workflow["jobs"]), ["test", "webkit"])
+        for job in self.workflow["jobs"].values():
+            self.assertNotIn("name", job)
+            self.assertNotIn("if", job)
         self.assertEqual(self.job["strategy"]["matrix"], {
             "os": ["ubuntu-latest", "macos-latest"], "part": ["installer", "git", "rest"],
         })

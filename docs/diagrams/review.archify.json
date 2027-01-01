@@ -9,7 +9,7 @@
     "legend": { "mode": "hidden" }
   },
   "participants": [
-    { "id": "main", "type": "frontend", "icon": "person", "label": "Coordinator", "sublabel": "coding-team" },
+    { "id": "main", "type": "frontend", "icon": "person", "label": "Coordinator", "sublabel": "Agent Crew" },
     { "id": "code", "type": "backend", "icon": "backend", "label": "coder_pro", "sublabel": "test-first" },
     { "id": "check", "type": "messagebus", "icon": "active", "label": "verifier", "sublabel": "retry-tests" },
     { "id": "review", "type": "cloud", "icon": "decision", "label": "reviewer", "sublabel": "service-review" },

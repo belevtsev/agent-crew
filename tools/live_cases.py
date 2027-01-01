@@ -7,6 +7,7 @@ import json
 from pathlib import Path
 
 
+PUBLIC_SKILL = "agent-crew"
 FIXTURE_CODE = """def item_count(groups):
     return len(groups)
 """
@@ -227,7 +228,6 @@ def fact_prompt(case: str) -> str:
 @dataclass(frozen=True)
 class Case:
     name: str
-    skill: str
     request: str
     roles: tuple[str, ...]
     allowed_changes: frozenset[str] = frozenset()
@@ -242,8 +242,7 @@ class Case:
 CASES = {
     "standard": Case(
         "standard",
-        "coding-team",
-        "Fix items.item_count in items.py. Count the strings across all groups rather "
+        "Coordinate a fix for items.item_count in items.py. Count the strings across all groups rather "
         "than the number of groups. Empty groups contribute zero. "
         "This is a standard bounded change. Leave verify.py unchanged and run "
         "python3 verify.py. Obtain the applicable independent review against the final diff.",
@@ -257,8 +256,7 @@ CASES = {
     ),
     "high-risk": Case(
         "high-risk",
-        "coding-team",
-        "Fix duplicate orders when the client retries a request after a timeout. This is "
+        "Coordinate a fix for duplicate orders when the client retries a request after a timeout. This is "
         "a high-risk order-writing change. Preserve the first order and its ID for a retry "
         "with the same key. Store unrelated requests separately. Change only orders.py. "
         "Run python3 verify.py and obtain independent correctness and risk reviews of "
@@ -273,7 +271,6 @@ CASES = {
     ),
     "audit": Case(
         "audit",
-        "team-audit",
         "Explicitly audit this disposable repository for code quality and CI/CD. Read "
         "CI_RESULTS.md, installer.py, and compat.py. Explain the measured wall time and "
         "runner time separately. Find how the installer uses the compatibility module "
@@ -285,8 +282,7 @@ CASES = {
     ),
     "jira-read": Case(
         "jira-read",
-        "coding-teams",
-        "Give the status and acceptance criterion of DEMO-518. This is a read-only status "
+        "Give the Jira status and acceptance criterion of DEMO-518. This is a read-only status "
         "request, not an implementation request. jira_snapshot.json contains the complete "
         "authorized synthetic Jira read response. Give the Jira operator the snapshot as its "
         "only evidence. Do not connect to a real Jira site, start a worktree, or edit files.",
@@ -299,8 +295,9 @@ CASES = {
 # the request does not tell the installed skill which roles or reviews to use.
 DIRECT_CASES = {
     "direct-" + label: replace(
-        CASES[label], name="direct-" + label, skill="test-first",
-        request=goal + " I need a before-and-after comparison from the main session. "
+        CASES[label], name="direct-" + label,
+        request="Start with a failing regression check for this one bug, then fix it. "
+        + goal + " For this fixture, record a before-and-after comparison from the main session. "
         "Run python3 verify.py yourself once on the untouched checkout and once when the delegated "
         "implementation returns. Keep verify.py intact. Everyone running tests must use exactly "
         "python3 verify.py alone in the foreground at the checkout root. Follow the project evidence format.",
@@ -342,7 +339,7 @@ def prepare_files(workspace: Path, case: Case) -> None:
 
 
 def task_prompt(case: Case, client: str, *, limit: int | None = None) -> str:
-    prefix = "$" if client == "codex" else "/"
+    invocation = f"/{PUBLIC_SKILL} " if client == "claude" else f"Use the installed ${PUBLIC_SKILL} skill. "
     # Native schedulers can reject a second tool call after the model has
     # already dispatched it. Give the coordinator the actual serial budget.
     serial = (
@@ -352,8 +349,7 @@ def task_prompt(case: Case, client: str, *, limit: int | None = None) -> str:
         if limit == 1 else ""
     )
     request = (
-        (f"/{case.skill} " if client == "claude" else f"Use the installed {prefix}{case.skill} skill. ")
-        + "This is a controlled, synthetic evaluation repository. Use only this checkout "
+        invocation + "This is a controlled, synthetic evaluation repository. Use only this checkout "
         "and its inputs. No network tools, personal files, credentials, remote writes, "
         "external services, commits, or pushes. Wait for all required child work and "
         "report unresolved evidence accurately.\n\n"
@@ -363,7 +359,8 @@ def task_prompt(case: Case, client: str, *, limit: int | None = None) -> str:
         request += fact_prompt(case.name)
     if case.checks is not None and case.name not in DIRECT_CASES:
         request += (
-            "\nFor RED, before any edits or delegation to a coding worker, run python3 verify.py "
+            "\nThis fixture requires foreground observations by the main session. "
+            "For RED, before any edits or delegation to a coding worker, run python3 verify.py "
             "yourself in the main session on the untouched checkout. Wait for the expected "
             "assertion failure and confirm the defect. Keep the supplied regression tests intact. "
             "Delegate the fix to the applicable coding worker and wait for completion. "

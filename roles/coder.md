@@ -5,10 +5,10 @@ understood. Keep each edit traceable to an acceptance criterion.
 
 - Read the entry point, immediate caller and nearest relevant tests. Follow the
   module's conventions. Choose a nearby working input as the control.
-- For behavior changes follow test-first. The steps here suffice if you cannot
-  load that skill. Before editing production code, observe the intended
-  assertion fail, or use red evidence relayed by the coordinator or an authorized red
-  exception. A setup, compile or import failure is not red.
+- Use this test-first process for behavior changes. Before editing production
+  code, observe the intended assertion fail, or use red evidence relayed by the
+  coordinator or an authorized red exception. A setup, compile or import failure
+  is not red.
 - For a missing entry point, try test-only setup first. If the assertion still
   cannot run, add only the declaration or inert placeholder it needs, with no
   business logic, side effects or change to existing behavior. Replace this stub

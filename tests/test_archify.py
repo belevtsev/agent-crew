@@ -1,4 +1,4 @@
-"""Exercise the bundled Archify skill in disposable client profiles."""
+"""Exercise the diagram writer's bundled Archify in disposable client profiles."""
 
 from __future__ import annotations
 
@@ -15,7 +15,9 @@ import time
 import unittest
 from xml.etree import ElementTree
 
-from test_installer import BUILD, FIRST, ROOT, SH, SYSTEM_PATH, digest, executable, kill_group, path_snapshot
+from test_installer import (
+    ARCHIFY_RESOURCE, BUILD, FIRST, ROOT, SH, SYSTEM_PATH, digest, executable, kill_group, path_snapshot,
+)
 
 
 SPEC = Path("docs/diagrams/slip-lookup.archify.json")
@@ -46,10 +48,11 @@ class ArchifyInstallerTests(unittest.TestCase):
         self.state = self.root / "installer state"
         self.tmp = self.root / "runtime temp"
         self.commands = self.root / "commands"
-        self.skills = {
-            "codex": self.home / ".agents/skills/archify",
-            "claude": self.home / ".claude/skills/archify",
+        self.skill_roots = {
+            "codex": self.home / ".agents/skills",
+            "claude": self.home / ".claude/skills",
         }
+        self.archify = {target: root / ARCHIFY_RESOURCE for target, root in self.skill_roots.items()}
         for directory in (self.home, self.state, self.tmp, self.commands):
             directory.mkdir()
         self.network_marker = self.root / "unexpected network attempt"
@@ -116,19 +119,21 @@ class ArchifyInstallerTests(unittest.TestCase):
         install_check = self.install("--check")
         export_args = ["export-svg", "sequence", str(SPEC), str(SVG),
                        "--theme", "light", "--quality", "showcase", "--json"]
-        guide = (ROOT / "docs/tools.md").read_text(encoding="utf-8")
-        self.assertIn('node "$archify" ' + " ".join(export_args), " ".join(guide.replace("\\\n", "").split()))
         rendered = {}
-        for target, skill in self.skills.items():
+        for target, resource in self.archify.items():
             with self.subTest(client=target):
-                self.assertIn("name: archify\n", (skill / "SKILL.md").read_text(encoding="utf-8"))
+                launcher = resource / LAUNCHER
+                self.assertTrue(launcher.is_file(), f"Missing private renderer at {launcher}")
+                guide = resource.parent / "references/archify.md"
+                self.assertTrue(guide.is_file(), f"Missing diagram writer guide at {guide}")
+                self.assertFalse(guide.read_text(encoding="utf-8").startswith("---\n"))
                 role = "diagram_writer" if target == "codex" else "diagram-writer"
                 row = next(line.split("\t") for line in install_check.stdout.splitlines()
                            if line.startswith(f"{target}\t{role}\t"))
                 self.assertEqual(row[4:6], ["matches-release", "-"])
                 project = self.project(target)
                 source = (project / SPEC).read_bytes()
-                cli = ["node", str(skill / LAUNCHER)]
+                cli = ["node", str(launcher)]
                 validation = self.run_command(
                     [*cli, "validate", "sequence", str(SPEC), "--quality", "showcase", "--json"],
                     cwd=project,
@@ -163,17 +168,21 @@ class ArchifyInstallerTests(unittest.TestCase):
                 self.assertEqual((project / SPEC).read_bytes(), source)
         if len(rendered) == 2:
             self.assertEqual(rendered["codex"], rendered["claude"])
+        guide = (ROOT / "docs/tools.md").read_text(encoding="utf-8")
+        self.assertIn('archify="$HOME/.agents/skills/agent-crew/archify/bin/archify.mjs"', guide)
+        self.assertIn('archify="${CLAUDE_CONFIG_DIR:-$HOME/.claude}/skills/agent-crew/archify/bin/archify.mjs"', guide)
+        self.assertIn('node "$archify" ' + " ".join(export_args), " ".join(guide.replace("\\\n", "").split()))
         self.assertEqual(list(self.tmp.iterdir()), [])
 
     def test_both_installed_launchers_expose_unmodified_upstream_notices(self) -> None:
         self.use_node()
         self.install()
-        with tarfile.open(ROOT / "skills/archify" / RUNTIME) as runtime:
-            for target, skill in self.skills.items():
+        with tarfile.open(ROOT / "skills" / ARCHIFY_RESOURCE / RUNTIME) as runtime:
+            for target, resource in self.archify.items():
                 for name in ("LICENSE", "LICENSE-MIT", "NOTICE", "THIRD_PARTY_NOTICES.md"):
                     with self.subTest(client=target, name=name):
                         result = self.run_command(
-                            ["node", str(skill / LAUNCHER), "--reference", name], cwd=self.root,
+                            ["node", str(resource / LAUNCHER), "--reference", name], cwd=self.root,
                         )
                         self.assertEqual(result.stdout.encode(), runtime.extractfile(name).read())
         self.assertEqual(list(self.tmp.iterdir()), [])
@@ -181,8 +190,8 @@ class ArchifyInstallerTests(unittest.TestCase):
     def test_runtime_corruption_blocks_render_and_installer_check(self) -> None:
         self.use_node()
         self.install()
-        skill = self.skills["codex"]
-        runtime = skill / RUNTIME
+        resource = self.archify["codex"]
+        runtime = resource / RUNTIME
         with runtime.open("r+b") as archive:
             self.assertEqual(archive.read(2), b"\x1f\x8b")
             # Alter the gzip timestamp, so extraction would still succeed without the checksum check.
@@ -192,7 +201,7 @@ class ArchifyInstallerTests(unittest.TestCase):
             archive.write(bytes([timestamp ^ 1]))
         project = self.project("codex")
         render = self.run_command(
-            ["node", str(skill / LAUNCHER), "render", "sequence", str(SPEC)], cwd=project, success=False,
+            ["node", str(resource / LAUNCHER), "render", "sequence", str(SPEC)], cwd=project, success=False,
         )
         self.assertIn("runtime checksum mismatch", render.stderr)
         self.assertFalse((project / HTML).exists())
@@ -205,7 +214,7 @@ class ArchifyInstallerTests(unittest.TestCase):
         received = self.root / "child signal"
         environment = self.env | {"ARCHIFY_TEST_READY": str(ready), "ARCHIFY_TEST_SIGNAL": str(received)}
         with subprocess.Popen(
-            ["node", str(self.skills["codex"] / LAUNCHER), *args],
+            ["node", str(self.archify["codex"] / LAUNCHER), *args],
             cwd=self.root, env=environment, text=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
             start_new_session=True,
         ) as process:
@@ -261,24 +270,51 @@ while :; do sleep 0.1; done
         )
         self.interrupt_launcher("--reference")
 
-    def test_local_skill_conflicts_require_replace_and_rollback_restores_them(self) -> None:
-        for skill in self.skills.values():
+    def test_personal_archify_coexists_with_bundled_renderer(self) -> None:
+        personal = [root / "archify" for root in self.skill_roots.values()]
+        for skill in personal:
             (skill / LAUNCHER).parent.mkdir(parents=True)
             (skill / "SKILL.md").write_text("---\nname: archify\ndescription: Personal skill\n---\n", encoding="utf-8")
             executable(skill / LAUNCHER, "console.log('Personal Archify');\n")
             (skill / "personal.md").write_text("Keep my diagram conventions.\n", encoding="utf-8")
+        snapshots = {skill: path_snapshot(skill) for skill in personal}
+        before = path_snapshot(self.home)
+        self.install("--dry-run")
+        self.assertEqual(path_snapshot(self.home), before)
+        self.install()
+        self.install("--check")
+        for skill, snapshot in snapshots.items():
+            self.assertEqual(path_snapshot(skill), snapshot)
+        self.install("--rollback")
+        self.assertEqual(path_snapshot(self.home), before)
+
+    def test_private_resource_conflicts_require_replace_and_rollback_restores_them(self) -> None:
+        conflicts = []
+        notes = []
+        for resource in self.archify.values():
+            launcher = resource / LAUNCHER
+            guide = resource.parent / "references/archify.md"
+            note = resource / "personal.md"
+            launcher.parent.mkdir(parents=True)
+            guide.parent.mkdir()
+            executable(launcher, "console.log('Personal Archify');\n")
+            guide.write_text("My diagram guide.\n", encoding="utf-8")
+            note.write_text("Keep my diagram conventions.\n", encoding="utf-8")
+            conflicts.extend((launcher, guide))
+            notes.append(note)
         before = path_snapshot(self.home)
         conflict = self.install(success=False)
-        for skill in self.skills.values():
-            self.assertIn(f"Unmanaged file differs at {skill / 'SKILL.md'}", conflict.stdout + conflict.stderr)
+        for file in conflicts:
+            self.assertIn(f"Unmanaged file differs at {file}", conflict.stdout + conflict.stderr)
         self.assertEqual(path_snapshot(self.home), before)
 
         self.install("--replace")
         known_time = 1_650_000_000_000_000_000
-        managed = [skill / name for skill in self.skills.values() for name in ("SKILL.md", LAUNCHER, RUNTIME)]
-        for skill in self.skills.values():
-            self.assertEqual((skill / "personal.md").read_text(encoding="utf-8"), "Keep my diagram conventions.\n")
-            self.assertNotIn(b"Personal Archify", (skill / LAUNCHER).read_bytes())
+        managed = conflicts + [resource / RUNTIME for resource in self.archify.values()]
+        for note in notes:
+            self.assertEqual(note.read_text(encoding="utf-8"), "Keep my diagram conventions.\n")
+        for resource in self.archify.values():
+            self.assertNotIn(b"Personal Archify", (resource / LAUNCHER).read_bytes())
         for path in managed:
             os.utime(path, ns=(known_time, known_time))
         self.install()

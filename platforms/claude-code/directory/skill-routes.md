@@ -4,7 +4,7 @@ Inspect the trusted `.agents/skill-routes.json` directly with the client's reade
 
 ## Map format
 
-Accept a regular local UTF-8 JSON file up to 64 KiB with `version` 1 and a `rules` array. Each rule has a literal directory `scope`, a [`stage`](#steps), an exact client `skill` name and an optional boolean `required` field. Reject duplicate keys, unknown fields, invalid stages, symlinks, absolute paths, traversal, globs and references to these six packaged skills. If a map is invalid or its requirements cannot be established, hold the affected work.
+Accept a regular local UTF-8 JSON file up to 64 KiB with `version` 1 and a `rules` array. Each rule has a literal directory `scope`, a [`stage`](#steps), an exact client `skill` name and an optional boolean `required` field. Reject duplicate keys, unknown fields, invalid stages, symlinks, absolute paths, traversal, globs and Agent Crew self-references (`agent-crew` and `agent-crew:agent-crew`). If a map is invalid or its requirements cannot be established, hold the affected work.
 
 - Match each directory separately, including both paths of a move. Use filesystem spelling for existing paths and literal spelling for planned ones. A scope covers its directory and descendants. The scope `.` covers all modules. Never match sibling directories by a common prefix.
 - Apply every matching requirement. For preferences, try the deepest match first, then file order. Required takes priority over preferred. Use a mapped skill automatically only in the listed scopes and stages. Rules cannot enable skills.

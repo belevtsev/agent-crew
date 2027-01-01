@@ -144,7 +144,7 @@ class CodexVerificationTests(unittest.TestCase):
             child.completed_at = 5
             trace.completion = True
             trace.unpriced_usage = False
-            criteria = assess_native(Case("probe", "coding-team", "", ()), "codex", False,
+            criteria = assess_native(Case("probe", "", ()), "codex", False,
                                      {"risk_reviewer": ("test", "high")}, trace, {}, {}, {},
                                      None, None, 0, False, 1)
             self.assertEqual(criteria["risk_reviewer.model"], expected)

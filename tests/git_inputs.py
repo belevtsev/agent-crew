@@ -14,9 +14,9 @@ def git_inputs(payload):
     A test that runs only `clients_to_run` must read nothing else that differs by client.
     """
     return {client: {
-        **{name: payload[f"{client}/skills/coding-team/scripts/{name}"] for name in SCRIPTS},
+        **{name: payload[f"{client}/skills/agent-crew/scripts/{name}"] for name in SCRIPTS},
         **{name: re.findall(r"```sh\n(.*?)\n```",
-                            payload[f"{client}/skills/coding-team/references/{name}"].decode(), re.S)
+                            payload[f"{client}/skills/agent-crew/references/{name}"].decode(), re.S)
            for name in GUIDES},
     } for client in build.PLATFORMS}
 

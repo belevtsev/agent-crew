@@ -34,35 +34,56 @@ class BundleTests(unittest.TestCase):
     def setUpClass(cls):
         cls.files = build.payload()
 
-    def test_six_native_skills_and_explicit_invocation_policy(self):
-        self.assertEqual(set(build.SKILLS), {
-            "coding-team", "coding-teams", "team-audit", "archify", "test-first", "clarify",
-        })
+    def test_standalone_packages_expose_one_agent_crew_workflow(self):
+        routes = {"batch", "clarify", "audit", "test-first"}
         for client in build.PLATFORMS:
-            for name in build.SKILLS:
-                folder = f"{client}/skills/{name}"
-                data = header(self.files[f"{folder}/SKILL.md"].decode())
-                self.assertEqual(data["name"], name)
-                if client == "codex":
-                    metadata = yaml.safe_load(self.files[f"{folder}/agents/openai.yaml"])
-                    explicit = not metadata["policy"]["allow_implicit_invocation"]
-                else:
-                    explicit = data.get("disable-model-invocation", False)
-                self.assertIs(explicit, name in {"team-audit", "clarify"})
+            prefix = f"{client}/skills/"
+            skills = {path.removeprefix(prefix): data for path, data in self.files.items()
+                      if path.startswith(prefix)}
+            entries = {path: header(data.decode()) for path, data in skills.items()
+                       if path.endswith("/SKILL.md")}
+            with self.subTest(client=client, check="entry"):
+                self.assertEqual({path: fields["name"] for path, fields in entries.items()},
+                                 {"agent-crew/SKILL.md": "agent-crew"})
+            with self.subTest(client=client, check="menu"):
+                menus = {path: yaml.safe_load(data)["interface"]["display_name"]
+                         for path, data in skills.items() if path.endswith("/agents/openai.yaml")}
+                expected = {"agent-crew/agents/openai.yaml": "Agent Crew"} if client == "codex" else {}
+                self.assertEqual(menus, expected)
+            with self.subTest(client=client, check="private routes"):
+                self.assertEqual({route for route in routes if f"agent-crew/references/{route}.md" in skills},
+                                 routes)
+            with self.subTest(client=client, check="retired paths"):
+                self.assertEqual({path.split("/")[0] for path in skills}, {"agent-crew"})
 
-    def test_test_first_policy_is_shared_by_both_entry_points_and_handoffs(self):
+    def test_public_router_retains_native_roles_and_can_match_a_request(self):
+        self.assertEqual(build.SKILLS, {"agent-crew"})
+        self.assertEqual(len(build.roles()), 14)
+        codex = yaml.safe_load(self.files["codex/skills/agent-crew/agents/openai.yaml"])
+        self.assertIs(codex["policy"]["allow_implicit_invocation"], True)
+        claude = header(self.files["claude/skills/agent-crew/SKILL.md"].decode())
+        self.assertNotIn("disable-model-invocation", claude)
+
+    def test_test_first_policy_is_shared_by_single_change_batch_and_handoffs(self):
         for client in build.PLATFORMS:
-            skills = f"{client}/skills/"
-            policy = self.files[skills + "test-first/SKILL.md"].decode()
+            skill = f"{client}/skills/agent-crew/"
+            policy = self.files[skill + "references/test-first.md"].decode()
             for field in ("Red", "Green", "Independent verification", "Verified with exception",
                           "residual risk", "`verifier`"):
                 self.assertIn(field, policy)
-            for workflow in ("coding-team", "coding-teams"):
-                self.assertIn(b"../test-first/SKILL.md", self.files[skills + workflow + "/SKILL.md"])
+            self.assertIn(b"](references/test-first.md)", self.files[skill + "SKILL.md"])
+            self.assertIn(b"](test-first.md)", self.files[skill + "references/batch.md"])
             for role in ("coder", "coder_pro", "verifier", "reviewer"):
                 ext = "md" if client == "claude" else "toml"
                 path = f"{client}/agents/{build.native(client, role)}.{ext}"
-                self.assertIn(b"test-first", self.files[path], path)
+                with self.subTest(client=client, role=role):
+                    self.assertIn(b"test-first", self.files[path], path)
+                    if role in {"coder", "coder_pro"}:
+                        instructions = role_text(self.files, client, role)
+                        self.assertNotRegex(
+                            instructions,
+                            r"(?i)\b(?:load that skill|test[- ]first[`']? skill|agent-crew:test-first)\b",
+                        )
 
     def test_shared_review_policy_and_final_role_handoffs(self):
         policy = "references/review-policy.md"
@@ -71,18 +92,17 @@ class BundleTests(unittest.TestCase):
         for profile, files in profiles.items():
             for client in build.PLATFORMS:
                 with self.subTest(profile=profile, client=client):
-                    skills = f"{client}/skills"
-                    for skill in ("test-first", "coding-team", "coding-teams"):
-                        link = policy if skill == "test-first" else f"../test-first/{policy}"
-                        self.assertIn(f"[review policy]({link})".encode(),
-                                      files[f"{skills}/{skill}/SKILL.md"], skill)
-
-                    shared = files[f"{skills}/test-first/{policy}"].decode()
+                    skill = f"{client}/skills/agent-crew/"
+                    self.assertIn(f"[review policy]({policy})".encode(), files[skill + "SKILL.md"])
+                    self.assertIn(b"[review policy](review-policy.md)", files[skill + "references/batch.md"])
+                    self.assertIn(b"Stay within the authorized test or fix scope.",
+                                  files[skill + "references/test-first.md"])
+                    shared = files[skill + policy].decode()
                     risk_role = build.native(client, "risk_reviewer")
                     self.assertIn(f"`{risk_role}`", shared)
                     self.assertNotIn("SKILL.md", shared)
-                    entry = files[f"{skills}/test-first/SKILL.md"].decode()
-                    self.assertRegex(entry, r"freeze.*material documentation")
+                    entry = files[skill + "references/test-first.md"].decode()
+                    self.assertRegex(entry, r"(?i)freeze.*material docs")
                     self.assertRegex(shared, r"separate `reviewer` after verification passes")
                     self.assertIn("neither authored nor reviewed any revision", shared)
                     self.assertRegex(shared, r"Hold model or effort.*rerun as configured.*specific user approval")
@@ -95,14 +115,14 @@ class BundleTests(unittest.TestCase):
                     # The ordinary path must carry the limits and tell the reader
                     # when to load the exceptional steps in the installed bundle.
                     self.assertRegex(entry, r"missing entry points.*infeasible red.*waiver.*"
-                                            r"\]\(references/exceptions\.md\)")
+                                            r"\]\(exceptions\.md\)")
                     self.assertIn("](exceptions.md)", shared)
                     self.assertRegex(shared, r"Only the user may explicitly waive.*bounded low-risk Standard.*"
                                              r"genuine red and green.*outside implemented Jira stories")
                     self.assertRegex(shared, r"Never combine.*red exception")
                     self.assertRegex(shared, r"findings.*\]\(findings\.md\)")
                     self.assertRegex(shared, r"Every edit invalidates approvals.*fresh checks and reviews")
-                    details = files[f"{skills}/test-first/references/findings.md"].decode()
+                    details = files[skill + "references/findings.md"].decode()
                     for rule in ("unavailable reviewer", "pending", "withdrawal", "original finding",
                                  "evidence disproving", "fresh independent review", "two unsuccessful fixes",
                                  "unattended", "stop", "Pending"):
@@ -125,7 +145,7 @@ class BundleTests(unittest.TestCase):
             for client in build.PLATFORMS:
                 with self.subTest(client=client, profile=profile):
                     skills = f"{client}/skills/"
-                    policy = files[skills + "test-first/references/review-policy.md"].decode()
+                    policy = files[skills + "agent-crew/references/review-policy.md"].decode()
                     rows = [line.strip("|").split("|") for line in policy.splitlines()
                             if line.startswith("| ")][2:]
                     pro = build.native(client, "coder_pro")
@@ -150,70 +170,74 @@ class BundleTests(unittest.TestCase):
                                     "concurrent writes", "races", "consequential retries", "shared contracts",
                                     "cross-service"):
                         self.assertIn(trigger, rows[3][1].lower())
-                    batch = files[skills + "coding-teams/SKILL.md"].decode()
+                    batch = files[skills + "agent-crew/references/batch.md"].decode()
                     self.assertIn("per story", batch)
                     self.assertIn("separate `reviewer`", batch)
 
-    def test_coding_team_walks_a_change_from_request_to_report(self):
+    def test_agent_crew_walks_a_change_from_request_to_report(self):
         steps = ["Understand", "Plan", "Implement", "Verify", "Review", "Deliver", "Report"]
         for client in build.PLATFORMS:
             with self.subTest(client=client):
-                guide = self.files[f"{client}/skills/coding-team/SKILL.md"].decode()
+                guide = self.files[f"{client}/skills/agent-crew/SKILL.md"].decode()
                 self.assertEqual(re.findall(r"^## (.+)$", guide, re.MULTILINE),
                                  [f"{number}. {step}" for number, step in enumerate(steps, 1)])
                 sections = dict(zip(steps, re.split(r"^## .+$", guide, flags=re.MULTILINE)[1:]))
                 preamble = guide.split("## 1.")[0]
-                self.assertIn("The coordinator is orchestration-only.", preamble)
-                self.assertIn("Never author a patch, edit candidate files or run implementation checks.", preamble)
-                self.assertIn("[review policy](../test-first/references/review-policy.md) first", preamble)
+                self.assertIn("Delegate all patch writing, candidate edits, implementation checks and fixes.", preamble)
+                self.assertIn("Infer intent.", preamble)
+                self.assertIn("Plan, review, status and explicit no-write requests stay read-only", preamble)
+                self.assertIn("[review policy](references/review-policy.md) first", preamble)
                 self.assertIn("references/skill-routing.md", preamble)
                 self.assertIn("references/assignments.md", preamble)
                 risk = build.native(client, "risk_reviewer")
                 for step, rules in {
-                    "Understand": ("Determine mode before writes", "observable criteria", "`clarify`",
+                    "Understand": ("observable criteria", "requirements brief",
                                    "use only a reversible default and disclose it", "Hold unresolved contracts or permissions"),
-                    "Plan": ("Even for Simple, keep plans and reviews read-only", "Review only goes to 5",
+                    "Plan": ("Review only goes to 5",
                              "Plan only reports", "unrun", "`architect` writes every plan", "Before edits",
                              "[check baseline](references/review.md)", "writer’s self-check on the final candidate",
                              "then 6", "Otherwise show that plan"),
-                    "Implement": ("Follow policy ownership", "every behavior change",
+                    "Implement": ("Follow policy ownership", "Use [test-first](references/test-first.md) for behavior changes",
                                   "`debugger`", "before freeze"),
                     "Verify": ("Recheck paths", "freeze", "fresh `verifier`", "same candidate, location",
                                "unless validly waived", "combined review and require approval"),
-                    "Review": ("local candidate and full diff", "`github` PR base, head, diff and checks",
+                    "Review": ("local candidate with full diff", "`github` PR base, head, diff and checks",
                                "No reruns, repairs or delivery", "Missing verification stays pending",
                                "only after verification passes or valid waiver", "`reviewer`",
                                f"`{risk}` for Critical", "implementation owner, then repeat from 4"),
-                    "Deliver": ("Hold pending work", "otherwise leave approved edits locally",
+                    "Deliver": ("Hold pending work", "Otherwise leave approved edits locally",
                                 "Commit only on request",
                                 "Assign authorized worktree and branch operations, commits, pushes and PRs to `github`",
                                 "External writes, push, merge, release, deployment and cleanup each require",
                                 "specific authorization"),
-                    "Report": ("per-behavior status", "candidate checks and decisions", "CI, actual delivery",
-                               "risks and needed actions separately", "Lead with the outcome",
+                    "Report": ("Separate per-behavior status", "candidate checks and decisions", "CI, delivery",
+                               "risks and next actions", "Lead with the outcome",
                                "Omit empty parts"),
                 }.items():
                     for rule in rules:
                         self.assertIn(rule, sections[step], step)
-                proof = self.files[f"{client}/skills/test-first/SKILL.md"].decode()
+                proof = self.files[f"{client}/skills/agent-crew/references/test-first.md"].decode()
                 before_green = proof.split("**Green.**")[0]
-                self.assertIn("[check the starting state](../coding-team/references/review.md)",
+                self.assertIn("Confirm or reuse baseline before edits.",
                               before_green.split("**Red.**")[0])
                 self.assertIn("Guard identity through delivery", before_green)
                 self.assertIn("Test in place", before_green)
-                self.assertIn("Isolate mixed or uncertain inputs and repeat green and affected checks there",
+                self.assertIn("isolate mixed or uncertain inputs and repeat green and affected checks there",
                               before_green)
 
     def test_candidate_has_one_definition(self):
         definition = ("The candidate is the exact content under check: a commit, or a base revision plus "
                       "the listed working-tree changes, including relevant untracked files.")
+        policy_definition = ("The candidate is the exact content checked, a commit or base revision "
+                             "with listed changes and relevant untracked files.")
         for client in build.PLATFORMS:
             with self.subTest(client=client, path="review-policy.md"):
-                self.assertIn(definition,
-                              self.files[f"{client}/skills/test-first/references/review-policy.md"].decode())
+                self.assertIn(policy_definition,
+                              self.files[f"{client}/skills/agent-crew/references/review-policy.md"].decode())
             with self.subTest(client=client, path="review.md"):
-                self.assertNotIn(definition,
-                                 self.files[f"{client}/skills/coding-team/references/review.md"].decode())
+                guidance = self.files[f"{client}/skills/agent-crew/references/review.md"].decode()
+                self.assertNotIn(policy_definition, guidance)
+                self.assertNotIn(definition, guidance)
             for role in build.roles():
                 with self.subTest(client=client, role=role):
                     name = build.native(client, role)
@@ -224,7 +248,7 @@ class BundleTests(unittest.TestCase):
 
     def test_repairs_stop_on_one_issue_chain(self):
         for client in build.PLATFORMS:
-            findings = self.files[f"{client}/skills/test-first/references/findings.md"].decode()
+            findings = self.files[f"{client}/skills/agent-crew/references/findings.md"].decode()
             for phrase in ("counts as the same issue as the finding that repair answered",
                            "remove or narrow that addition", "only if the plan the user saw says so",
                            "one full round of checks and reviews", "report the number of repair rounds",
@@ -235,7 +259,7 @@ class BundleTests(unittest.TestCase):
                            "before another attempt"):
                 with self.subTest(client=client, phrase=phrase):
                     self.assertIn(phrase, findings)
-            guide = self.files[f"{client}/skills/coding-team/SKILL.md"].decode()
+            guide = self.files[f"{client}/skills/agent-crew/SKILL.md"].decode()
             review = guide.split("## 5. Review")[1].split("## 6.")[0]
             with self.subTest(client=client, section="Review"):
                 self.assertIn("After two failed fixes, stop retries.", review)
@@ -250,7 +274,7 @@ class BundleTests(unittest.TestCase):
             for role in ("reviewer", "risk_reviewer", "verifier"):
                 with self.subTest(client=client, role=role):
                     self.assertIn(mark, role_text(self.files, client, role))
-            findings = self.files[f"{client}/skills/test-first/references/findings.md"].decode()
+            findings = self.files[f"{client}/skills/agent-crew/references/findings.md"].decode()
             for phrase in ("resolved, rejected against evidence or listed as a follow-up",
                            "Never list a blocker as a follow-up",
                            "Add no other stage or agent to judge findings again",
@@ -261,8 +285,8 @@ class BundleTests(unittest.TestCase):
                            "Once every required review approves", "They start no repair, check or review round"):
                 with self.subTest(client=client, phrase=phrase):
                     self.assertIn(phrase, findings)
-            with self.subTest(client=client, path="coding-team/SKILL.md"):
-                self.assertNotIn("follow-up fixes", self.files[f"{client}/skills/coding-team/SKILL.md"].decode())
+            with self.subTest(client=client, path="agent-crew/SKILL.md"):
+                self.assertNotIn("follow-up fixes", self.files[f"{client}/skills/agent-crew/SKILL.md"].decode())
 
     def test_verifier_scores_only_commands(self):
         for client in build.PLATFORMS:
@@ -278,7 +302,7 @@ class BundleTests(unittest.TestCase):
 
     def test_docs_writer_lists_reader_cases(self):
         for client in build.PLATFORMS:
-            findings = self.files[f"{client}/skills/test-first/references/findings.md"].decode()
+            findings = self.files[f"{client}/skills/agent-crew/references/findings.md"].decode()
             for source, text, phrases in (
                 ("docs_writer", role_text(self.files, client, "docs_writer"),
                  ("list the reader cases first", "exclude it by name", "the reader cases covered and excluded")),
@@ -313,14 +337,14 @@ class BundleTests(unittest.TestCase):
 
     def test_audit_repeats_the_baseline(self):
         for client in build.PLATFORMS:
-            playbook = self.files[f"{client}/skills/team-audit/references/audit-playbook.md"].decode()
+            playbook = self.files[f"{client}/skills/agent-crew/references/audit-playbook.md"].decode()
             with self.subTest(client=client):
                 self.assertIn("Confirm the result with a repeated measurement. Repeat the baseline too, and treat "
                               "a gain inside its spread as unconfirmed.", playbook)
 
     def test_audit_scores_a_suite_with_planted_bugs(self):
         for client in build.PLATFORMS:
-            playbook = self.files[f"{client}/skills/team-audit/references/audit-playbook.md"].decode()
+            playbook = self.files[f"{client}/skills/agent-crew/references/audit-playbook.md"].decode()
             for phrase in ("before reading its tests", "one bug per behavior",
                            "count a miss only when a caller could see the difference",
                            "State in the `coder` assignment that this audit authorizes these bugs in that copy, as an "
@@ -333,13 +357,13 @@ class BundleTests(unittest.TestCase):
     def test_ordinary_git_is_the_default_and_isolation_is_explicit(self):
         for client in build.PLATFORMS:
             with self.subTest(client=client):
-                prefix = f"{client}/skills/coding-team/references/"
+                prefix = f"{client}/skills/agent-crew/references/"
                 guide = self.files[prefix + "review.md"].decode()
                 self.assertIn("](direct-git.md)", guide)
                 self.assertIn("](isolated-git.md)", guide)
                 self.assertLess(guide.index("](direct-git.md)"), guide.index("](isolated-git.md)"))
-                for guard in ("before the first edit", "staged", "ignored", "mixed ownership",
-                              "before and after each check", "before and after review"):
+                for guard in ("Before edits", "staged", "ignored", "mixed ownership",
+                              "before and after each check", "and review"):
                     self.assertIn(guard, guide)
                 direct = self.files[prefix + "direct-git.md"].decode()
                 self.assertNotIn("python3 ", guide + direct)
@@ -352,9 +376,9 @@ class BundleTests(unittest.TestCase):
                                "validate exception authority and justification"),
             "operations.md": ("Read back the destination head, PR URL and checks",),
             "direct-git.md": ("For a default or detached checkout use an authorized task branch",),
-            "review.md": ("Use the project's candidate identity", "an already clean commit",
-                          "Never change the real index during verification.",
-                          "before and after each check", "before and after review",
+            "review.md": ("Use project candidate identity if defined", "For clean commits with known inputs",
+                          "Keep the real index intact during verification.",
+                          "before and after each check", "and review",
                           "Keep isolated commits on a separately authorized task branch",
                           "Never bypass hooks", "the commit is a new candidate."),
             "isolated-git.md": ("original checkout and its staging stay as they are",
@@ -362,14 +386,14 @@ class BundleTests(unittest.TestCase):
         }
         for client in build.PLATFORMS:
             for name, phrases in rules.items():
-                text = self.files[f"{client}/skills/coding-team/references/{name}"].decode()
+                text = self.files[f"{client}/skills/agent-crew/references/{name}"].decode()
                 for phrase in phrases:
                     with self.subTest(client=client, file=name, phrase=phrase):
                         self.assertIn(phrase, text)
 
     def test_writing_stages_exclude_the_coordinator(self):
         for client in build.PLATFORMS:
-            routing = self.files[f"{client}/skills/coding-team/references/skill-routes.md"].decode()
+            routing = self.files[f"{client}/skills/agent-crew/references/skill-routes.md"].decode()
             for stage in ("reproduce", "implement", "document", "diagram", "integrate", "deliver"):
                 with self.subTest(client=client, stage=stage):
                     row = next(line for line in routing.splitlines() if line.startswith(f"| `{stage}`"))
@@ -378,7 +402,7 @@ class BundleTests(unittest.TestCase):
     def test_standard_handoff_requires_a_review_after_the_rerun(self):
         for client in build.PLATFORMS:
             with self.subTest(client=client):
-                routing = self.files[f"{client}/skills/coding-team/references/skill-routes.md"].decode()
+                routing = self.files[f"{client}/skills/agent-crew/references/skill-routes.md"].decode()
                 review = next(line for line in routing.splitlines() if line.startswith("| `review`"))
                 self.assertIn("`verifier`", review)
                 self.assertIn("Standard", review)
@@ -403,10 +427,10 @@ class BundleTests(unittest.TestCase):
                     return files[path + ".md"].decode()
 
                 with self.subTest(client=client, profile=profile):
-                    policy = files[f"{client}/skills/test-first/SKILL.md"].decode()
+                    policy = files[f"{client}/skills/agent-crew/references/test-first.md"].decode()
                     self.assertIn("Self-verified", policy)
                     self.assertIn("Never weaken expectations.", policy)
-                    refs = f"{client}/skills/test-first/references/"
+                    refs = f"{client}/skills/agent-crew/references/"
                     self.assertIn("neither authored nor reviewed any revision",
                                   files[refs + "review-policy.md"].decode())
                     exceptions = files[refs + "exceptions.md"].decode()
@@ -414,7 +438,7 @@ class BundleTests(unittest.TestCase):
                                  "Hold implementation unless", "runnable alternative", "follow-up",
                                  "A waiver cannot erase a failed rerun", "no business logic"):
                         self.assertIn(rule, exceptions)
-                    story = files[f"{client}/skills/coding-teams/SKILL.md"].decode()
+                    story = files[f"{client}/skills/agent-crew/references/batch.md"].decode()
                     self.assertIn("No combined assignment or verifier waiver applies to an implemented Jira story.",
                                   story)
                     self.assertIn(f"Add `{build.native(client, 'risk_reviewer')}` for Critical stories.", story)
@@ -450,7 +474,8 @@ class BundleTests(unittest.TestCase):
 
     def test_archify_runtime_is_pinned_in_both_clients(self):
         for client in build.PLATFORMS:
-            prefix = f"{client}/skills/archify/"
+            prefix = f"{client}/skills/agent-crew/archify/"
+            self.assertIn(prefix + "runtime.tar.gz", self.files)
             runtime = self.files[prefix + "runtime.tar.gz"]
             self.assertEqual(build.digest(runtime), build.ARCHIFY_SHA256)
             self.assertIn(build.ARCHIFY_SHA256.encode(), self.files[prefix + "bin/archify.mjs"])
@@ -577,7 +602,7 @@ class BundleTests(unittest.TestCase):
                              (name, model, purpose))
         for client in build.PLATFORMS:
             self.assertEqual(
-                self.files[f"{client}/skills/coding-team/references/roles.tsv"].decode(),
+                self.files[f"{client}/skills/agent-crew/references/roles.tsv"].decode(),
                 "".join("\t".join(row) + "\n" for row in rows if row[0] == client),
             )
 
@@ -708,15 +733,41 @@ class BundleTests(unittest.TestCase):
             self.assertIn("no native PNG export", definition)
             self.assertIn("outstanding", definition)
             self.assertNotIn("HTML, SVG and PNG outputs", definition)
-            skill = self.files[f"{client}/skills/archify/SKILL.md"].decode()
-            self.assertIn('node "<cli>" export-svg <type> <source.archify.json> <output.svg>', skill)
-            self.assertIn("no native PNG export", skill)
-            self.assertNotIn("bin/export-svg.mjs", skill)
-            for filename in ("SKILL.md", "references/operations.md"):
-                instructions = self.files[f"{client}/skills/coding-team/{filename}"].decode()
+            self.assertIn("absolute paths", definition)
+            self.assertIn("assignment", definition)
+            self.assertNotIn("installed `archify` skill", definition)
+            coding_team = f"{client}/skills/agent-crew/"
+            self.assertIn(coding_team + "references/archify.md", self.files)
+            guide = self.files[coding_team + "references/archify.md"].decode()
+            self.assertFalse(guide.startswith("---\n"))
+            self.assertIn('node "<cli>" export-svg <type> <source.archify.json> <output.svg>', guide)
+            self.assertIn("no native PNG export", guide)
+            self.assertNotIn("bin/export-svg.mjs", guide)
+            self.assertIn("](../archify/UPSTREAM.md)", guide)
+            entry = self.files[coding_team + "SKILL.md"].decode()
+            operations = self.files[coding_team + "references/operations.md"].decode()
+            for instructions in (entry, operations):
                 self.assertIn(f"`{role}`", instructions)
+                self.assertNotIn("`archify`", instructions)
+            self.assertIn("](references/assignments.md)", entry)
+            assignments = self.files[coding_team + "references/assignments.md"].decode()
+            self.assertIn("For GitHub, Jira, docs or diagrams read [operations](operations.md).", assignments)
+            self.assertIn("](archify.md)", operations)
+            self.assertIn("](../archify/bin/archify.mjs)", operations)
+            self.assertIn("absolute paths", operations)
             writer = build.native(client, "docs_writer")
             self.assertIn(f"`{role}`", self.files[f"{client}/agents/{writer}.{suffix}"].decode())
+
+    def test_draft_only_diagram_work_cannot_write_or_render(self):
+        boundary = ("For draft-only or read-only work, return a draft in the response "
+                    "without writing files or running a renderer.")
+        for client in build.PLATFORMS:
+            guide = self.files[f"{client}/skills/agent-crew/references/archify.md"].decode()
+            for source, content in (("role", role_text(self.files, client, "diagram_writer")),
+                                    ("guide", guide)):
+                with self.subTest(client=client, source=source):
+                    introduction = " ".join(content.split()).partition("For rendering")[0]
+                    self.assertIn(boundary, introduction)
 
     def test_readme_is_current(self):
         readme = build.read(build.ROOT / "README.md")
@@ -731,26 +782,79 @@ class BundleTests(unittest.TestCase):
         self.assertIn(f"published {tag} installer", guide)
         curl = next((line for line in guide.splitlines() if line.startswith("curl ")), "")
         self.assertIn(f"{releases}/download/{tag}/install.sh", curl.split())
-        # The public inventory ends before any checkout-only additions.
-        inventory = re.search(rf"The public {re.escape(tag)} release installs (.+?) plus", guide)
-        self.assertIsNotNone(inventory)
-        public = re.findall(r"`([a-z-]+)`", inventory[1])
-        self.assertTrue(public)
-        self.assertEqual(len(public), len(set(public)))
-        tables = readme.partition("## Install or update")[0]
-        published = tables.partition("The [checkout candidate]")[0]
-        self.assertCountEqual(re.findall(r"\(skills/([a-z-]+)/SKILL.md\)", published), public)
-        self.assertCountEqual(re.findall(r"\(skills/([a-z-]+)/SKILL.md\)", tables), build.SKILLS)
-        if "The [checkout candidate]" in tables:
-            self.assertIn(f"candidate has **{len(build.SKILLS)} skills and {len(build.roles())} roles**", readme)
-            self.assertIn(f"for {len(build.SKILLS)} skills per client", guide)
-        if tag == build.read(build.ROOT / "VERSION").strip():
-            self.assertCountEqual(public, build.SKILLS)
+        # v2.3.0 shipped the Archify skill before the renderer moved into Coding Team.
+        skills, roles = set(build.SKILLS), len(build.roles())
+        if tag == "v2.3.0":
+            skills = {"coding-team", "coding-teams", "team-audit", "archify", "test-first", "clarify"}
+            roles = 14
+        noun = "skill" if len(skills) == 1 else "skills"
+        self.assertIn(f"The published [{tag} release]({releases}/tag/{tag}) includes "
+                      f"**{len(skills)} {noun} and {roles} roles** per client.", readme)
+        self.assert_skill_inventory(guide, f"The public {tag} release installs", skills, roles)
+
+    def assert_skill_inventory(self, guide, label, skills, roles):
+        inventories = re.findall(rf"^{re.escape(label)} (.+?) plus (\d+) native specialist roles\b",
+                                 guide, re.MULTILINE)
+        self.assertEqual(len(inventories), 1, label)
+        names, count = inventories[0]
+        self.assertCountEqual(re.findall(r"`([a-z-]+)`", names), skills)
+        self.assertEqual(int(count), roles)
+
+    def assert_checkout_guide(self, readme, guide):
+        workflows, heading, _ = readme.partition("## Install or update")
+        self.assertTrue(heading)
+        roles = len(build.roles())
+        self.assertCountEqual(re.findall(r"\(skills/([a-z-]+)/SKILL\.md\)", workflows), build.SKILLS)
+        self.assertIn(f"Builds from this checkout include **1 skill and {roles} roles** per client.", readme)
+        self.assert_skill_inventory(guide, "The standalone installer built from this checkout installs",
+                                    build.SKILLS, roles)
 
     def test_install_guide_starts_with_the_published_installer(self):
         self.assert_public_guide(build.read(build.ROOT / "PUBLISHED_VERSION").strip(),
                                  build.read(build.ROOT / "README.md"),
                                  build.read(build.ROOT / "docs/install.md"))
+
+    def test_integrated_codex_roles_come_from_the_same_checkout(self):
+        guide = build.read(build.ROOT / "docs/install.md")
+        tag = build.read(build.ROOT / "PUBLISHED_VERSION").strip()
+        published, integrated = guide.split("\n## Agent Crew with visualization\n", 1)
+        published = published.split("\n## Codex release marketplace\n", 1)[1]
+        integrated = integrated.split("\n## ", 1)[0]
+        self.assertIn("](#match-the-native-roles-to-the-plugin)", published)
+        self.assertIn(f"/releases/tag/{tag})", published)
+        self.assertNotIn("](#match-the-native-roles-to-the-plugin)", integrated)
+
+        heading = "\n### Install matching Codex roles from this checkout\n"
+        self.assertIn(heading, integrated)
+        role_setup = integrated.split(heading, 1)[1].split("\n### ", 1)[0]
+        for section in ("Register the marketplace and install the plugin", "Replace or remove the plugin"):
+            instructions = integrated.split(f"\n### {section}\n", 1)[1].split("\n### ", 1)[0]
+            self.assertIn("](#install-matching-codex-roles-from-this-checkout)", instructions)
+        self.assertIn("same checkout", role_setup)
+        self.assertRegex(" ".join(role_setup.split()), r"even (?:if|when)[^.]*version")
+        self.assertIn('python3 tools/build.py --version "$(cat VERSION)" --output "$PWD/dist-integrated/codex-roles"',
+                      role_setup)
+        commands = re.findall(r'^sh "([^"\n]+/install\.sh)" --target codex --roles-only '
+                              r'--bundle "([^"\n]+/agent-crew\.tar\.gz)"( --dry-run| --check)?$',
+                              role_setup, re.MULTILINE)
+        self.assertEqual([option.strip() for _, _, option in commands], ["--dry-run", "", "--check"])
+        for installer, bundle, _ in commands:
+            self.assertEqual(installer.removesuffix("/install.sh"), bundle.removesuffix("/agent-crew.tar.gz"))
+
+    def test_integrated_codex_rollback_restores_roles_before_marketplace_removal(self):
+        guide = build.read(build.ROOT / "docs/install.md")
+        integrated = guide.split("\n## Agent Crew with visualization\n", 1)[1].split("\n## ", 1)[0]
+        replace = integrated.split("\n### Replace or remove the plugin\n", 1)[1].split("\n### ", 1)[0]
+        before, command, after = replace.partition("\ncodex plugin marketplace remove agent-crew\n")
+        self.assertTrue(command)
+        rollback = re.findall(r'^sh "\$roles_dir/install\.sh" --target codex --rollback( --dry-run)?$',
+                              before, re.MULTILINE)
+        self.assertEqual(rollback, [" --dry-run", ""])
+        guidance = " ".join(before.split())
+        self.assertIn("If you updated native Codex roles and want to return to the previous plugin", guidance)
+        self.assertIn("same Codex profile and installer state directory", guidance)
+        self.assertIn("Confirm the preview identifies the role update you intend to undo", guidance)
+        self.assertIn("register the saved marketplace source and reinstall its plugin", after)
 
     def test_published_workflow_guidance_is_labeled(self):
         readme = build.read(build.ROOT / "README.md")
@@ -791,6 +895,23 @@ class BundleTests(unittest.TestCase):
         self.assertIn("symlinked home directory", guide)
         self.assertIn("An older installer can downgrade", guide)
 
+    def test_visualizer_docs_give_the_command_that_turns_recording_off_without_the_plugin(self):
+        label = "com.belevtsev.agent-crew.office.<client>"
+        command = ('"$HOME/.local/state/agent-crew-office/<client>/crew" disable --client <client> '
+                   "--delete-recordings")
+        for path in ("docs/install.md", "docs/visualizer.md"):
+            guide = build.read(build.ROOT / path)
+            with self.subTest(path=path):
+                self.assertIn(command, guide)
+                self.assertIn(f"launchctl bootout gui/$(id -u)/{label}", guide)
+
+    def test_install_guide_repeats_the_claude_rollback_until_nothing_is_managed(self):
+        guide = build.read(build.ROOT / "docs/install.md")
+        switch = guide.split("### Register the marketplace and install the plugin\n", 1)[1]
+        switch = " ".join(switch.split("\n```", 1)[0].split())
+        self.assertIn('until the installer reports "There is no managed claude installation to roll back"', switch)
+        self.assertIn("`--replace`", switch)
+
     def test_project_mit_notice_distinguishes_the_v1_1_0_artifacts(self):
         readme = build.read(build.ROOT / "README.md")
         notice = readme.split("## License\n", 1)[1]
@@ -817,36 +938,50 @@ class BundleTests(unittest.TestCase):
         )
 
     def test_publication_requires_a_coordinated_docs_update(self):
-        tag = build.read(build.ROOT / "VERSION").strip()
-        readme = ("\n".join(f"[{name}](skills/{name}/SKILL.md)" for name in build.SKILLS)
-                  + "\n## Install or update\nhttps://github.com/belevtsev/agent-crew/releases/latest/download/install.sh")
+        tag = "v2.3.1"
+        releases = "https://github.com/belevtsev/agent-crew/releases"
+        roles = len(build.roles())
+        summary = f"**1 skill and {roles} roles**"
+        readme = (f"The published [{tag} release]({releases}/tag/{tag}) includes {summary} per client.\n"
+                  f"## Install or update\n{releases}/latest/download/install.sh")
         names = ", ".join(f"`{name}`" for name in build.SKILLS)
         guide = (f"Download the published {tag} installer\n"
-                 f"curl -fsSL https://github.com/belevtsev/agent-crew/releases/download/{tag}/install.sh\n"
-                 f"The public {tag} release installs {names} plus the native roles.")
+                 f"curl -fsSL {releases}/download/{tag}/install.sh\n"
+                 f"The public {tag} release installs {names} plus {roles} native specialist roles.")
         self.assert_public_guide(tag, readme, guide)
-        for stale in (guide.replace("/download/" + tag, "/download/v0.0.1"),
-                      guide.replace(names, "`coding-team`")):
-            with self.assertRaises(AssertionError):
+        for reason, stale in {
+            "download for the old tag": guide.replace("/download/" + tag, "/download/v0.0.1"),
+            "missing skill": guide.replace(names, ""),
+            "duplicate skill": guide.replace(names, f"{names}, {names}"),
+            "retired skill": guide.replace(names, f"{names}, `archify`"),
+            "wrong role count": guide.replace(f"plus {roles}", "plus 0"),
+        }.items():
+            with self.subTest(reason=reason), self.assertRaises(AssertionError):
                 self.assert_public_guide(tag, readme, stale)
         with self.assertRaises(AssertionError):
             self.assert_public_guide("v0.0.2", readme, guide)
-        with self.assertRaises(AssertionError):
-            self.assert_public_guide(tag, readme.replace("(skills/coding-team/SKILL.md)", ""), guide)
+        for reason, stale in {
+            "stale release link": readme.replace(f"/tag/{tag}", "/tag/v0.0.1"),
+            "stale release count": readme.replace(summary, f"**{len(build.SKILLS) + 1} skills and {roles} roles**"),
+            "missing latest download": readme.replace("/latest/download/install.sh", ""),
+        }.items():
+            with self.subTest(reason=reason), self.assertRaises(AssertionError):
+                self.assert_public_guide(tag, stale, guide)
 
     def test_checkout_count_matches_the_actual_skill_inventory(self):
         readme = build.read(build.ROOT / "README.md")
         guide = build.read(build.ROOT / "docs/install.md")
-        tag = build.read(build.ROOT / "PUBLISHED_VERSION").strip()
-        if tag != build.read(build.ROOT / "VERSION").strip() and "The [checkout candidate]" in readme:
-            count = len(build.SKILLS)
-            for page in ("readme", "guide"):
-                with self.subTest(page=page), self.assertRaises(AssertionError):
-                    self.assert_public_guide(
-                        tag, readme.replace(f"candidate has **{count} skills", "candidate has **0 skills")
-                        if page == "readme" else readme,
-                        guide.replace(f"for {count} skills", "for 0 skills") if page == "guide" else guide,
-                    )
+        self.assert_checkout_guide(readme, guide)
+        summary = "Builds from this checkout include **1 skill"
+        checkout = "The standalone installer built from this checkout installs"
+        for reason, stale_readme, stale_guide in (
+            ("wrong checkout count", readme.replace(summary, "Builds from this checkout include **0 skills"), guide),
+            ("missing checkout link", readme.replace("(skills/agent-crew/SKILL.md)", ""), guide),
+            ("retired skill in checkout inventory", readme, guide.replace(checkout, f"{checkout} `archify`,")),
+            ("duplicate skill in checkout inventory", readme, guide.replace(checkout, f"{checkout} `agent-crew`,")),
+        ):
+            with self.subTest(reason=reason), self.assertRaises(AssertionError):
+                self.assert_checkout_guide(stale_readme, stale_guide)
 
     def test_documentation_links(self):
         pages = [build.ROOT / "README.md", *(build.ROOT / "docs").glob("*.md")]

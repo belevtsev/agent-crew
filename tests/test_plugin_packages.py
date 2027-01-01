@@ -55,7 +55,7 @@ class PluginPackages(unittest.TestCase):
                 self.assertEqual(manifest["name"], "agent-crew")
                 self.assertEqual(manifest["version"], self.version[1:])
                 self.assertEqual(archive.read(plugin + "LICENSE"), self.files["LICENSE"])
-                self.assertIn(b"coding-team", archive.read(plugin + "README.md"))
+                self.assertIn(b"agent-crew:agent-crew", archive.read(plugin + "README.md"))
                 paths = {name[len(plugin):] for name in archive.namelist() if name.startswith(plugin)}
                 components = {name.removeprefix(client + "/") for name in self.files
                               if name.startswith(client + "/skills/") or
@@ -78,23 +78,29 @@ class PluginPackages(unittest.TestCase):
             for name in names:
                 with self.subTest(name=name):
                     self.assertNotRegex(archive.read(name), rb"(?<![a-zA-Z0-9_.-])agents:[a-z`]|agents-crew|belevtsev-agents")
+                    self.assertNotRegex(archive.read(name), rb"agent-crew:(?:archify|clarify|coding-teams?|team-audit|test-first)\b")
 
-    def test_codex_scopes_skill_references_and_keeps_installer_role_names(self):
+    def test_codex_routes_private_workflows_and_keeps_installer_role_names(self):
         root = "agent-crew-marketplace/plugins/codex/skills/"
         with ZipFile(io.BytesIO(self.package())) as archive:
-            handoff = archive.read(root + "coding-team/SKILL.md")
-            self.assertIn(b"`agent-crew:archify`", handoff)
+            handoff = archive.read(root + "agent-crew/SKILL.md")
+            self.assertIn(b"](references/assignments.md)", handoff)
+            assignments = archive.read(root + "agent-crew/references/assignments.md")
+            self.assertIn(b"For GitHub, Jira, docs or diagrams read [operations](operations.md).", assignments)
+            operations = archive.read(root + "agent-crew/references/operations.md")
+            self.assertIn(b"](archify.md)", operations)
+            self.assertIn(b"](../archify/bin/archify.mjs)", operations)
             self.assertIn(b"`verifier`", handoff)
             self.assertIn(b"`risk_reviewer`", handoff)
-            self.assertIn(b"`agent-crew:clarify`", archive.read(root + "clarify/SKILL.md"))
-            self.assertIn(b"`agent-crew:team-audit`", archive.read(root + "coding-team/references/skill-routing.md"))
-            roster = "coding-team/references/roles.tsv"
+            self.assertIn(b"](references/clarify.md)", handoff)
+            self.assertIn(b"](references/audit.md)", handoff)
+            roster = "agent-crew/references/roles.tsv"
             self.assertEqual(archive.read(root + roster), self.files["codex/skills/" + roster])
 
     def test_claude_delegates_to_plugin_roles_and_preserves_native_settings(self):
         root = "agent-crew-marketplace/plugins/claude/"
         with ZipFile(io.BytesIO(self.package())) as archive:
-            table = "skills/coding-team/references/roles.tsv"
+            table = "skills/agent-crew/references/roles.tsv"
             rows = archive.read(root + table).decode().splitlines()
             original = self.files["claude/" + table].decode().splitlines()
             self.assertEqual(rows, [row.replace("claude\t", "claude\tagent-crew:", 1) for row in original])
@@ -112,11 +118,44 @@ class PluginPackages(unittest.TestCase):
                     if f"`{name}`" in data.decode():
                         self.assertIn(f"`agent-crew:{name}`", current, path)
                         self.assertNotIn(f"`{name}`", current, path)
-            self.assertIn(b"`agent-crew:archify`", archive.read(root + "agents/diagram-writer.md"))
-            self.assertIn(b"`coding-team/scripts/push-scope.sh`", archive.read(root + "agents/github.md"))
-            self.assertIn(b"`agent-crew:clarify`", archive.read(root + "skills/clarify/SKILL.md"))
-            handoff = archive.read(root + "skills/coding-team/references/assignments.md")
+            self.assertIn(b"absolute paths", archive.read(root + "agents/diagram-writer.md"))
+            self.assertIn(b"`agent-crew/scripts/push-scope.sh`", archive.read(root + "agents/github.md"))
+            router = archive.read(root + "skills/agent-crew/SKILL.md")
+            self.assertIn(b"](references/clarify.md)", router)
+            self.assertIn(b"](references/audit.md)", router)
+            handoff = archive.read(root + "skills/agent-crew/references/assignments.md")
             self.assertIn(b"omit `model` and `effort`", handoff)
+
+    def test_marketplace_packages_archify_without_a_public_skill(self):
+        with ZipFile(io.BytesIO(self.package())) as archive:
+            for client in ("codex", "claude"):
+                with self.subTest(client=client):
+                    root = f"agent-crew-marketplace/plugins/{client}/skills/"
+                    paths = {name.removeprefix(root) for name in archive.namelist() if name.startswith(root)}
+                    self.assertEqual({path for path in paths if path.endswith("/SKILL.md")},
+                                     {"agent-crew/SKILL.md"})
+                    self.assertFalse({path for path in paths if path.startswith("archify/")})
+                    self.assertIn("agent-crew/references/archify.md", paths)
+                    self.assertIn("agent-crew/archify/bin/archify.mjs", paths)
+                    self.assertIn("agent-crew/archify/runtime.tar.gz", paths)
+                    self.assertIn("agent-crew/archify/UPSTREAM.md", paths)
+
+    def test_marketplace_exposes_one_agent_crew_workflow_with_private_routes(self):
+        with ZipFile(io.BytesIO(self.package())) as archive:
+            for client in build.PLATFORMS:
+                root = f"agent-crew-marketplace/plugins/{client}/"
+                names = {name.removeprefix(root) for name in archive.namelist() if name.startswith(root)}
+                for check, expected in (
+                        ("skill roots", {"agent-crew"}),
+                        ("entries", {"skills/agent-crew/SKILL.md"})):
+                    with self.subTest(client=client, check=check):
+                        actual = ({name.split("/")[1] for name in names if name.startswith("skills/")}
+                                  if check == "skill roots" else
+                                  {name for name in names if name.endswith("/SKILL.md")})
+                        self.assertEqual(actual, expected)
+                for guide in ("batch", "clarify", "audit", "test-first", "archify"):
+                    with self.subTest(client=client, guide=guide):
+                        self.assertIn(f"skills/agent-crew/references/{guide}.md", names)
 
     def test_refuses_symlinked_marketplace_output_before_writing_other_assets(self):
         with tempfile.TemporaryDirectory() as tmp, contextlib.redirect_stdout(io.StringIO()):
