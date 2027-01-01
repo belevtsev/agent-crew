@@ -7,7 +7,7 @@ import subprocess
 import time
 
 from balanced_fixture import CLAUDE_MODEL, CODEX_MODEL, EFFORT, SECRET, BalancedFixture
-from test_installer import executable, kill_group, path_snapshot
+from test_installer import INSTALLER_TIMEOUT, executable, kill_group, path_snapshot
 
 
 class BalancedInstallerMoreTests(BalancedFixture):
@@ -195,7 +195,7 @@ class BalancedInstallerMoreTests(BalancedFixture):
             stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
         ) as process:
             try:
-                deadline = time.monotonic() + 20
+                deadline = time.monotonic() + INSTALLER_TIMEOUT
                 while not marker.exists() and process.poll() is None and time.monotonic() < deadline:
                     time.sleep(0.02)
                 self.assertTrue(marker.is_file(), "Installer did not reach the commit boundary")
