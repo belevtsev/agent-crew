@@ -58,7 +58,7 @@ var reasonTexts = map[Reason]string{
 	ReasonInstallUnverified:  "This plugin installation could not be checked, so recording is paused. Saved recordings are kept.",
 	ReasonClock:              "New sessions are not recorded because this Mac's clock moved back. Wait for the time to catch up, or turn recording off and on. Turning it off deletes saved recordings.",
 	ReasonHomeMismatch:       "Recording needs your normal home folder. Start the client without changing HOME and try again.",
-	ReasonLaunchAgentsUnsafe: "Your LaunchAgents folder must belong to you and be writable only by you. Fix its owner or permissions and try again.",
+	ReasonLaunchAgentsUnsafe: "Your LaunchAgents folder or a folder above it cannot be used safely. Check their owner and permissions, then try again.",
 	ReasonStateDirUnsafe:     "The recording folder or a folder above it is not private to your account. Fix its permissions and try again.",
 	ReasonRecordDamaged:      "The recording switch is damaged. Delete recordings to reset it. If that fails, see the visualizer guide.",
 	ReasonJobUnverified:      "The hourly cleanup job could not be checked. Try again, or see the visualizer guide.",

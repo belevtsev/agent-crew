@@ -56,7 +56,7 @@ const reasonTexts = {
   install_unverified: "This plugin installation could not be checked, so recording is paused. Saved recordings are kept.",
   clock: "New sessions are not recorded because this Mac's clock moved back. Wait for the time to catch up, or turn recording off and on. Turning it off deletes saved recordings.",
   home_mismatch: "Recording needs your normal home folder. Start the client without changing HOME and try again.",
-  launch_agents_unsafe: "Your LaunchAgents folder must belong to you and be writable only by you. Fix its owner or permissions and try again.",
+  launch_agents_unsafe: "Your LaunchAgents folder or a folder above it cannot be used safely. Check their owner and permissions, then try again.",
   state_dir_unsafe: "The recording folder or a folder above it is not private to your account. Fix its permissions and try again.",
   record_damaged: "The recording switch is damaged. Delete recordings to reset it. If that fails, see the visualizer guide.",
   job_unverified: "The hourly cleanup job could not be checked. Try again, or see the visualizer guide.",
@@ -307,7 +307,7 @@ async function refresh() {
 
   const controller = new AbortController();
   pending = controller;
-  const timeout = setTimeout(() => controller.abort(), 6500);
+  let timeout = setTimeout(() => controller.abort(), 6500);
   let readingView = false;
   try {
     const previous = state.session;
@@ -324,6 +324,9 @@ async function refresh() {
     if (!page) {
       // The next poll reads the current page again, so this view goes on without the list.
       state.sessionPageError = request ?? state.sessionPageError ?? cursors;
+      // A slow failure must not use up the time for the view.
+      clearTimeout(timeout);
+      timeout = setTimeout(() => controller.abort(), 6500);
     } else {
       state.sessionPageCursors = cursors;
       state.nextSessionCursor = page.nextCursor;
@@ -376,14 +379,14 @@ async function refresh() {
       state.view = view;
       state.model = snapshotModel(view);
       if (state.cursor === null) state.session = view.session;
+      if (!state.model.events.has(state.observation)) state.observation = null;
       if (state.agent && !state.model.agents.has(state.agent)) {
         state.agent = null;
         state.desk = true;
         state.officePage = 0;
         state.dispatchOffset = 0;
-        elements["transfer-history"].open = false;
+        if (!state.observation) elements["transfer-history"].open = false;
       }
-      if (!state.model.events.has(state.observation)) state.observation = null;
       if (!state.model.events.has(state.traceReturn?.observation)) state.traceReturn = null;
       showConnection("", "");
       renderSelection();

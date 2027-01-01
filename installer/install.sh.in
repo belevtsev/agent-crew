@@ -293,6 +293,9 @@ for selected_target in $targets; do load_target_root "$selected_target"; done
 # Standalone diagnostics exit before downloads, temporary staging or transaction recovery.
 if [ "$mode" = doctor ]; then
     python=$(find_python) || die "--doctor requires Python 3.11+ on PATH."
+    # Another client can read these two folders. An invalid variable leaves them unset.
+    load_target_root claude 2>/dev/null || :
+    load_target_root gemini 2>/dev/null || :
     exec "$python" -I -S -B -X utf8 - "$targets" "$home_dir" "${codex_home:-}" "${claude_home:-}" \
         "${gemini_home:-}" "${cursor_home:-}" "${antigravity_home:-}" "$balanced" "$probe_mcp" <<'AGENTS_DOCTOR'
 @DOCTOR@
@@ -316,8 +319,8 @@ def run_doctor(targets, home, codex, claude, gemini, cursor, antigravity, balanc
     for client in targets.split():
         previous_errors = counts["ERROR"]
         try:
-            enabled_servers = diagnose(client, Path(home), Path(roots[client]),
-                                       expected[client], balanced == "yes", report)
+            enabled_servers = diagnose(client, Path(home), roots, expected[client],
+                                       balanced == "yes", report)
         except Exception:
             # Native parsers can include private input in exceptions.
             report("ERROR", "PROFILE", "Cannot finish diagnostics. Check profile syntax and permissions.")
@@ -756,19 +759,32 @@ check_shared_folders() {
 }
 
 # The rollback is already committed, so a problem here never fails the run.
-note_shared_folders() {
+note_shared_folders() (
+    : > "$workspace/wanted"
+    load_existing
     for client in gemini cursor antigravity; do
-        case " $targets " in *" $client "*) continue ;; esac
         [ -s "$workspace/$client.managed" ] || continue
         load_target_root "$client" || continue
         foreign_skills "$client" "$workspace/$client.managed" > "$workspace/foreign" || continue
+        case " $targets " in
+            *" $client "*)
+                owners=$(awk -F "$tab" '$1 != "-" && !seen[$1]++ {printf "%s,", $1}' "$workspace/foreign")
+                while IFS="$tab" read -r owner folder; do
+                    if [ "$owner" = - ]; then remedy="move that folder out of the skills directory"
+                    else remedy="install them together with --target $owners$client"
+                    fi
+                    note "$client is still installed and also reads $folder, which holds Agent Crew text for another client or release. Repeat --target $client --rollback to go back further, or $remedy."
+                done < "$workspace/foreign"
+                continue
+                ;;
+        esac
         while IFS="$tab" read -r owner folder; do
             # Report only the folders that this rollback restored.
             case " $targets " in *" $owner "*) ;; *) continue ;; esac
             note "$client also reads $folder, which now holds Agent Crew text for another client or release. Install both with --target $owner,$client, or roll back $client too with --target $client --rollback."
         done < "$workspace/foreign"
     done
-}
+)
 
 build_wanted() {
     : > "$workspace/wanted"
@@ -1657,7 +1673,6 @@ prepare_transaction
 apply_transaction
 if [ "$mode" = rollback ]; then
     note "Previous installation restored for: $targets"
-    : > "$workspace/wanted"
     note_shared_folders || :
 else note "Installed $release_version for: $targets"
 fi

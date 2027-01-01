@@ -209,3 +209,78 @@ func TestInstallInAnUnwritableFolderNamesTheFolder(t *testing.T) {
 		t.Errorf("install after the repair = %v", err)
 	}
 }
+
+func TestDeniedFolderAccessNamesTheFolder(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("root can use every folder")
+	}
+	ctx := context.Background()
+	discover := func(s *Scheduler, cfg Config) error { _, _, err := DiscoverGeneration(cfg); return err }
+	install := func(s *Scheduler, _ Config) error { return s.Install(ctx) }
+	remove := func(s *Scheduler, _ Config) error { return s.Remove(ctx) }
+	unregister := func(s *Scheduler, _ Config) error { return s.Unregister(ctx) }
+	for _, test := range []struct {
+		name      string
+		installed bool
+		folder    string
+		mode      os.FileMode
+		call      func(*Scheduler, Config) error
+	}{
+		{"create", false, "Library", 0o555, install},
+		{"open", false, "Library/LaunchAgents", 0o300, install},
+		{"discover", false, "Library/LaunchAgents", 0o600, discover},
+		{"remove", true, "Library/LaunchAgents", 0o555, remove},
+		{"remove without search", true, "Library/LaunchAgents", 0o600, remove},
+		{"unregister", true, "Library/LaunchAgents", 0o555, unregister},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			cfg, _, files := fixture(t)
+			s := requireScheduler(t, cfg)
+			if test.installed {
+				if err := s.Install(ctx); err != nil {
+					t.Fatal(err)
+				}
+			}
+			folder := filepath.Join(cfg.HomeDir, test.folder)
+			if err := os.MkdirAll(folder, 0o700); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.Chmod(folder, test.mode); err != nil {
+				t.Fatal(err)
+			}
+			t.Cleanup(func() { _ = os.Chmod(folder, 0o700) })
+			if err := test.call(s, cfg); !errors.Is(err, ErrUnsafeFolder) || !errors.Is(err, fs.ErrPermission) {
+				t.Errorf("error = %v, want an unsafe folder without permission", err)
+			}
+			if err := os.Chmod(folder, 0o700); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := os.Lstat(files[0]); (err == nil) != test.installed {
+				t.Errorf("definition after the failure: %v", err)
+			}
+			if err := s.Remove(ctx); err != nil {
+				t.Errorf("remove after the repair = %v", err)
+			}
+			requireAbsent(t, files)
+		})
+	}
+}
+
+// An unreadable definition says nothing about its folder.
+func TestUnreadableDefinitionDoesNotNameTheFolder(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("root can read every file")
+	}
+	ctx := context.Background()
+	cfg, _, files := fixture(t)
+	s := requireScheduler(t, cfg)
+	if err := s.Install(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(files[0], 0); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Remove(ctx); !errors.Is(err, fs.ErrPermission) || errors.Is(err, ErrUnsafeFolder) {
+		t.Errorf("remove = %v, want only a permission error", err)
+	}
+}

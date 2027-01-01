@@ -1938,7 +1938,7 @@ func testNativeRecordingStates() async throws {
     _ = try await evaluate("refusal = 'launch_agents_unsafe'")
     try await press("visualization-toggle")
     try await require("""
-        !app('visualization-notice').hidden && app('visualization-notice').textContent.startsWith('Your LaunchAgents folder must belong to you') &&
+        !app('visualization-notice').hidden && app('visualization-notice').textContent.startsWith('Your LaunchAgents folder or a folder above it cannot be used safely.') &&
         app('connection-heading').textContent === 'Visualization is paused' && !app('visualization-toggle').hidden &&
         !app('visualization-delete').hidden && \(focused("visualization-toggle"))
         """, "A refused Resume lost its reason, the controls or the focus")

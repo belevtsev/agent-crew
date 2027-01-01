@@ -635,6 +635,15 @@ class MultiClientInstallerAndDoctorTests(InstallerCase):
             shutil.copytree(directory, self.root / f"saved-{directory.name}")
         self.act("codex,gemini")
         self.act("codex,gemini", "--check")
+        # The joint run added a step for Gemini CLI, so one rollback returns to the installed older state.
+        self.act("codex", "--rollback")
+        rolled = self.act("gemini", "--rollback")
+        self.assertIn(f"gemini is still installed and also reads {folder}, which holds Agent Crew text for another "
+                      "client or release. Repeat --target gemini --rollback to go back further, or install them "
+                      "together with --target codex,gemini.\n", rolled.stderr)
+        self.assertTrue(self.skill(".gemini").exists())
+        self.assertNotIn("also reads", self.act("gemini", "--rollback").stderr)
+        self.assertFalse(self.skill(".gemini").exists())
         # From the same point, the other printed option leaves Codex at its first installation.
         for directory in (self.home, self.state):
             shutil.rmtree(directory)
@@ -643,6 +652,21 @@ class MultiClientInstallerAndDoctorTests(InstallerCase):
         self.assertFalse(self.skill(".gemini").exists())
         self.assert_plain("codex", ".agents")
         self.act("codex", "--check")
+
+    def test_rollback_reports_every_shared_folder_of_a_client_that_stays_installed(self) -> None:
+        self.act("cursor")
+        (self.skill(".cursor") / "SKILL.md").unlink()
+        self.act("cursor")
+        for root in (".agents", ".claude", ".codex"):
+            self.skill(root).mkdir(parents=True)
+            (self.skill(root) / "SKILL.md").write_text("---\nname: agent-crew\n---\n", encoding="utf-8")
+        rolled = self.act("cursor", "--rollback").stderr
+        together = "install them together with --target codex,claude,cursor"
+        for root, remedy in ((".agents", together), (".claude", together),
+                             (".codex", "move that folder out of the skills directory")):
+            self.assertIn(f"cursor is still installed and also reads {self.skill(root)}, which holds Agent Crew text "
+                          "for another client or release. Repeat --target cursor --rollback to go back further, or "
+                          f"{remedy}.\n", rolled)
 
     def test_doctor_reports_each_shared_folder(self) -> None:
         cases = (("gemini", ".agents", "~/.agents/skills", "codex"),
@@ -668,7 +692,10 @@ class MultiClientInstallerAndDoctorTests(InstallerCase):
                                                 ("antigravity", ".gemini", "GEMINI_CLI_HOME", self.home)):
             self.skill(root).mkdir(parents=True)
             (self.skill(root) / "SKILL.md").write_bytes(self.files["codex/skills/agent-crew/SKILL.md"])
-            for folder, remedy in ((default, both), (self.home / "other", move)):
+            # The installer compares path text, so a link to the default folder is another folder.
+            link = self.root / f"{client}-link"
+            link.symlink_to(default)
+            for folder, remedy in ((default, both), (f"{default}/", both), (self.home / "other", move), (link, move)):
                 with self.subTest(client=client, folder=folder):
                     self.env[variable] = str(folder)
                     output = self.act(client, "--doctor", expect_ok=False).stdout
@@ -728,7 +755,7 @@ class MultiClientInstallerAndDoctorTests(InstallerCase):
         damaged = path_snapshot(self.home)
         self.act("all")
         self.assertTrue((self.home / ".cursor/agents/reviewer.md").is_file())
-        self.act("all", "--rollback")
+        self.assertNotIn("also reads", self.act("all", "--rollback").stderr)
         self.assertEqual(path_snapshot(self.home), damaged)
 
     def test_destination_of_another_installed_client_is_refused(self) -> None:

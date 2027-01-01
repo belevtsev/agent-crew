@@ -9,6 +9,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"syscall"
 )
 
 type artifact struct {
@@ -33,10 +34,18 @@ func (s *Scheduler) withDirectory(ctx context.Context, create bool, missing, fn 
 	// replace or delete while another invocation has it open.
 	unlock, err := lockDirectory(ctx, s.dir)
 	if err != nil {
-		return err
+		return folderError(err)
 	}
 	defer unlock()
 	return fn()
+}
+
+// folderError names the folder as the cause when this user has no access to it.
+func folderError(err error) error {
+	if errors.Is(err, fs.ErrPermission) && !errors.Is(err, ErrUnsafeFolder) {
+		return fmt.Errorf("%w: %w", ErrUnsafeFolder, err)
+	}
+	return err
 }
 
 func secureDirectory(path string, create bool) error {
@@ -49,12 +58,12 @@ func secureDirectory(path string, create bool) error {
 	info, err := os.Lstat(path)
 	if errors.Is(err, fs.ErrNotExist) && create {
 		if err := os.Mkdir(path, 0o700); err != nil && !errors.Is(err, fs.ErrExist) {
-			return err
+			return folderError(err)
 		}
 		info, err = os.Lstat(path)
 	}
 	if err != nil {
-		return err
+		return folderError(err)
 	}
 	if !info.IsDir() || !trustedDirectory(info) {
 		return fmt.Errorf("%w at %q", ErrUnsafeFolder, path)
@@ -74,7 +83,7 @@ func (a artifact) check() (bool, error) {
 		return false, nil
 	}
 	if err != nil {
-		return false, err
+		return false, folderError(err)
 	}
 	collision := fmt.Errorf("unowned scheduler entry at %q", a.path)
 	if !info.Mode().IsRegular() || !trustedFile(info) {
@@ -129,8 +138,13 @@ func (a artifact) remove() error {
 	if err != nil || !present {
 		return err
 	}
-	if err := os.Remove(a.path); err != nil && !errors.Is(err, fs.ErrNotExist) {
+	err = os.Remove(a.path)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+	if errors.Is(err, syscall.EPERM) {
+		// The file itself can be locked, so this is no evidence about the folder.
 		return err
 	}
-	return nil
+	return folderError(err)
 }

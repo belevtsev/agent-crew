@@ -46,8 +46,7 @@
     summary.append(label(), rail, glance, mark("plan-caret"));
     const list = element("ol", "plan-steps");
     details.append(summary, list);
-    root.replaceChildren(details);
-    return { segments, progress, glance, current, next, list };
+    return { details, segments, progress, glance, current, next, list };
   }
 
   function valid(plan) {
@@ -88,16 +87,18 @@
 
     const nextRevision = valid(plan) ? plan.revision : 0;
     if (revision === nextRevision) return;
+    const shown = revision > 0;
     revision = nextRevision;
     if (revision === 0) {
       const empty = element("div", "plan-empty");
       empty.append(label(), element("span", "plan-empty-text", "No plan reported"));
+      // The panel waits outside the page, so it returns open if it was open.
       root.replaceChildren(empty);
-      panel = undefined;
       return;
     }
 
     panel ??= makePanel();
+    if (!shown) root.replaceChildren(panel.details);
     const steps = plan.steps;
     const completed = steps.filter((step) => step.status === "completed").length;
     panel.progress.textContent = `${completed} of ${steps.length} completed`;
