@@ -22,11 +22,11 @@ Distribution checks SHALL identify executable Python dependencies throughout pac
 
 ### Requirement: AC-11-02 Preserve C and C++ extraction
 
-Bundled C and C++ analysis SHALL preserve supported extraction behavior without invoking Python or silently returning empty results on errors.
+Bundled C and C++ analysis SHALL preserve supported extraction behavior without invoking Python or silently returning empty results on errors. A change to the bundled archive SHALL update its pinned digests in the same story, so the repository build keeps passing.
 
 #### Scenario: Valid compilation database
 
-- **WHEN** a supported project has separate C and C++ source files with known dependencies
+- **WHEN** a supported project with separate C and C++ source files and known dependencies is analyzed with the package from the repository build
 - **THEN** analysis returns the expected symbols and dependency edges without any interpreter invocation
 
 #### Scenario: Unavailable compilation input

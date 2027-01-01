@@ -14,7 +14,7 @@ Compare stock, prior Crew and candidate Crew under matched settings within Codex
 
 Build fresh workspaces and client homes for every attempt. Attach activation separately from task text. Use reviewed prebuilt packages and map entry points by package identity.
 
-Parse the native event streams independently. Compare observed root settings. Keep personal resources, hidden tests and lesson data outside the allowed environment.
+Parse the native event streams independently. Compare observed root settings. Keep personal resources, hidden tests and lesson data outside the allowed environment. Disable web tools and network access from commands equally in every configuration of a measured session, so no client can fetch a published fix.
 
 ## Risks / Trade-offs
 

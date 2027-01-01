@@ -8,7 +8,7 @@
 
 [Story](../../evaluations-and-failure-prevention/stories/AC-05-01.md) · [Scenarios](specs/matched-comparisons/spec.md#requirement-ac-05-01-freeze-an-offline-experiment) · No earlier story in this change
 
-- [ ] 1.1 Fingerprint client, package, activation, cases, split, trees, test permissions, settings, grader, Go sources, locks, toolchain, flags, executable and policy. Define a versioned manifest with separate identities for corpus, relevance labels, failure signatures and scoring rules. Use synthetic scoring inputs here. Keep real pilot dispatch closed until AC-14-07.
+- [ ] 1.1 Fingerprint client, package, activation, cases, split, trees, test permissions, settings, network policy, grader, Go sources, locks, toolchain, flags, executable and policy. Define a versioned manifest with separate identities for corpus, relevance labels, failure signatures and scoring rules. Use synthetic scoring inputs here. Keep real pilot dispatch closed until AC-14-07.
 - [ ] 1.2 Change one input at a time, including a permitted test path, protected control, build flag, lesson version, label, failure signature and denominator rule. Require a new identity even if every attempt trace stays fixed. Replaying unchanged inputs must preserve identity.
 
 ## 2. AC-05-02 Schedule matched repetitions

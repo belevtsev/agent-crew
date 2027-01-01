@@ -16,13 +16,13 @@ The comparison runner covers only new tasks. Existing live and offline exercises
 - [Port role and judge exercises](../../evaluations-and-failure-prevention/stories/AC-10-06.md).
 - [Collect and validate historical evidence](../../evaluations-and-failure-prevention/stories/AC-10-07.md).
 - [Prepare verified evaluator inputs](../../evaluations-and-failure-prevention/stories/AC-10-08.md).
-- **BREAKING** Replace public Python entry points with native commands and publish a migration table. Preserve the historical evidence readers.
+- **BREAKING** Replace public Python entry points with native commands and publish a migration table. Keep the schema 5 and 6 readers only until the native format passes parity, then remove them.
 
 ## Capabilities
 
 ### New Capabilities
 
-- `native-evaluations`: Run the documented evaluation workflows with native commands and retain strict verification of historical evidence.
+- `native-evaluations`: Run the documented evaluation workflows with native commands and keep strict verification of schema 5 and 6 evidence until the native format passes parity.
 
 ## Impact
 

@@ -2,13 +2,13 @@
 
 ## Purpose
 
-Run the documented evaluation workflows with native commands and retain strict verification of historical evidence.
+Run the documented evaluation workflows with native commands and keep strict verification of schema 5 and 6 evidence until the native format passes parity.
 
 ## ADDED Requirements
 
 ### Requirement: AC-10-01 Map the evaluation commands and assets
 
-Each supported evaluation workflow SHALL have a documented native entry point and validated ready-to-use inputs. Live inference SHALL require separate approval.
+Each supported evaluation workflow SHALL have a documented native entry point and validated ready-to-use inputs. Live inference SHALL require the explicit live option and separate approval.
 
 #### Scenario: Prepared assets
 
@@ -19,6 +19,11 @@ Each supported evaluation workflow SHALL have a documented native entry point an
 
 - **WHEN** an evaluation package has the wrong digest or revision
 - **THEN** the command refuses it without running a source builder
+
+#### Scenario: Live option missing
+
+- **WHEN** a user runs any mapped live command without the explicit live option
+- **THEN** only its offline checks run, no client starts and the command reports that live inference needs the option and approval
 
 ### Requirement: AC-10-02 Port offline workflow controls
 
@@ -112,11 +117,11 @@ Role and judge exercises SHALL distinguish direct specialist answers from coordi
 
 ### Requirement: AC-10-07 Collect and validate historical evidence
 
-The collector SHALL preserve source identity, completeness, spending and interrupted history. Each reader SHALL reject evidence from another format or command identity.
+The collector SHALL preserve source identity, completeness, spending and interrupted history. Each reader SHALL reject evidence from another format or command identity. The schema 5 and 6 readers SHALL remain only until the native format passes parity, and SHALL then be removed.
 
 #### Scenario: Valid historical pair
 
-- **WHEN** matching main v5 and supplemental v6 evidence is supplied with the required source and package identities
+- **WHEN** matching main v5 and supplemental v6 evidence is supplied with the required source and package identities before the native format passes parity
 - **THEN** the original checks remain applicable without launching the historical toolchain
 
 #### Scenario: Cross-format substitution
@@ -129,14 +134,19 @@ The collector SHALL preserve source identity, completeness, spending and interru
 - **WHEN** the process stops after only the first required report
 - **THEN** the pending receipt and checkpoints remain available and qualification stays incomplete
 
+#### Scenario: Readers retired after parity
+
+- **WHEN** every native equivalent has passed the positive and negative replays against the frozen accept and reject fixtures
+- **THEN** the schema 5 and 6 readers are removed, and a schema 5 or 6 report is refused as unsupported
+
 ### Requirement: AC-10-08 Prepare verified evaluator inputs
 
-Evaluation inputs SHALL be usable without a source build and tied to the expected release. The client SHALL receive only visible task data. Protected and private inputs SHALL stay outside public assets.
+Evaluation inputs SHALL be usable without a source build and tied to the expected release. The client SHALL receive only visible task data. Protected and private inputs SHALL stay outside public assets. The expected values of the existing synthetic role, judge and workflow cases are public evaluator data. They MAY ship in the public data package and SHALL stay out of the client workspace.
 
 #### Scenario: Fresh offline setup
 
-- **WHEN** the user supplies the native executable, matching prepared inputs and authorized local checks
-- **THEN** the evaluator can grade a fixture without a source checkout, Python or network
+- **WHEN** the user supplies the native executable and the matching public data package, without access to protected checks
+- **THEN** the evaluator can grade the existing synthetic role, judge and workflow cases without a source checkout, Python or network
 
 #### Scenario: Wrong input version
 

@@ -15,22 +15,22 @@
 
 [Story](../../evaluations-and-failure-prevention/stories/AC-04-02.md) · [Scenarios](specs/pilot-accounting/spec.md#requirement-ac-04-02-reserve-the-last-slot-once) · After AC-04-01
 
-- [ ] 2.1 Atomically test current stage approval, client allowance, held reservations, spending headroom, unique slot and the pilot readiness decision for the approved manifest. Reject absent or stale readiness. Use synthetic decisions until C14 supplies the actual check.
-- [ ] 2.2 Race workers for the last slot, interrupt one before commit and change a required authorization before dispatch. Verify at most one start, no launch on a stale decision and audited reconciliation for unused reservations.
+- [ ] 2.1 Atomically test current stage approval, client allowance, held reservations, spending headroom, unique slot and the pilot readiness decision for the approved manifest. Reject absent or stale readiness, and a ledger that is not owner-only or is reached through a symbolic link. Use synthetic decisions until C14 supplies the actual check.
+- [ ] 2.2 Race workers for the last slot, interrupt one before commit, loosen the ledger’s mode or replace it with a link and change a required authorization before dispatch. Verify at most one start, no launch on a stale decision and audited reconciliation for unused reservations.
 
 ## 3. AC-04-03 Reconcile interrupted attempts
 
 [Story](../../evaluations-and-failure-prevention/stories/AC-04-03.md) · [Scenarios](specs/pilot-accounting/spec.md#requirement-ac-04-03-reconcile-interrupted-attempts) · After AC-04-02
 
-- [ ] 3.1 Record reserved, dispatched, terminal and unresolved states. Reconcile receipts by launch and event ID. Export durable JSON Lines checkpoints and rebuild missing exports from the ledger.
-- [ ] 3.2 Inject a crash before spawn, after spawn and after receipt. Replay one receipt twice. Require proof of non-launch before releasing an unused reservation.
+- [ ] 3.1 Record reserved, dispatched, terminal and unresolved states. Reconcile receipts by launch and event ID. Export durable JSON Lines checkpoints and rebuild missing exports from the ledger. Mark a cost as unrecoverable when the client has ended and its saved trace has no final usage. This ends the pilot with a partial report.
+- [ ] 3.2 Inject a crash before spawn, after spawn and after receipt. Replay one receipt twice. Require proof of non-launch before releasing an unused reservation. Stop a client at its deadline with no receipt and confirm that the cost stays unknown and no new session starts.
 
 ## 4. AC-04-04 Price observed Codex threads
 
 [Story](../../evaluations-and-failure-prevention/stories/AC-04-04.md) · [Scenarios](specs/pilot-accounting/spec.md#requirement-ac-04-04-price-observed-codex-threads) · After AC-04-01
 
 - [ ] 4.1 Match root and child thread identities to final usage. Apply pinned uncached, cached and output rates with exact arithmetic and round the total once to seven decimals using half-even rounding.
-- [ ] 4.2 Compare golden values from tools/accounting.py. Exercise repeated models, duplicate events, cached input above total, an unknown model and a missing child.
+- [ ] 4.2 Compare golden values from tools/accounting.py. Exercise repeated models, duplicate events, cached input above total, an unknown model and a missing child. Confirm that the missing child pauses new starts.
 
 ## 5. AC-04-05 Price the Claude final receipt
 

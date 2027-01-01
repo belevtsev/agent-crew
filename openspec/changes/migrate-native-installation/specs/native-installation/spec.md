@@ -8,7 +8,7 @@ Install, preview, check and restore a matching executable and client files witho
 
 ### Requirement: AC-08-01 Resolve the installation plan
 
-The planning step SHALL resolve supported installation choices and all affected destinations without writing. For Codex roles-only setup it SHALL distinguish a clean profile from migration, select only previously managed skills for retirement and preserve personal files and Claude settings.
+The planning step SHALL resolve supported installation choices and all affected destinations without writing. For Codex roles-only setup it SHALL distinguish a clean profile from migration, select only previously managed skills for retirement and preserve personal files and Claude settings. For Claude CLI-only setup it SHALL plan only the matching CLI and its receipt.
 
 #### Scenario: Roles only
 
@@ -29,6 +29,11 @@ The planning step SHALL resolve supported installation choices and all affected 
 
 - **WHEN** a managed skill has changed since the recorded installation
 - **THEN** the plan flags a conflict unless replacement is authorized, in which case it requires a backup before retirement
+
+#### Scenario: CLI only for Claude
+
+- **WHEN** a user of the instructions-only Claude plugin requests CLI-only setup with the Claude target
+- **THEN** the plan contains only the matching CLI and its receipt and leaves skills, roles and settings alone, and a Codex target, roles-only, balanced defaults or an existing standalone Claude installation is refused as a conflict
 
 ### Requirement: AC-08-02 Preserve customized Codex TOML
 
@@ -113,7 +118,7 @@ Installation SHALL activate the verified executable, selected client files and r
 
 ### Requirement: AC-08-06 Restore selected clients safely
 
-Rollback SHALL restore only the selected verified installation and preserve other clients, user edits and the last working executable offline.
+Rollback SHALL restore only the selected verified installation and preserve other clients, user edits and the last working executable offline. A later edit to `config.toml`, `settings.json` or the Claude delegation rule, or a damaged backup, SHALL stop rollback even with replace selected. An edit to any other managed file SHALL stop rollback unless replace is selected, which SHALL back up the edit before restoring the previous version.
 
 #### Scenario: Shared CLI still needed
 
@@ -122,12 +127,12 @@ Rollback SHALL restore only the selected verified installation and preserve othe
 
 #### Scenario: User edited a managed file
 
-- **WHEN** a post-install change or damaged backup conflicts with a two-client restore
-- **THEN** rollback stops before either profile changes, even with replace selected
+- **WHEN** the user edited an installed skill or role file after installation and requests a rollback
+- **THEN** rollback stops before any profile changes and names the file, and with replace selected it backs up the edit and restores the previous version
 
 #### Scenario: Earlier receipt
 
-- **WHEN** a supported pre-native receipt has verified backup data
+- **WHEN** a receipt from the immediate pinned pre-native release has verified backup data
 - **THEN** the recorded prior files are restored without requiring that release to supply a Go executable
 
 #### Scenario: Restore a standalone installation
@@ -135,9 +140,14 @@ Rollback SHALL restore only the selected verified installation and preserve othe
 - **WHEN** an implicit or explicit Codex roles-only migration removes previously managed standalone skills and the owner later requests a Codex rollback
 - **THEN** the plugin setup had no duplicate managed skills, and rollback restores original bytes, modes, CLI references and receipts while preserving personal additions and the other client
 
+#### Scenario: Edited settings or a damaged backup
+
+- **WHEN** `config.toml`, `settings.json` or the Claude delegation rule changed after installation, or a needed backup is damaged
+- **THEN** rollback stops before either selected profile changes, even with replace selected
+
 ### Requirement: AC-08-07 Define the shared installation payload and catalog
 
-The shared reader SHALL validate a versioned, data-only fixture and return its release, managed paths, role assignments and profile defaults or a bounded error. Its acceptance SHALL be independent of the installer preview, doctor command and production packages.
+The shared reader SHALL validate a versioned, data-only fixture and return its release, managed paths, role assignments and profile defaults or a bounded error. Its acceptance SHALL be independent of the installer preview, doctor command and production packages. The manifest contract SHALL list the allowed path patterns and file kinds, and the reader SHALL refuse any other member.
 
 #### Scenario: Standalone catalog reader
 
@@ -151,5 +161,5 @@ The shared reader SHALL validate a versioned, data-only fixture and return its r
 
 #### Scenario: Data only
 
-- **WHEN** an input contains an embedded executable copy, protected answer or local user state
+- **WHEN** an input has a member outside the allowed paths and kinds, such as an answer file, an executable copy or local user state, even with a correct digest and mode
 - **THEN** the reader refuses the fixture without exposing a usable catalog

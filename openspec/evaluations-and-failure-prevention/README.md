@@ -2,9 +2,11 @@
 
 [All features](../README.md) · [Story index](stories/README.md) · [Engineering and verification](delivery.md) · [Pilot protocol](pilot.md)
 
-**Draft for review** · 6 milestones · 15 core changes · 1 conditional change · 98 stories · 360 acceptance scenarios · 196 open tasks
+**Draft for review** · 6 milestones · 15 core changes · 1 conditional change · 98 stories · 380 acceptance scenarios · 196 open tasks
 
 The plan asks three questions. Does Crew help Codex and Claude Code solve the same task? What got worse since the previous version? Can a reviewed lesson prevent a repeat mistake without causing another one?
+
+These plans cover Codex and Claude Code. Other clients need their own stories.
 
 The proposed delivery is one native Go executable per platform. Users can install, diagnose, evaluate and manage project lessons without Python. Both clients keep their 14 specialist roles.
 
@@ -51,7 +53,7 @@ After C01, work can start in parallel on cases, client setup, budgets, project s
 
 The 15 core changes cover 97 stories. [C12M](../changes/package-integrated-mac-plugin/proposal.md) owns only [AC-12-08](stories/AC-12-08.md). It can start after AC-12-02, AC-12-04 and AC-12-05. The seven core C12 stories can finish independently. This keeps AC-12-03, AC-12-06, AC-12-07, all eight C13 stories, all seven C14 stories and all five C15 stories available while C12M is pending.
 
-Before staging a new native release, record whether it includes the integrated Mac plugin. When excluded, keep standalone macOS and both ordinary clients in scope. Leave AC-12-08 open until it passes its own checks. When included, require its verified archive before the final inventory and mirror rehearsal. [Release selection](../changes/package-native-releases/design.md#conditional-mac-release-dependency) stays fixed on retry. Missing evidence blocks the selected release. Changing scope requires a newly reviewed candidate.
+Before staging a new native release, record whether it includes the integrated Mac plugin. When excluded, keep standalone macOS and both ordinary clients in scope. Every release still needs the full Validate run on its commit, including the webkit job and the integrated plugin build checks. Only the integrated ZIP, its qualification and its readback are conditional. Leave AC-12-08 open until it passes its own checks. When included, require its verified archive before the final inventory and mirror rehearsal. [Release selection](../changes/package-native-releases/design.md#conditional-mac-release-dependency) stays fixed on retry. Missing evidence blocks the selected release. Changing scope requires a newly reviewed candidate.
 
 ### What must happen first
 
@@ -87,7 +89,7 @@ Before staging a new native release, record whether it includes the integrated M
 - The story file gives the reason for the work, proposed code locations, lead role, prerequisites and links to acceptance and delivery tasks.
 - Each change has a `proposal.md` for scope, `design.md` for implementation choices, `specs/<capability>/spec.md` for requirements and scenarios, and `tasks.md` for the work and its verification. Checkboxes live only in the checklist.
 - The same story ID appears in its requirement and checklist heading. Change the acceptance text in the delta spec. Update links if a heading changes. During archival, move references to the accepted capability and archived checklist together.
-- All behavioral requirements here are proposed additions to the first local OpenSpec inventory. Nothing has been promoted to the accepted baseline. The plan uses [reference revision 8db22b1](https://github.com/belevtsev/agent-crew/tree/8db22b1e13923ad57c7df786001a0ac4a8bf52e0) for the unified skill and optional office paths. These paths differ from the six-skill layout on the original planning base [41ea0ce](https://github.com/belevtsev/agent-crew/tree/41ea0ce904fde643d91c98fadeea12fd56304a01). Recheck the target paths before implementing a story.
+- All behavioral requirements here are proposed additions to the first local OpenSpec inventory. Nothing has been promoted to the accepted baseline. The plan uses [merged main cc81f97](https://github.com/belevtsev/agent-crew/tree/cc81f9767a45c0f4ff8867341b30617a932ab5ff) for the unified skill and optional office paths. These paths differ from the six-skill layout on the original planning base [41ea0ce](https://github.com/belevtsev/agent-crew/tree/41ea0ce904fde643d91c98fadeea12fd56304a01). Recheck the target paths before implementing a story.
 
 ## Validate the plan
 

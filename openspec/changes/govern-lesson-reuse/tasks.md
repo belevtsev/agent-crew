@@ -36,8 +36,8 @@
 
 [Story](../../evaluations-and-failure-prevention/stories/AC-07-05.md) · [Scenarios](specs/lesson-reuse/spec.md#requirement-ac-07-05-share-a-reviewed-general-example) · After AC-07-04
 
-- [ ] 5.1 Create a separate general version with conditions, a corrective check, synthetic example, audience and explicit human approval. Keep an owner-only mapping from the exact source revision to its derivatives. Exclude links, source IDs and private evidence from shared content and all recipients.
-- [ ] 5.2 Inspect returned and stored shared data for private markers. Change the audience or wording. Exercise a disabled receiving project, an unapproved destination and a valid local opt-in. Check delivery rights without revealing source identity.
+- [ ] 5.1 Create a separate general version with conditions, a corrective check, synthetic example, audience and explicit human approval. Keep an owner-only mapping from the exact source revision to its derivatives. Exclude links, source IDs and private evidence from shared content and all recipients. Add the `learn share` command.
+- [ ] 5.2 Inspect returned and stored shared data for private markers. Change the audience or wording. Exercise a disabled receiving project, an unapproved destination and a valid local opt-in. Check delivery rights without revealing source identity. Run the owner’s approval through the CLI and refuse a noninteractive call.
 
 ## 6. AC-07-06 Rank eligible local matches
 
@@ -50,8 +50,8 @@
 
 [Story](../../evaluations-and-failure-prevention/stories/AC-07-07.md) · [Scenarios](specs/lesson-reuse/spec.md#requirement-ac-07-07-withdraw-or-supersede-advice) · After AC-07-06
 
-- [ ] 7.1 Distinguish local retirement from withdrawal for harm. Propagate a harm decision through the private version mapping to affected copies. Invalidate caches and queued handoffs, then recheck eligibility at delivery. Hold unresolved copies when authority cannot be verified.
-- [ ] 7.2 Withdraw a source between selection and delivery in two enabled projects. Restore a pre-withdrawal copy through [AC-06-02](../../evaluations-and-failure-prevention/stories/AC-06-02.md). Check the source, derivatives, cached and pending advice, an unrelated version, unavailable authority and independent private deletion.
+- [ ] 7.1 Distinguish local retirement from withdrawal for harm. Propagate a harm decision through the private version mapping to affected copies. Invalidate caches and queued handoffs, then recheck eligibility at delivery. Hold unresolved copies when authority cannot be verified. Add the `learn withdraw` command.
+- [ ] 7.2 Withdraw a source between selection and delivery in two enabled projects. Restore a pre-withdrawal copy through [AC-06-02](../../evaluations-and-failure-prevention/stories/AC-06-02.md). Check the source, derivatives, cached and pending advice, an unrelated version, unavailable authority and independent private deletion. Run the withdrawal through the CLI and refuse a noninteractive call.
 
 ## 8. AC-07-08 Review pending lessons across sessions
 

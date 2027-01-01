@@ -4,14 +4,14 @@
 
 **Prerequisite changes** · [C01](../add-outcome-scoring/proposal.md)
 
-**Order of work** · After 1, work on 2, 3 and 7 in parallel. Finish all three before 4, then proceed to 5 and 6. The numbers preserve the original story IDs.
+**Order of work** · After 1, work on 2, 3 and 7 in parallel. Finish all three before 4, then proceed to 5 and 6. The sections follow this order and keep the original story numbers.
 
 ## 1. AC-08-01 Resolve the installation plan
 
 [Story](../../evaluations-and-failure-prevention/stories/AC-08-01.md) · [Scenarios](specs/native-installation/spec.md#requirement-ac-08-01-resolve-the-installation-plan) · No earlier story in this change
 
-- [ ] 1.1 Resolve target detection, redirected homes, balanced defaults, roles-only, replace, check, list, preview, bundle, version and help into planned actions. Use sample prior receipts and fixed input records, without a real payload, CLI preview or activation.
-- [ ] 1.2 Compare planned operations for clean and standalone profiles with inferred and explicit Codex targets. Check refusal of conflicts and a required backup action on authorized replacement. Use expected records only. Actual preview, activation and restoration are checked in AC-08-04 through AC-08-06.
+- [ ] 1.1 Resolve target detection, redirected homes, balanced defaults, roles-only, cli-only, replace, check, list, preview, bundle, version and help into planned actions. Use sample prior receipts and fixed input records, without a real payload, CLI preview or activation.
+- [ ] 1.2 Compare planned operations for clean and standalone profiles with inferred and explicit Codex targets. Check refusal of conflicts and a required backup action on authorized replacement. Use expected records only. Actual preview, activation and restoration are checked in AC-08-04 through AC-08-06. Compare the Claude CLI-only plan with its expected records and refuse its invalid combinations.
 
 ## 2. AC-08-02 Preserve customized Codex TOML
 
@@ -26,6 +26,13 @@
 
 - [ ] 3.1 Validate the complete document with duplicate-key detection. Patch only the managed JSON paths and planned rule file. Preserve unrelated whitespace, escapes, custom keys and number spellings.
 - [ ] 3.2 Round-trip customized nested objects and large numbers. Inject duplicate escaped keys and malformed values. Compare before and after bytes in both profiles.
+
+## 7. AC-08-07 Define the shared installation payload and catalog
+
+[Story](../../evaluations-and-failure-prevention/stories/AC-08-07.md) · [Scenarios](specs/native-installation/spec.md#requirement-ac-08-07-define-the-shared-installation-payload-and-catalog) · After AC-08-01
+
+- [ ] 7.1 Define a versioned manifest with release, client, profile, paths, digests, modes, role assignments, managed skill metadata and the allowed path patterns and file kinds. Provide a standalone reader, representative embedded fixtures and independently authored expected records and errors.
+- [ ] 7.2 Compare only the reader output against those expected records for both clients, both profiles and all 14 roles. Remove or duplicate entries and vary digest, mode and schema. Add a member outside the allowed paths and one of a disallowed kind, each with a correct digest and mode. Run without preview, installation, doctor or final package assembly.
 
 ## 4. AC-08-04 Preview and check offline inputs
 
@@ -45,12 +52,5 @@
 
 [Story](../../evaluations-and-failure-prevention/stories/AC-08-06.md) · [Scenarios](specs/native-installation/spec.md#requirement-ac-08-06-restore-selected-clients-safely) · After AC-08-05
 
-- [ ] 6.1 Read historical receipts, verify backups and current managed files, track executable references per client and restore the selected versions from local state. Preserve a runnable entry point for each remaining installation.
-- [ ] 6.2 Test single-client and combined recovery, legacy receipts, missing backups, modified settings and preview. Migrate a standalone Codex profile to roles-only and restore the exact original, including an edited managed file backed up under replace. Verify later edits remain protected.
-
-## 7. AC-08-07 Define the shared installation payload and catalog
-
-[Story](../../evaluations-and-failure-prevention/stories/AC-08-07.md) · [Scenarios](specs/native-installation/spec.md#requirement-ac-08-07-define-the-shared-installation-payload-and-catalog) · After AC-08-01
-
-- [ ] 7.1 Define a versioned manifest with release, client, profile, paths, digests, modes, role assignments and managed skill metadata. Provide a standalone reader, representative embedded fixtures and independently authored expected records and errors.
-- [ ] 7.2 Compare only the reader output against those expected records for both clients, both profiles and all 14 roles. Remove or duplicate entries and vary digest, mode and schema. Run without preview, installation, doctor or final package assembly.
+- [ ] 6.1 Read the immediate pinned predecessor’s receipts, verify backups and current managed files, track executable references per client and restore the selected versions from local state. Preserve a runnable entry point for each remaining installation.
+- [ ] 6.2 Test single-client and combined recovery, predecessor receipts, missing and damaged backups, preview, an edited skill and an edited role with and without replace, and each of `config.toml`, `settings.json` and the Claude delegation rule edited with replace selected. Migrate a standalone Codex profile to roles-only and restore the exact original, including an edited managed file backed up under replace. Verify later edits remain protected. Roll back a Claude CLI-only setup while Codex still uses the CLI.

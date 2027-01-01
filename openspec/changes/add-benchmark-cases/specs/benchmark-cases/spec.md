@@ -8,7 +8,7 @@ Let maintainers reproduce a task from an identified source and check the grader 
 
 ### Requirement: AC-02-01 Describe one reproducible case
 
-Every eligible case SHALL identify a reproducible baseline, independent controls and permitted changes. Its test policy SHALL distinguish immutable checks, allowed new regression files and explicitly editable tests. Undeclared test edits SHALL be denied. No path permission may weaken a protected expectation.
+Every eligible case SHALL identify a reproducible baseline, independent controls and permitted changes. Its test policy SHALL distinguish immutable checks, allowed new regression files and explicitly editable tests. Undeclared test edits SHALL be denied. No path permission may weaken a protected expectation. The visible request SHALL state the allowed source paths and permitted test locations in the same neutral words for every configuration. Protected checks SHALL stay hidden.
 
 #### Scenario: Complete record
 
@@ -29,6 +29,11 @@ Every eligible case SHALL identify a reproducible baseline, independent controls
 
 - **WHEN** a writable test declaration overlaps a protected check or would permit weakening an original assertion
 - **THEN** preflight rejects the case before reserving an attempt
+
+#### Scenario: Test policy missing from the request
+
+- **WHEN** the manifest limits source paths or test locations and the visible request does not state the same limits
+- **THEN** preflight rejects the case before reserving an attempt, and the message reveals no protected check
 
 ### Requirement: AC-02-02 Keep related fixes together
 
@@ -56,7 +61,7 @@ Each issue family SHALL belong to a single partition. A task previously used as 
 
 ### Requirement: AC-02-03 Add synthetic counting and retry controls
 
-Synthetic cases SHALL exercise both the intended fix and an unaffected behavior with independently checked outcomes.
+Synthetic cases SHALL exercise both the intended fix and an unaffected behavior with independently checked outcomes. Besides the calibration fixtures, this story SHALL supply one measured Standard case and one measured Critical case, each from an issue family independent of the counting and retry fixtures.
 
 #### Scenario: Retry after another write
 
@@ -78,19 +83,24 @@ Synthetic cases SHALL exercise both the intended fix and an unaffected behavior 
 - **WHEN** a rehearsed correction is replayed for regression coverage
 - **THEN** it contributes to grader validation only and adds no measured attempts or independent families
 
+#### Scenario: Measured synthetic cases
+
+- **WHEN** the register is checked for the measured Standard and Critical slots
+- **THEN** each slot has its own synthetic case with a failing baseline, a correct alternative, a plausible bad repair, an unaffected control and recorded provenance, and neither case derives from a calibration fixture
+
 ### Requirement: AC-02-04 Qualify a public historical task
 
-A public case SHALL have verifiable origin, reuse permission, a reproducible pre-fix tree and a control that exercises affected callers.
+A public case SHALL have verifiable origin, reuse permission, a reproducible pre-fix tree, a protected check that fails on that tree and an unaffected control. The pilot’s public case SHALL be a documentation-only correction, with a separate valid reference or example as its control.
 
 #### Scenario: Public replay
 
 - **WHEN** the request and allowed revision are independently reconstructed
-- **THEN** both trees match and a valid alternative patch passes the protected behavior checks
+- **THEN** both trees match and a valid alternative patch passes the protected checks
 
 #### Scenario: Incomplete public repair
 
-- **WHEN** a selection rule handles documentation but drops a required check on a mixed change
-- **THEN** the affected-caller control rejects the patch
+- **WHEN** a documentation patch corrects the reported passage but breaks a separate valid reference or example
+- **THEN** the unaffected control rejects the patch
 
 ### Requirement: AC-02-05 Register a cleared private replay
 

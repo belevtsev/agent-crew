@@ -9,7 +9,7 @@
 [Story](../../evaluations-and-failure-prevention/stories/AC-10-01.md) · [Scenarios](specs/native-evaluations/spec.md#requirement-ac-10-01-map-the-evaluation-commands-and-assets) · No earlier story in this change
 
 - [ ] 1.1 Inventory documented preparation, preflight, offline, live, collection, verification and reporting options. Define a native mapping and load reviewed input manifests without executing historical builders.
-- [ ] 1.2 Exercise help and preflight for every mapped command with a prepared package and missing or corrupt assets. Confirm no live process, downloads or interpreter calls on the offline path.
+- [ ] 1.2 Exercise help and preflight for every mapped command with a prepared package and missing or corrupt assets. Confirm no live process, downloads or interpreter calls on the offline path. Run every mapped live command without the live option and confirm that no client starts.
 
 ## 2. AC-10-02 Port offline workflow controls
 
@@ -50,12 +50,12 @@
 
 [Story](../../evaluations-and-failure-prevention/stories/AC-10-07.md) · [Scenarios](specs/native-evaluations/spec.md#requirement-ac-10-07-collect-and-validate-historical-evidence) · After AC-10-03, AC-10-04, AC-10-05, AC-10-06
 
-- [ ] 7.1 Implement strict main schema 5 and supplemental schema 6 readers, a distinct native format and paired collection outside the checkout. Preserve clean revision checks, pending receipts and partial checkpoints on interruption.
-- [ ] 7.2 Replay valid and tampered historical reports. Check mismatched provenance, duplicate keys, missing cost, interruption, cross-format substitution and rejection of a native record claiming an old command.
+- [ ] 7.1 Implement temporary strict main schema 5 and supplemental schema 6 readers, a distinct native format and paired collection outside the checkout. Preserve clean revision checks, pending receipts and partial checkpoints on interruption.
+- [ ] 7.2 Replay valid and tampered historical reports. Check mismatched provenance, duplicate keys, missing cost, interruption, cross-format substitution and rejection of a native record claiming an old command. After all native equivalents pass parity, remove the schema 5 and 6 readers and check that those reports are refused as unsupported.
 
 ## 8. AC-10-08 Prepare verified evaluator inputs
 
 [Story](../../evaluations-and-failure-prevention/stories/AC-10-08.md) · [Scenarios](specs/native-evaluations/spec.md#requirement-ac-10-08-prepare-verified-evaluator-inputs) · After AC-10-02, AC-10-03, AC-10-04, AC-10-05, AC-10-06
 
-- [ ] 8.1 Prepare a separately versioned data package for redistributable fixtures and an approved evaluator-only input location for protected checks. Pin both sets of inputs to the release by digest. Resolve private assets only from authorized external storage.
-- [ ] 8.2 Rehearse offline grading on a clean machine with the executable and verified inputs. Try a mismatched manifest and a stub client attempting to see the evaluator directory. Inspect every published package for answers and private data.
+- [ ] 8.1 Prepare a separately versioned data package for redistributable fixtures and an approved evaluator-only input location for protected checks. Pin both sets of inputs to the release by digest. Resolve private assets only from authorized external storage. Classify the expected values in `evals/role_cases.json`, `evals/judge_cases.json` and the existing workflow cases as public evaluator data.
+- [ ] 8.2 Rehearse offline grading on a clean machine with the executable and verified inputs. Try a mismatched manifest and a stub client attempting to see the evaluator directory. Inspect every published package for protected benchmark answers and private data, and every client workspace for any expected value.

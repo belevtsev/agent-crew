@@ -8,7 +8,7 @@ Keep release checks deterministic, block confirmed Critical defects and introduc
 
 ### Requirement: AC-15-01 Add deterministic offline validation
 
-Release validation SHALL retain all established prerequisites and run deterministic evaluation and learning controls without model calls or a required live report.
+Release validation SHALL retain all established prerequisites and run deterministic evaluation and learning controls without model calls or a required live report. Every release SHALL require a successful full Validate run on its commit, including the webkit job and the integrated plugin build checks, whether or not it includes the integrated ZIP.
 
 #### Scenario: No live data
 
@@ -27,8 +27,13 @@ Release validation SHALL retain all established prerequisites and run determinis
 
 #### Scenario: Independent story scheduling
 
-- **WHEN** the integrated Mac change and office source are unavailable while the 15 core changes are scheduled
-- **THEN** all 97 core stories remain reachable including AC-12-03, AC-12-06, AC-12-07 and every C13 through C15 story, with no substitute qualification or completion credit for AC-12-08
+- **WHEN** the integrated Mac change and office source are unavailable while the other changes are scheduled
+- **THEN** every story outside the optional Mac change stays reachable, with no substitute qualification or completion credit for AC-12-08
+
+#### Scenario: Validate job fails on a core release
+
+- **WHEN** a release that excludes the integrated plugin has a failed webkit job or integrated plugin build check on its commit
+- **THEN** the release is blocked, because the exclusion covers only the integrated ZIP, its qualification and its readback
 
 ### Requirement: AC-15-02 Block confirmed Critical defects
 
@@ -86,7 +91,7 @@ A confirmed Critical defect SHALL immediately block its candidate. Before every 
 
 ### Requirement: AC-15-03 Calibrate risk-based numerical gates
 
-Numerical gates SHALL stay advisory until calibrated and approved before an independent measurement. Quality and repeatability SHALL take priority for Complex and Critical work.
+Numerical gates SHALL stay advisory until calibrated and approved before an independent measurement. Quality and repeatability SHALL take priority for Complex and Critical work. An enforced limit SHALL apply only to a candidate that has a current measurement.
 
 #### Scenario: Routine optimization
 
@@ -102,6 +107,11 @@ Numerical gates SHALL stay advisory until calibrated and approved before an inde
 
 - **WHEN** a versioned rule and enough unseen families were fixed in advance
 - **THEN** the approved policy may enforce that specific measured limit while other metrics remain advisory
+
+#### Scenario: Candidate without a current measurement
+
+- **WHEN** a limit is enforced and the candidate has no current measurement
+- **THEN** the limit stays advisory for that candidate, the report says “not measured” and validation proceeds without a live report as AC-15-01 requires
 
 ### Requirement: AC-15-04 Publish the operator migration guide
 

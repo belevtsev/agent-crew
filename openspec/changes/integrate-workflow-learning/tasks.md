@@ -8,8 +8,8 @@
 
 [Story](../../evaluations-and-failure-prevention/stories/AC-13-01.md) · [Scenarios](specs/workflow-learning/spec.md#requirement-ac-13-01-check-project-and-helper-availability) · No earlier story in this change
 
-- [ ] 1.1 Verify the ordinary CLI independently of office availability, including the separately configured lightweight Claude path. Enforce current project consent and task permissions. Prevent the coordinator from enabling a project, broadening roots or authorizing its own reviews.
-- [ ] 1.2 Use the ordinary C12 distributions while AC-12-08 is pending. Exercise disabled, unavailable, untrusted, read-only and explicitly enabled sessions on both clients. Confirm zero learning activity before enrollment, no automatic downloads and no implicit access after revocation.
+- [ ] 1.1 Verify the ordinary CLI independently of office availability, including the Claude CLI-only setup. Resolve a separately installed helper from the receipt, never from PATH alone. Enforce current project consent and task permissions. Prevent the coordinator from enabling a project, broadening roots or authorizing its own reviews.
+- [ ] 1.2 Use the ordinary C12 distributions while AC-12-08 is pending. Exercise disabled, unavailable, untrusted, read-only and explicitly enabled sessions on both clients. Confirm zero learning activity before enrollment, no automatic downloads and no implicit access after revocation. Cover a read-only request that does not mention lookup and one that forbids it.
 
 ## 2. AC-13-02 Retrieve at intake by risk
 
@@ -57,5 +57,5 @@
 
 [Story](../../evaluations-and-failure-prevention/stories/AC-13-08.md) · [Scenarios](specs/workflow-learning/spec.md#requirement-ac-13-08-propose-a-regression-test-for-a-verified-correction) · After AC-13-05, AC-13-07
 
-- [ ] 8.1 Offer a scoped proposal only for an eligible, verified repair. Describe the failing candidate, passing successor, minimal permitted reproducer, expected result, unaffected control and proposed test location. Deduplicate by failure and check identity. Keep protected material private.
-- [ ] 8.2 Use a recorded failure and repair, then try an existing test, missing evidence, a protected-only input, a read-only task and disabled learning. Confirm the proposal creates no file, ticket, commit, publication or new model call.
+- [ ] 8.1 Offer a scoped proposal only for an eligible, verified repair. Describe the failing candidate, passing successor, minimal permitted reproducer, expected result, unaffected control and proposed test location. Deduplicate by failure and check identity. Keep protected material private. Keep the proposal in the private project store with its expiry and let the owner close it from the review queue.
+- [ ] 8.2 Use a recorded failure and repair, then try an existing test, missing evidence, a protected-only input, a read-only task and disabled learning. Confirm the proposal creates no file in the checkout, ticket, commit, publication or new model call. Expire it, close it and delete its incident and project, and confirm that it no longer blocks a new proposal.

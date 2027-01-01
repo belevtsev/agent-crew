@@ -74,7 +74,7 @@ Any Critical use SHALL require explicit human approval of the lesson and scope, 
 
 ### Requirement: AC-07-05 Share a reviewed general example
 
-Only a separately human-approved generalized lesson and synthetic example SHALL cross project boundaries. Sharing SHALL grant no source access or publication authority.
+Only a separately human-approved generalized lesson and synthetic example SHALL cross project boundaries. Sharing SHALL grant no source access or publication authority. The owner SHALL have a command that shows the exact version and audience and records the approval.
 
 #### Scenario: Approved generalization
 
@@ -117,7 +117,7 @@ Lookup SHALL return only current, authorized, applicable advice within a bounded
 
 ### Requirement: AC-07-07 Withdraw or supersede advice
 
-Rejected, expired, revoked, stale or superseded advice SHALL be withheld even after selection. A harmful-source withdrawal SHALL also block all affected derivatives and pending deliveries. Revalidation SHALL require current evidence and fresh decisions for each intended use.
+Rejected, expired, revoked, stale or superseded advice SHALL be withheld even after selection. A harmful-source withdrawal SHALL also block all affected derivatives and pending deliveries. Revalidation SHALL require current evidence and fresh decisions for each intended use. The owner SHALL have a command that withdraws a local lesson or a shared version at once.
 
 #### Scenario: Withdrawal during handoff
 

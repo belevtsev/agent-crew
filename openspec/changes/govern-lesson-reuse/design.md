@@ -12,7 +12,7 @@ Limit task guidance to applicable, independently reviewed lessons and separately
 
 ## Decisions
 
-Bind each decision to an actor, trusted assignment, lesson revision, evidence and intended use. Require distinct roles for Complex lessons and owner-controlled decisions for Critical use and sharing.
+Bind each decision to an actor, trusted assignment, lesson revision, evidence and intended use. Require distinct roles for Complex lessons and owner-controlled decisions for Critical use and sharing. An agent running as the same operating system user is outside the protection boundary of these confirmations. The helper rejects role claims and noninteractive calls, and cannot detect an agent that drives the owner’s terminal or edits the records. The owner shares and withdraws with `agent-crew learn share` and `agent-crew learn withdraw`. Both show the exact version and ask for confirmation.
 
 Filter eligibility in SQLite before deterministic term matching in Go. Return bounded conditions and checks. A shared copy contains only approved material and has a separate version and audience.
 

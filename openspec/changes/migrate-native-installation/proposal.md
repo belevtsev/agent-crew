@@ -24,7 +24,7 @@ Custom settings merges currently require Python. Updating a shared executable ca
 
 ## Impact
 
-Use `installer/install.sh.in`, `installer/merge_settings.py` and `docs/install.md` as compatibility references. Preserve earlier receipts and existing client choices.
+Use `installer/install.sh.in`, `installer/merge_settings.py` and `docs/install.md` as compatibility references. Preserve the immediate pinned predecessor’s receipts and existing client choices.
 
 Milestone 4 · Depends on [C01](../add-outcome-scoring/proposal.md) · Proposed lead `coder_pro` · Review level Critical
 

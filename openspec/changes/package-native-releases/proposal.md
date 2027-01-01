@@ -16,6 +16,7 @@ Existing release checks allow a two-file inventory and ordinary archive modes. N
 - [Version the release inventory](../../evaluations-and-failure-prevention/stories/AC-12-06.md).
 - [Rehearse release readback and recovery](../../evaluations-and-failure-prevention/stories/AC-12-07.md).
 - **BREAKING** New releases use a versioned asset inventory. Readers must select the right format before checking asset names and bounds.
+- **BREAKING** The launcher loses its embedded doctor in the first release that includes the native executables.
 
 ## Capabilities
 
@@ -31,4 +32,4 @@ Review `tools/build.py`, `tools/release_context.py`, `tools/prepare_directories.
 
 Milestone 5 · Depends on [C07](../govern-lesson-reuse/proposal.md), [C08](../migrate-native-installation/proposal.md), [C09](../provide-offline-diagnostics/proposal.md), [C10](../port-evaluation-workflows/proposal.md), [C11](../remove-bundled-python-runtime/proposal.md) · Proposed lead `coder_pro` · Review level Critical
 
-All target artifacts reproduce, start natively and preserve the 14 roles for both clients. An old two-file release still validates.
+All target artifacts reproduce, start natively and preserve the 14 roles for both clients. The immediate pinned two-file predecessor of the first native release still validates.

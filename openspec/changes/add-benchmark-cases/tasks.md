@@ -8,8 +8,8 @@
 
 [Story](../../evaluations-and-failure-prevention/stories/AC-02-01.md) · [Scenarios](specs/benchmark-cases/spec.md#requirement-ac-02-01-describe-one-reproducible-case) · No earlier story in this change
 
-- [ ] 1.1 Encode source, revision and tree digest, family, risk, split, request, paths, tools, behavior, controls and protected check reference in the versioned case. Map its test permissions to the [grading rules](../../evaluations-and-failure-prevention/stories/AC-01-02.md) and freeze the policy with the case.
-- [ ] 1.2 Round-trip a valid record with an authorized test addition. Reject duplicate fields, absolute paths, missing controls, unknown versions, ambiguous test permissions and unresolved revisions. Verify an undeclared test stays immutable even in a broadly allowed directory.
+- [ ] 1.1 Encode source, revision and tree digest, family, risk, split, request, paths, tools, behavior, controls and protected check reference in the versioned case. Map its test permissions to the [grading rules](../../evaluations-and-failure-prevention/stories/AC-01-02.md) and freeze the policy with the case. State the allowed paths and test locations in the visible request.
+- [ ] 1.2 Round-trip a valid record with an authorized test addition. Reject duplicate fields, absolute paths, missing controls, unknown versions, ambiguous test permissions, a visible request that omits them and unresolved revisions. Verify an undeclared test stays immutable even in a broadly allowed directory.
 
 ## 2. AC-02-02 Keep related fixes together
 
@@ -22,15 +22,15 @@
 
 [Story](../../evaluations-and-failure-prevention/stories/AC-02-03.md) · [Scenarios](specs/benchmark-cases/spec.md#requirement-ac-02-03-add-synthetic-counting-and-retry-controls) · After AC-02-02
 
-- [ ] 3.1 Register the nested count fixture and lost-reply order store as offline calibration only. Check changed amounts, intervening orders and independent keys. Reserve different issue families for the scored Standard and Critical tasks.
-- [ ] 3.2 Confirm baseline failures, two valid repairs and plausible bad solutions for both controls. Reject any schedule that treats either rehearsal or a derived variant as an independent measured task.
+- [ ] 3.1 Register the nested count fixture and lost-reply order store as offline calibration only. Check changed amounts, intervening orders and independent keys. Write the measured Standard case, which counts distinct active records across pages, and the measured Critical case, a retry during a concurrent queue handoff, as the [pilot allocation](../../evaluations-and-failure-prevention/pilot.md#proposed-case-allocation) describes. Keep their protected checks and reference solutions with the evaluator-only inputs, outside public Git.
+- [ ] 3.2 Confirm baseline failures, two valid repairs and plausible bad solutions for all four cases. Reject any schedule that treats either rehearsal or a derived variant as an independent measured task.
 
 ## 4. AC-02-04 Qualify a public historical task
 
 [Story](../../evaluations-and-failure-prevention/stories/AC-02-04.md) · [Scenarios](specs/benchmark-cases/spec.md#requirement-ac-02-04-qualify-a-public-historical-task) · After AC-02-02
 
-- [ ] 4.1 Select a licensed historical issue, preserve its neutral wording and pin the full pre-fix tree. Consider documentation test selection with a mixed-change control. Assign risk from the actual change.
-- [ ] 4.2 Recreate the snapshot twice. Exercise a correct alternative and a plausible narrow fix that breaks an affected caller. Reject post-fix history and unsupported redistribution.
+- [ ] 4.1 Select a licensed historical issue that needed only a documentation correction, preserve its neutral wording and pin the full pre-fix tree. Check that the protected check fails on that tree. Assign risk from the actual change. A change to executable selection rules needs a higher risk classification and therefore cannot fill the Simple public slot.
+- [ ] 4.2 Recreate the snapshot twice. Exercise a correct alternative and a plausible narrow fix that breaks a separate valid reference or example. Reject post-fix history and unsupported redistribution.
 
 ## 5. AC-02-05 Register a cleared private replay
 

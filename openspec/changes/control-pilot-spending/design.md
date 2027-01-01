@@ -12,7 +12,11 @@ Give operators a durable count of every started session and a reconciled per-cli
 
 ## Decisions
 
-Use a dedicated SQLite ledger keyed by pilot, schedule version, slot and launch ID. For pilot starts, check a current readiness decision and separate stage approval against that identity. C04 exercises this contract with simulated decisions. Real pilot dispatch stays closed until [AC-14-07](../../evaluations-and-failure-prevention/stories/AC-14-07.md) supplies the evidence. Reserve under a short transaction before spawning. Reconcile ambiguous dispatches explicitly.
+Use a dedicated SQLite ledger keyed by pilot, schedule version, slot and launch ID. For pilot starts, check a current readiness decision and separate stage approval against that identity. C04 exercises this contract with simulated decisions. Real pilot dispatch stays closed until [AC-14-07](../../evaluations-and-failure-prevention/stories/AC-14-07.md) supplies the evidence. Reserve under a short transaction before spawning. Reconcile ambiguous dispatches explicitly. If a cost cannot be recovered, keep it unknown and end the pilot with a partial report.
+
+Keep the ledger, its backups, sidecar files and folders owner-only, with the same owner, mode and symbolic link checks as the [lesson store](../store-project-lessons/design.md#decisions). A failed check stops dispatch.
+
+Stage approval is an owner confirmation. An agent running as the same operating system user is outside its protection boundary.
 
 Use exact arithmetic, a pinned price table and monotonic elapsed time. Keep Codex credits separate from estimated Claude API dollars. Treat provider enforcement separately from local launch controls.
 

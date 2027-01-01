@@ -8,11 +8,11 @@ Help participating Codex and Claude Code sessions recognize a previous mistake, 
 
 ### Requirement: AC-13-01 Check project and helper availability
 
-The coordinator SHALL check explicit project enrollment and current task permissions before using learning operations. Disabled or unavailable learning SHALL leave ordinary work usable. A trusted helper alone SHALL NOT authorize learning.
+The coordinator SHALL check explicit project enrollment and current task permissions before using learning operations. Disabled or unavailable learning SHALL leave ordinary work usable. A trusted helper alone SHALL NOT authorize learning. In an enabled project a read-only request SHALL still allow the read-only lookup unless the user forbids it, and SHALL make no learning writes. A separately installed helper SHALL be trusted only when the client’s current Agent Crew receipt records it and its path, version and digest still match.
 
 #### Scenario: Enabled lightweight setup
 
-- **WHEN** a user configured a trusted local CLI and enabled the verified project
+- **WHEN** a user installed the CLI with the Claude CLI-only setup and enabled the verified project
 - **THEN** the lightweight Claude coordinator can use permitted learning operations without bundled code
 
 #### Scenario: Missing or changed helper
@@ -22,8 +22,8 @@ The coordinator SHALL check explicit project enrollment and current task permiss
 
 #### Scenario: Read-only task
 
-- **WHEN** the user restricts the request to inspection
-- **THEN** the assistant makes no learning writes and only performs lookup if the request permits it
+- **WHEN** the user restricts a request in an enabled project to inspection and does not mention lookup
+- **THEN** the coordinator runs the read-only lookup and makes no learning writes, and if the user forbids lookup it runs none
 
 #### Scenario: Ordinary work while disabled
 
@@ -161,7 +161,7 @@ Retrieved guidance SHALL remain advisory and cannot grant permissions, override 
 
 ### Requirement: AC-13-08 Propose a regression test for a verified correction
 
-For an enabled project, a verified correction MAY yield a regression test proposal. The proposal SHALL demonstrate the prior failure, repaired behavior and unaffected control using permitted evidence. It SHALL confer no authority to edit, execute, publish or approve a change.
+For an enabled project, a verified correction MAY yield a regression test proposal. The proposal SHALL demonstrate the prior failure, repaired behavior and unaffected control using permitted evidence. It SHALL confer no authority to edit, execute, publish or approve a change. An open proposal SHALL be kept as a private learning record in the project’s store, never in the checkout. It SHALL expire 30 days after creation, or earlier when its incident expires or is deleted. The owner SHALL be able to close it from the private review queue, and project deletion SHALL remove it.
 
 #### Scenario: Reproducible correction
 
@@ -182,3 +182,8 @@ For an enabled project, a verified correction MAY yield a regression test propos
 
 - **WHEN** a proposal exists but the request permits review only
 - **THEN** the checkout and external services remain unchanged and any future implementation requires separate authorization, verification and review
+
+#### Scenario: Proposal lifetime
+
+- **WHEN** a proposal reaches 30 days, its incident expires or is deleted, the owner closes it or the project’s learning data is deleted
+- **THEN** it is no longer shown or counted as existing protection, and its reproducer is removed under the same cleanup rules as an expired draft, or at once when the owner closes it or deletes the data

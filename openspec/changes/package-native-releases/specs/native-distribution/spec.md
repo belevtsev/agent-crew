@@ -27,7 +27,7 @@ The production installation payload SHALL contain complete versioned client data
 
 ### Requirement: AC-12-02 Build and measure four native targets
 
-Support claims SHALL require a reproducible executable and successful native smoke evidence for each advertised operating system and architecture.
+Support claims SHALL require a reproducible executable and successful native smoke evidence for each advertised operating system and architecture. Native checks on darwin SHALL include a copy with the quarantine attribute of a browser download.
 
 #### Scenario: Verified target
 
@@ -44,9 +44,14 @@ Support claims SHALL require a reproducible executable and successful native smo
 - **WHEN** a target binary runs from a clean directory without a source checkout, external archive or network
 - **THEN** its embedded inventory, actual preview and doctor expectations match the approved production payload for both clients and profiles
 
+#### Scenario: Quarantined executable
+
+- **WHEN** a darwin executable carries the `com.apple.quarantine` attribute on a Mac that enforces it
+- **THEN** the evidence records whether macOS blocks it, and it starts after the documented step of checking its digest and removing the attribute from that file
+
 ### Requirement: AC-12-03 Verify platform selection and downloads
 
-The launcher SHALL verify the exact release and platform before execution and restrict downloads to authorized online installation or update operations.
+The launcher SHALL verify the exact release and platform before execution and restrict downloads to authorized online installation or update operations. The launcher SHALL lose its embedded doctor only in a release whose inventory includes the native executable for every supported platform.
 
 #### Scenario: Online update
 
@@ -63,9 +68,14 @@ The launcher SHALL verify the exact release and platform before execution and re
 - **WHEN** rollback or offline use is requested without a compatible local executable
 - **THEN** the launcher reports what is missing without a network request
 
+#### Scenario: Embedded doctor retired too early
+
+- **WHEN** a launcher without the embedded doctor is staged with an inventory that lacks a native executable for a supported platform
+- **THEN** release preflight refuses the candidate
+
 ### Requirement: AC-12-04 Verify Claude specialist delivery
 
-Standalone, ordinary full and lightweight Claude distributions SHALL retain all 14 specialist definitions. The lightweight directory SHALL contain instructions only and may use a separately verified local CLI when configured.
+Standalone, ordinary full and lightweight Claude distributions SHALL retain all 14 specialist definitions. The lightweight directory SHALL contain instructions only and may use the CLI installed by the Claude CLI-only setup.
 
 #### Scenario: Complete Claude roster
 
@@ -115,10 +125,10 @@ Codex standalone and ordinary full platform packages SHALL pair the matching nat
 
 Each native candidate SHALL explicitly declare whether it includes the integrated Mac plugin before staging. The exact inventory SHALL be bound to that reviewed choice. Core releases SHALL proceed without AC-12-08. A release declaring the plugin SHALL require its verified archive and native evidence. Each predecessor SHALL be checked against its own original inventory.
 
-#### Scenario: Legacy release
+#### Scenario: Pinned two-file predecessor
 
-- **WHEN** the validated release uses the historical two-asset format
-- **THEN** only the original installer and matching archive are accepted under their original checks
+- **WHEN** the first native release validates its immediate pinned predecessor in the two-asset format
+- **THEN** only that release’s original installer and matching archive are accepted under their original checks, and any other two-file release is refused
 
 #### Scenario: New release
 
@@ -152,7 +162,7 @@ Each native candidate SHALL explicitly declare whether it includes the integrate
 
 #### Scenario: Core inventory without the integrated plugin
 
-- **WHEN** the approved native release excludes the integrated plugin and its office components or native qualification are unavailable
+- **WHEN** the approved native release excludes the integrated plugin and its native qualification is unavailable
 - **THEN** the core inventory is valid with all required ordinary artifacts including standalone macOS builds, without the integrated ZIP or any claim of integrated support
 
 #### Scenario: Unexpected integrated asset
@@ -172,7 +182,7 @@ Each native candidate SHALL explicitly declare whether it includes the integrate
 
 ### Requirement: AC-12-07 Rehearse release readback and recovery
 
-Staged readback SHALL verify every declared channel. The core rehearsal SHALL be complete without an integrated archive, office components or AC-12-08 evidence. Including the integrated Mac plugin SHALL additionally require the matching ZIP, native qualification and successful integrated readback. Rehearsal SHALL confer no publication authority.
+Staged readback SHALL verify every declared channel. The core rehearsal SHALL be complete without an integrated archive, integrated qualification or AC-12-08 evidence. Including the integrated Mac plugin SHALL additionally require the matching ZIP, native qualification and successful integrated readback. Rehearsal SHALL confer no publication authority.
 
 #### Scenario: Verified mirror
 

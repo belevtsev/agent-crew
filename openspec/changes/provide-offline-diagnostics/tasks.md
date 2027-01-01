@@ -29,5 +29,5 @@
 
 [Story](../../evaluations-and-failure-prevention/stories/AC-09-04.md) · [Scenarios](specs/offline-diagnostics/spec.md#requirement-ac-09-04-handle-the-shell-launcher-without-downloads) · After AC-09-01
 
-- [ ] 4.1 Dispatch diagnostic operations before any download path. Verify and use a compatible local executable or explain which native file to obtain. Cover saved and inline shell forms.
-- [ ] 4.2 Run both forms with a verified, missing and mismatched executable and a download trap. Assert the launcher propagates the native exit code or gives a local remedy.
+- [ ] 4.1 Dispatch diagnostic operations before any download path. Verify and use a compatible local executable. Without one, run the embedded doctor, which stays until [AC-12-03](../../evaluations-and-failure-prevention/stories/AC-12-03.md) removes it. Prepare the message that names the native file to obtain and check it only on a fixture launcher without the embedded doctor. Cover saved and inline shell forms.
+- [ ] 4.2 Run both forms of the current launcher and of the fixture launcher with a verified, missing and mismatched executable and a download trap. Assert that each propagates the native exit code, or otherwise returns the embedded findings or the local remedy.

@@ -15,8 +15,8 @@
 
 [Story](../../evaluations-and-failure-prevention/stories/AC-06-02.md) · [Scenarios](specs/project-lesson-storage/spec.md#requirement-ac-06-02-isolate-and-migrate-local-state) · After AC-06-01
 
-- [ ] 2.1 Migrate per-project data transactionally and keep a protected backup outside installer, office and spending state. Keep the latest consent and decision revisions independent of the restored copy. Reconcile recovery against current authority before exposing the store. Exercise these storage rules with fixture decisions in C06.
-- [ ] 2.2 Simulate interrupted migration and restore, low storage, newer schema and restoration of an older approved copy after a consent or decision change. Test missing current authority, expired data and a fresh valid recovery. Verify unrelated databases stay unchanged.
+- [ ] 2.1 Migrate per-project data transactionally and keep a protected backup outside installer, office and spending state. Keep the store, backups, sidecar files and folders owner-only. Keep the latest consent and decision revisions independent of the restored copy. Reconcile recovery against current authority before exposing the store. Exercise these storage rules with fixture decisions in C06.
+- [ ] 2.2 Simulate interrupted migration and restore, low storage, a permissive umask, wrong owner, looser mode, symbolic links, newer schema and restoration of an older approved copy after a consent or decision change. Test missing current authority, expired data and a fresh valid recovery. Verify unrelated databases stay unchanged.
 
 ## 3. AC-06-03 Make lookup genuinely read-only
 
@@ -43,12 +43,12 @@
 
 [Story](../../evaluations-and-failure-prevention/stories/AC-06-06.md) · [Scenarios](specs/project-lesson-storage/spec.md#requirement-ac-06-06-disable-and-delete-independently) · After AC-06-03, AC-06-05
 
-- [ ] 6.1 Keep owner controls available while disabled. Invalidate pending operations when consent changes. Recheck project identity and current consent before reading advice, delivering text or committing learning data. Delete the selected private library, queued records, caches and managed backups on separate confirmation.
-- [ ] 6.2 Disable between selection and delivery and during a write. Re-enable explicitly and replay an older request. Delete one project and verify isolation of another project, separately approved shared versions, pilot receipts, installation state and office records.
+- [ ] 6.1 Keep owner controls available while disabled. Invalidate pending operations when consent changes. Recheck project identity and current consent before reading advice, delivering text or committing learning data. Delete the selected private library, queued records, caches and managed backups on separate confirmation. Say in the disable message that expired drafts are blocked but stay on disk until cleanup or deletion.
+- [ ] 6.2 Check the disable message. Disable between selection and delivery and during a write. Re-enable explicitly and replay an older request. Delete one project and verify isolation of another project, separately approved shared versions, pilot receipts, installation state and office records.
 
 ## 7. AC-06-07 Confirm project learning before first use
 
 [Story](../../evaluations-and-failure-prevention/stories/AC-06-07.md) · [Scenarios](specs/project-lesson-storage/spec.md#requirement-ac-06-07-confirm-project-learning-before-first-use) · After AC-06-06
 
-- [ ] 7.1 Expose a separate owner action that previews the verified identity, roots, participating clients, stored fields and location, retention, automatic capture and lookup, possible prompt exposure, sharing safeguards and removal controls. Commit only an explicit confirmation of that exact scope.
-- [ ] 7.2 Rehearse acceptance, decline, cancellation, noninteractive use without consent, changed roots during confirmation and re-enrollment. Check both clients, a second project and all state paths for unintended effects.
+- [ ] 7.1 Expose a separate owner action that previews the verified identity, roots, participating clients, stored fields and location, retention, automatic capture and lookup, that expired drafts are blocked but stay on disk until cleanup or deletion, that a same-user agent is outside the confirmation’s protection, possible prompt exposure, sharing safeguards and removal controls. Commit only an explicit confirmation of that exact scope.
+- [ ] 7.2 Rehearse acceptance, decline, cancellation, noninteractive use without consent, an agent command with piped input or a confirmation flag, changed roots during confirmation and re-enrollment. Check both clients, a second project and all state paths for unintended effects.

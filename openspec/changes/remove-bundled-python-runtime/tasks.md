@@ -15,12 +15,12 @@
 
 [Story](../../evaluations-and-failure-prevention/stories/AC-11-02.md) · [Scenarios](specs/bundled-runtime/spec.md#requirement-ac-11-02-preserve-c-and-c-extraction) · After AC-11-01
 
-- [ ] 2.1 Evaluate a reviewed upstream change or compatible native adapter for the shared extraction path. Preserve compilation database handling, symbol and dependency output and explicit error reporting.
-- [ ] 2.2 Compare representative C and C++ fixtures with expected symbols and edges. Remove a compilation input and use a failing interpreter stub to detect hidden fallback.
+- [ ] 2.1 Evaluate a reviewed upstream change or compatible native adapter for the shared extraction path. Preserve compilation database handling, symbol and dependency output and explicit error reporting. Replace the archive together with its digest in `tools/build.py`, `bin/archify.mjs` and `UPSTREAM.md`, the reviewed source revision and the notices its new contents need.
+- [ ] 2.2 Compare representative C and C++ fixtures with expected symbols and edges. Remove a compilation input and use a failing interpreter stub to detect hidden fallback. Repeat the comparison on the built package.
 
 ## 3. AC-11-03 Verify rendering and provenance
 
 [Story](../../evaluations-and-failure-prevention/stories/AC-11-03.md) · [Scenarios](specs/bundled-runtime/spec.md#requirement-ac-11-03-verify-rendering-and-provenance) · After AC-11-02
 
-- [ ] 3.1 Update the reviewed source revision, archive and launcher digests, notices and licenses. Preserve SVG and HTML rendering, routing and Git helpers and the instructions-only Claude fallback.
+- [ ] 3.1 Check the recorded source revision, digests, notices and licenses against the archive from AC-11-02. Preserve SVG and HTML rendering, routing and Git helpers and the instructions-only Claude fallback.
 - [ ] 3.2 Run extraction and both renders with no Python and with interpreter traps. Inspect output, confirm the launcher rejects altered bytes and verify no binary enters the lightweight build.

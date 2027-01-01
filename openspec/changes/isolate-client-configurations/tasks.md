@@ -15,7 +15,7 @@
 
 [Story](../../evaluations-and-failure-prevention/stories/AC-03-02.md) · [Scenarios](specs/client-isolation/spec.md#requirement-ac-03-02-select-stock-and-pinned-packages) · After AC-03-01
 
-- [ ] 2.1 Resolve immutable package, catalog and activation identities for each version. Give stock ordinary client abilities with Crew discovery disabled. Preserve balanced and premium as a separate comparison.
+- [ ] 2.1 Resolve immutable package, catalog and activation identities for each version. Give stock ordinary client abilities with Crew discovery disabled, except the web tools and network access that AC-03-05 disables for every configuration. Preserve balanced and premium as a separate comparison.
 - [ ] 2.2 Replay a valid three-way setup and cases with a swapped archive, inherited Crew role or unknown historical entry point. Assert zero historical builder calls.
 
 ## 3. AC-03-03 Read Codex session evidence
@@ -36,8 +36,8 @@
 
 [Story](../../evaluations-and-failure-prevention/stories/AC-03-05.md) · [Scenarios](specs/client-isolation/spec.md#requirement-ac-03-05-verify-matched-inputs-before-pairing) · After AC-03-03, AC-03-04
 
-- [ ] 5.1 Compare prompt bytes, allowed tools, permissions, baseline, client version, model and effort within each client. Record setup-specific activation and delegated roles separately. In the later retrieval experiment, permit only the [declared difference between conditions](../../evaluations-and-failure-prevention/stories/AC-14-02.md).
-- [ ] 5.2 Replay all six configurations with matching inputs. Change one effective setting after preflight and demonstrate that its pair is held without affecting the other client.
+- [ ] 5.1 Compare prompt bytes, allowed tools, permissions, network policy, baseline, client version, model and effort within each client. Record setup-specific activation and delegated roles separately. In the later retrieval experiment, permit only the [declared difference between conditions](../../evaluations-and-failure-prevention/stories/AC-14-02.md).
+- [ ] 5.2 Replay all six configurations with matching inputs. Change one effective setting after preflight and demonstrate that its pair is held without affecting the other client. Replay a web search and a command that fetches a published fix, and confirm that both attempts are incomplete.
 
 ## 6. AC-03-06 Enforce the private execution boundary
 

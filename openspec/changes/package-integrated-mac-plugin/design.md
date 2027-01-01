@@ -4,7 +4,7 @@
 
 ## Context
 
-This change is required only for a native release whose reviewed scope includes the integrated Apple silicon Mac plugin. Ordinary releases do not need the office source, an office build or evidence specific to that archive.
+This change is required only for a native release whose reviewed scope includes the integrated Apple silicon Mac plugin. Every release still needs the full Validate run on its commit, including the webkit job and the integrated plugin build checks. Only the integrated ZIP, its qualification and its readback are conditional.
 
 ## Goals / Non-Goals
 
@@ -12,13 +12,13 @@ Qualify the integrated ZIP independently. Keep the normal macOS CLI, portable ma
 
 ## Decisions
 
-[AC-12-08](../../evaluations-and-failure-prevention/stories/AC-12-08.md) follows the standalone native build and ordinary client package checks. Verify the [integration contract](https://github.com/belevtsev/agent-crew/blob/8db22b1e13923ad57c7df786001a0ac4a8bf52e0/tests/test_integrated_plugins.py#L158-L201) against the intended implementation revision. The reference branch supplies the office components. They are a prerequisite for this archive and are outside the planning PR.
+[AC-12-08](../../evaluations-and-failure-prevention/stories/AC-12-08.md) follows the standalone native build and ordinary client package checks. Verify the [integration contract](https://github.com/belevtsev/agent-crew/blob/cc81f9767a45c0f4ff8867341b30617a932ab5ff/tests/test_integrated_plugins.py#L159-L220) against the intended implementation revision. Merged main supplies the office components. They are a prerequisite for this archive, and this plan does not deliver them.
 
 Stage `agent-crew-integrated-macos-arm64.zip` from reviewed release inputs. Within each plugin only `bin/agent-crew` and `bin/crew` have executable mode 0755. Keep ordinary assets at 0644. Pin each path, version and digest, including the viewer and hook configuration. Use relocatable plugin-root paths. Verify the CLI matches the standalone build, and route office hook and MCP traffic exclusively to the office helper. Preserve the ordinary package and lightweight Claude mode rules.
 
-Use the local staged archive and role assets for AC-12-08. Require native evidence for clean installations, relocation, controls, upgrade, interruption and rollback on Apple silicon without Python or a Go toolchain. AC-12-06 pins the completed artifact. AC-12-07 downloads it from the staged mirror and repeats the checks. Actual publication stays behind C15.
+Use the local staged archive and role assets for AC-12-08. Require native evidence for clean installations, relocation, controls, upgrade, interruption and rollback on Apple silicon without Python or a Go toolchain. Checks that turn on office recording need the [recording runner](../../evaluations-and-failure-prevention/delivery.md#verification), not `tools/disposable.sh`. Also check a quarantined copy, as the [C12 decisions](../package-native-releases/design.md#decisions) describe. AC-12-06 pins the completed artifact. AC-12-07 downloads it from the staged mirror and repeats the checks. Actual publication stays behind C15.
 
-For an upgrade or rollback, follow the [reference replacement procedure](https://github.com/belevtsev/agent-crew/blob/8db22b1e13923ad57c7df786001a0ac4a8bf52e0/docs/install.md#L239-L253). Verify the replacement first and retain the prior marketplace and role inputs. Explain that turning off recording deletes that client’s recordings and removes its scheduled cleanup job. Require a separate owner decision for each affected client. Refusal, silence or [unconfirmed cleanup](https://github.com/belevtsev/agent-crew/blob/8db22b1e13923ad57c7df786001a0ac4a8bf52e0/docs/visualizer.md#L51-L61) stops replacement. Keep the old plugin available for cleanup. Restore matching Codex roles before removing the current marketplace on rollback. Leave recording off and project learning consent unchanged.
+For an upgrade or rollback, follow the [reference replacement procedure](https://github.com/belevtsev/agent-crew/blob/cc81f9767a45c0f4ff8867341b30617a932ab5ff/docs/install.md#L239-L279). Verify the replacement first and retain the prior marketplace and role inputs. The owner may keep each affected client’s recordings or delete them. Keeping them is what happens without an answer. Replacement then proceeds, and recording either continues or stays paused until the owner chooses Resume. Explain that turning off recording deletes that client’s recordings and removes its scheduled cleanup job. Only when the owner chooses deletion, require confirmation for that client and verified cleanup before replacement. Pending or [unconfirmed cleanup](https://github.com/belevtsev/agent-crew/blob/cc81f9767a45c0f4ff8867341b30617a932ab5ff/docs/visualizer.md#L53-L62) stops that replacement. Keep the old plugin available for cleanup. Restore matching Codex roles before removing the current marketplace on rollback. Never turn on recording that was off or resume paused recording without the owner’s choice. Leave project learning consent unchanged.
 
 ## Risks / Trade-offs
 

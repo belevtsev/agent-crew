@@ -12,7 +12,7 @@ The standalone shell diagnostic currently embeds Python. A downloaded native exe
 - [Preserve profile findings and exit codes](../../evaluations-and-failure-prevention/stories/AC-09-02.md).
 - [Keep native MCP probes explicit](../../evaluations-and-failure-prevention/stories/AC-09-03.md).
 - [Handle the shell launcher without downloads](../../evaluations-and-failure-prevention/stories/AC-09-04.md).
-- **BREAKING** On a new machine, a saved or piped shell launcher needs a verified local executable for diagnosis. Download the matching binary first.
+- **BREAKING** From the first release that includes the native executables, a saved or piped shell launcher needs a verified local executable for diagnosis on a new machine. [AC-12-03](../../evaluations-and-failure-prevention/stories/AC-12-03.md) removes the embedded doctor in that release, not earlier.
 
 ## Capabilities
 
@@ -22,7 +22,7 @@ The standalone shell diagnostic currently embeds Python. A downloaded native exe
 
 ## Impact
 
-Match `docs/install.md`, `tests/test_doctor.py` and `tests/test_doctor_profiles.py`. The launcher alone loses its embedded diagnostic on a machine without a local executable.
+Match `docs/install.md`, `tests/test_doctor.py` and `tests/test_doctor_profiles.py`. The launcher keeps its embedded diagnostic until the first release that includes the native executables.
 
 Milestone 4 · Depends on [C08](../migrate-native-installation/proposal.md) · Proposed lead `coder_pro` · Review level Critical
 

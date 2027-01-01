@@ -22,7 +22,7 @@ Launch authority SHALL be tied to the approved pilot, schedule, clients, limits 
 
 ### Requirement: AC-04-02 Reserve the last slot once
 
-The runner SHALL reserve a unique launch and its allowance durably before dispatch and reject competing claims that exceed any approved limit.
+The runner SHALL reserve a unique launch and its allowance durably before dispatch and reject competing claims that exceed any approved limit. The spending ledger, its backups, sidecar files and their folders SHALL be owned by the operator’s account and accessible only to that account. A wrong owner, looser mode or symbolic link SHALL make the ledger unavailable, so no session starts.
 
 #### Scenario: Concurrent launch requests
 
@@ -39,9 +39,14 @@ The runner SHALL reserve a unique launch and its allowance durably before dispat
 - **WHEN** an approval or readiness assertion becomes invalid after reservation and before the client starts
 - **THEN** the worker cannot dispatch, records the hold and releases the reservation only on proof of non-launch
 
+#### Scenario: Ledger is not owner-only
+
+- **WHEN** the ledger, a backup, a sidecar file or its folder has another owner, grants group or other access or is a symbolic link
+- **THEN** no reservation is made, no client starts and the problem is reported without repairing it
+
 ### Requirement: AC-04-03 Reconcile interrupted attempts
 
-Every started attempt SHALL permanently consume its original slot. Ambiguous dispatch or cost SHALL suspend new starts until reconciled.
+Every started attempt SHALL permanently consume its original slot. Ambiguous dispatch or cost SHALL suspend new starts until reconciled. A cost that cannot be recovered SHALL stay unknown and end the pilot with a partial report. No estimate or budget limit SHALL replace it.
 
 #### Scenario: Timeout with a late receipt
 
@@ -58,6 +63,11 @@ Every started attempt SHALL permanently consume its original slot. Ambiguous dis
 - **WHEN** independent evidence shows the client never started
 - **THEN** the reservation can be released with an audit entry
 
+#### Scenario: Receipt never arrives
+
+- **WHEN** an attempt reaches its deadline, the client is stopped and the operator confirms that no final usage receipt can be recovered
+- **THEN** the attempt stays counted with its timeout and an unknown cost, no new session starts and the pilot ends with a partial report that names the gap
+
 ### Requirement: AC-04-04 Price observed Codex threads
 
 A Codex credit estimate SHALL include the root and every observed child exactly once and remain unknown for incomplete or inconsistent usage.
@@ -70,7 +80,7 @@ A Codex credit estimate SHALL include the root and every observed child exactly 
 #### Scenario: Incomplete thread evidence
 
 - **WHEN** one observed child is absent or a token count is inconsistent
-- **THEN** the cost is unknown and expansion pauses for reconciliation
+- **THEN** the cost is unknown and new starts pause until it is reconciled
 
 ### Requirement: AC-04-05 Price the Claude final receipt
 

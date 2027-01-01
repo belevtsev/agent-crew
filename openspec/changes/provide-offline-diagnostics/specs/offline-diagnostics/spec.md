@@ -70,7 +70,7 @@ Only an explicit MCP probe SHALL start selected clients for status. The probe SH
 
 ### Requirement: AC-09-04 Handle the shell launcher without downloads
 
-A diagnostic request through the shell launcher SHALL use only a verified local executable and never fetch a missing one.
+A diagnostic request through the shell launcher SHALL never fetch a missing executable. It SHALL run only a verified local executable or its own embedded doctor. Until a release includes the native executables, the launcher SHALL keep its embedded doctor and run it when no verified local executable is found.
 
 #### Scenario: Local binary present
 
@@ -79,5 +79,10 @@ A diagnostic request through the shell launcher SHALL use only a verified local 
 
 #### Scenario: Launcher only
 
-- **WHEN** a piped or saved launcher cannot find a verified executable
+- **WHEN** a piped or saved launcher from a release that includes the native executables cannot find a verified one
 - **THEN** it explains how to obtain the matching file and makes no network request
+
+#### Scenario: Launcher before native executables are published
+
+- **WHEN** no release includes the native executables yet and the launcher finds no verified local one
+- **THEN** it runs its embedded doctor offline as before and makes no network request

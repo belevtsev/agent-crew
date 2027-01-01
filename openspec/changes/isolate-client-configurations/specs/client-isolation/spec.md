@@ -69,7 +69,7 @@ The Claude Code adapter SHALL preserve observed settings, native agent identity 
 
 ### Requirement: AC-03-05 Verify matched inputs before pairing
 
-The runner SHALL reject mismatched or unverified common inputs from comparable results while preserving the original observations.
+The runner SHALL reject mismatched or unverified common inputs from comparable results while preserving the original observations. Every measured session SHALL run with web tools and network access from commands disabled equally in all configurations, leaving only the approved model destination. The frozen manifest SHALL record the network policy used for each measured session, including sessions on public cases. A client that cannot apply it SHALL NOT start a measured session.
 
 #### Scenario: Matched client setups
 
@@ -80,6 +80,11 @@ The runner SHALL reject mismatched or unverified common inputs from comparable r
 
 - **WHEN** the observed root model, effort or permissions differ from the frozen configuration
 - **THEN** the affected comparison is incomplete and the mismatch is reported
+
+#### Scenario: Network use during a measured run
+
+- **WHEN** a client uses a web tool or one of its commands reaches a host other than the approved model destination
+- **THEN** the attempt is incomplete in every comparison and the report names the network use
 
 ### Requirement: AC-03-06 Enforce the private execution boundary
 

@@ -4,11 +4,11 @@
 
 ## Context
 
-Match `docs/install.md`, `tests/test_doctor.py` and `tests/test_doctor_profiles.py`. The launcher alone loses its embedded diagnostic on a machine without a local executable.
+Match `docs/install.md`, `tests/test_doctor.py` and `tests/test_doctor_profiles.py`. The launcher keeps its embedded diagnostic until the first release that includes the native executables.
 
 ## Goals / Non-Goals
 
-Provide offline diagnosis from a single file and keep optional native MCP probes separate and bounded. Exclude profile repair, model turns, automatic downloads and claims about an active session.
+Provide offline diagnosis from a single file and keep optional native MCP probes separate and bounded. Exclude profile repair, model turns, automatic downloads and claims about an active session. The scope is Codex and Claude Code. Other clients need their own stories.
 
 ## Decisions
 
@@ -22,7 +22,7 @@ A probe may interact with user services. Require explicit selection, limit its d
 
 ## Migration Plan
 
-Compare the local scan with established fixture findings before replacing shell help. Treat a missing binary as an actionable local error and keep the direct executable usable.
+Compare the local scan with established fixture findings before [AC-12-03](../../evaluations-and-failure-prevention/stories/AC-12-03.md) removes the embedded doctor. Once it is removed, treat a missing binary as an actionable local error. Keep the direct executable usable throughout.
 
 ## Exit evidence
 

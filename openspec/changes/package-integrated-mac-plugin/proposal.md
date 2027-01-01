@@ -4,7 +4,7 @@
 
 ## Why
 
-This change is required only for a native release whose reviewed scope includes the integrated Apple silicon Mac plugin. An unavailable office build must leave ordinary Codex and Claude packages, standalone macOS binaries and project learning usable.
+This change is required only for a native release whose reviewed scope includes the integrated Apple silicon Mac plugin. A missing or unqualified integrated ZIP must leave ordinary Codex and Claude packages, standalone macOS binaries and project learning usable. Every release still needs the full Validate run on its commit, including the webkit job and the integrated plugin build checks. Only the integrated ZIP, its qualification and its readback are conditional.
 
 ## What Changes
 
