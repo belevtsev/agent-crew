@@ -30,7 +30,7 @@ If you use the Agent Crew plugin in Codex, use `--target claude` for a standalon
 curl -fsSL https://github.com/belevtsev/agent-crew/releases/latest/download/install.sh -o agent-crew-install.sh
 ```
 
-Run the installer to set up Codex and Claude Code with the balanced profile. Without `--target`, the installer selects only Codex and Claude Code, when it finds their executables. Name the other clients.
+Run the installer to set up Codex and Claude Code with the balanced profile. Without `--target`, the installer selects only Codex and Claude Code, when it finds their executables.
 
 ```sh
 sh agent-crew-install.sh --target both --balanced
@@ -70,7 +70,7 @@ The [published v2.3.0 installer and Codex marketplace](docs/install.md#published
 
 ## How the team works
 
-The main session coordinates work and reads evidence. It assigns edits, implementation checks, reviews and authorized delivery to native specialists with their own model, reasoning effort and permissions. Each file has one writer at a time. Up to six specialists can be open across the batch, subject to your client’s limit. [Native delegation](docs/workflows.md#native-delegation)
+The main session coordinates work and reads evidence. It assigns edits, implementation checks, reviews and authorized delivery to native specialists with their own permissions and, where the client supports it, their own model and reasoning effort. Cursor roles use the session's model. Each file has one writer at a time. Up to six specialists can be open across the batch, subject to your client’s limit. [Native delegation](docs/workflows.md#native-delegation)
 
 **Understand → Plan → Implement → Verify → Review → Deliver → Report**
 

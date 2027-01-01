@@ -10,7 +10,6 @@
     ["skipped", "Skipped"],
   ]);
   let identity;
-  let replay;
   let revision;
   let panel;
 
@@ -77,15 +76,14 @@
     return row;
   }
 
-  function render(plan, { visible, identity: session, replay: atReplay }) {
+  function render(plan, { visible, identity: session }) {
     root.hidden = !visible;
-    if (!visible || session !== identity || atReplay !== replay) {
+    if (session !== identity) {
       root.replaceChildren();
       panel = undefined;
       revision = undefined;
     }
     identity = session;
-    replay = atReplay;
     if (!visible) return;
 
     const nextRevision = valid(plan) ? plan.revision : 0;

@@ -34,7 +34,7 @@ If you ask for a pull request, the coordinator checks the actual push destinatio
 
 ## Native delegation
 
-The main conversation is the coordinator. In Codex it asks `spawn_agent` for a named role. In Claude Code it uses `Agent`. Each client runs the [installed role](roles.md) with its own permissions, model and reasoning setting. The coordinator supplies a [bounded handoff](../skills/agent-crew/references/assignments.md), waits for the actual result and decides whether the next step can start. The client manages scheduling and completion. One limit covers all stories, up to six open specialists or the client's lower limit.
+The main conversation is the coordinator. In Codex it asks `spawn_agent` for a named role. In Claude Code it uses `Agent`. Gemini CLI, Cursor and Antigravity use their own subagents. Each client runs the [installed role](roles.md) with its own permissions and, where the client supports it, its own model and reasoning setting. The coordinator supplies a [bounded handoff](../skills/agent-crew/references/assignments.md), waits for the actual result and decides whether the next step can start. The client manages scheduling and completion. One limit covers all stories, up to six open specialists or the client's lower limit.
 
 For a small internal count fix, `architect` writes a short plan, then `coder` makes the change and records red and green. A fresh verifier reruns the check. When the Standard criteria apply, that same verifier then reviews the diff. Both the passing rerun and an approval must refer to the same candidate. A material user-visible change adds a separate reviewer. A critical retry bug also needs the risk reviewer. [Review policy](../skills/agent-crew/references/review-policy.md)
 
@@ -61,7 +61,7 @@ The coordinator discovers applicable project guidelines before matching skills f
 
 ### How much help does this need?
 
-Start [Agent Crew](install.md#use-the-team-by-default) in either client and ask “Fix the item count in the local preview.” The coordinator chooses the [level](../skills/agent-crew/references/review-policy.md) from the actual work. You never need a level flag.
+Start [Agent Crew](install.md#use-the-team-by-default) in your client and ask “Fix the item count in the local preview.” The coordinator chooses the [level](../skills/agent-crew/references/review-policy.md) from the actual work. You never need a level flag.
 
 - **Simple** — If the help guide has a typo, `docs_writer` corrects it and checks the rendered text.
 - **Standard** — For a local counting bug, `architect` writes a short plan. `coder` then observes a failing example, fixes it and reruns the test. One fresh `verifier` independently reruns it, then checks the diff against empty groups and other callers. The report needs both the result and a reason to approve. This fix corrects a count the preview already showed, so one specialist covers both. A new filter has a material user-visible effect and gets a separate `reviewer` for the diff.

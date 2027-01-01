@@ -56,8 +56,8 @@ const reasonTexts = {
   install_unverified: "This plugin installation could not be checked, so recording is paused. Saved recordings are kept.",
   clock: "New sessions are not recorded because this Mac's clock moved back. Wait for the time to catch up, or turn recording off and on. Turning it off deletes saved recordings.",
   home_mismatch: "Recording needs your normal home folder. Start the client without changing HOME and try again.",
-  launch_agents_unsafe: "Other users can change your LaunchAgents folder. Fix its permissions and try again.",
-  state_dir_unsafe: "The recording folder is not private to your account. Fix its permissions and try again.",
+  launch_agents_unsafe: "Your LaunchAgents folder must belong to you and be writable only by you. Fix its owner or permissions and try again.",
+  state_dir_unsafe: "The recording folder or a folder above it is not private to your account. Fix its permissions and try again.",
   record_damaged: "The recording switch is damaged. Delete recordings to reset it. If that fails, see the visualizer guide.",
   job_unverified: "The hourly cleanup job could not be checked. Try again, or see the visualizer guide.",
   busy: "Another window is changing this setting. Try again.",
@@ -71,6 +71,9 @@ let pending;
 let officeStatus;
 let shownRecording;
 let settingsBusy = false;
+// The session whose slider is being dragged, and the latest event the slider was drawn for.
+let draggedSession = null;
+let timelineLatest = 0n;
 const transport = createTransport({ setOfficeStatus, showConnection, clearOffice });
 
 function text(node, value) {
@@ -308,15 +311,24 @@ async function refresh() {
   let readingView = false;
   try {
     const previous = state.session;
-    if (!state.sessionPageError || state.sessionPageRequest) {
-      const cursors = state.sessionPageRequest ?? state.sessionPageCursors;
-      const cursor = cursors.at(-1);
-      const page = await transport.sessions(controller.signal, cursor, previous?.id);
-      if (pending !== controller) return;
+    const request = state.sessionPageRequest;
+    const cursors = request ?? state.sessionPageCursors;
+    const cursor = cursors.at(-1);
+    let page = null;
+    try { page = await transport.sessions(controller.signal, cursor, previous?.id); }
+    catch (error) {
+      if (pending !== controller || error.code !== "sessions_unavailable") throw error;
+    }
+    if (pending !== controller) return;
+    state.sessionPageRequest = null;
+    if (!page) {
+      // The next poll reads the current page again, so this view goes on without the list.
+      state.sessionPageError = request ?? state.sessionPageError ?? cursors;
+    } else {
       state.sessionPageCursors = cursors;
       state.nextSessionCursor = page.nextCursor;
-      state.sessionPageRequest = null;
-      state.sessionPageError = null;
+      // Another page that failed keeps its notice and Retry.
+      if (request || state.sessionPageError === cursors) state.sessionPageError = null;
       state.sessions = page.sessions;
       state.session = previous
         ? page.sessions.find((session) => session.id === previous.id) ?? page.selectedSession ?? null
@@ -341,7 +353,7 @@ async function refresh() {
     if (!state.session) {
       resetSelection();
       followLatest();
-      if (state.sessionPageError) showConnection("Recorded sessions unavailable", "Retry the recording list to continue.");
+      if (!page && !state.sessions.length) showConnection("Recorded sessions unavailable", "Retry the recording list to continue.");
       else if (!state.sessions.length) showConnection("No recorded sessions",
         "Start a new Codex chat and run an Agent Crew skill within 10 minutes. Activity appears here automatically. If Codex requests hook approval, review the Agent Crew hooks in /hooks.", true);
       else if (previous) showConnection("Session unavailable", "The selected session is no longer available. Choose another recording.");
@@ -383,12 +395,7 @@ async function refresh() {
     if (pending !== controller || document.hidden) return;
     // The transport is already reading the status that explains these.
     if (["disabled", "paused", "unavailable"].includes(error.code)) return;
-    if (!readingView && error.code === "sessions_unavailable" && transport.available()) {
-      state.sessionPageError = state.sessionPageRequest ?? state.sessionPageCursors;
-      state.sessionPageRequest = null;
-      renderSelection();
-      if (!state.sessions.length && !state.session) showConnection("Recorded sessions unavailable", "Retry the recording list to continue.");
-    } else if (readingView && ["view_too_large", "view_unavailable"].includes(error.code)) {
+    if (readingView && ["view_too_large", "view_unavailable"].includes(error.code)) {
       resetSelection();
       state.viewError = error.code;
       state.replayOpen = true;
@@ -506,8 +513,11 @@ function renderPlayback(session) {
   const stops = latest < maximumSliderStops ? latest : maximumSliderStops;
   const max = stops.toString();
   const value = latest ? ((current * stops + latest / 2n) / latest).toString() : "0";
-  if (elements.timeline.max !== max) elements.timeline.max = max;
-  if (elements.timeline.value !== value) elements.timeline.value = value;
+  if (!session || draggedSession !== session.id) {
+    if (elements.timeline.max !== max) elements.timeline.max = max;
+    if (elements.timeline.value !== value) elements.timeline.value = value;
+    timelineLatest = latest;
+  }
   elements.timeline.disabled = !session || latest === 0n;
   const description = recordedEventDescription(state.model?.events.get(current.toString()));
   const position = !session ? "No session selected" : current === 0n ? "Before the first recorded event" :
@@ -709,11 +719,14 @@ function agentSettingsLabel(agent, compact = false) {
   return [modelName, effortName].filter(Boolean).join(" · ");
 }
 
+const parentNotInView = "Parent not in this view";
+
 function parentName(agent) {
   const note = state.model.relationshipNotes.get(agent.id);
   if (note) return note;
   if (agent.parent) return state.model.agents.has(agent.parent) ? agentName(agent.parent) : "Parent not observed";
   const dispatch = state.model.related.get(agent.id)?.find((item) => item.kind === "dispatch" && item.target === agent.id);
+  if (!dispatch && state.view?.activityTruncated) return parentNotInView;
   return dispatch && !dispatch.actor ? "Session dispatch" : "Parent not recorded";
 }
 
@@ -949,7 +962,7 @@ function updateAgent(node, row) {
   const parent = parentName(agent);
   const note = state.model.relationshipNotes.get(agent.id);
   const hasParent = agent.parent && state.model.agents.has(agent.parent) && !note;
-  node.relation.hidden = parent === "Session dispatch" || Boolean(hasParent);
+  node.relation.hidden = parent === "Session dispatch" || parent === parentNotInView || Boolean(hasParent);
   text(node.relation, parent);
   node.control.setAttribute("aria-label", [
     name, settings, node.status.textContent, node.last.textContent, hasParent ? "Parent " + parent : parent,
@@ -1315,8 +1328,6 @@ function renderDispatches(agent = state.model?.agents.get(state.agent)) {
   const end = all.length - state.dispatchOffset * dispatchPageSize;
   const items = all.slice(Math.max(0, end - dispatchPageSize), end).reverse();
   elements["transfer-history"].hidden = (!state.desk && !agent) || !state.view;
-  const historyItemSelected = state.observationOrigin === "desk" && expanded >= 0;
-  if (historyItemSelected) elements["transfer-history"].open = true;
   elements["session-dispatches"].hidden = elements["transfer-history"].hidden;
   text(elements["dispatch-heading"], agent ? "Recorded dispatches & handoffs" : "Session dispatches & handoffs");
   const scope = state.view?.activityTruncated ? "in this view." : "at this position.";
@@ -1352,6 +1363,7 @@ function changeDispatchPage(direction) {
 }
 
 function focusTraceSelection() {
+  if (state.observationOrigin === "desk") elements["transfer-history"].open = true;
   const control = state.observationOrigin === "desk" ? dispatchNodes.get(state.observation)?.control :
     state.panel === "map" ? mapPins.get(state.observation) : activityNodes.get(state.observation)?.control;
   (control ?? elements["context-title"]).focus();
@@ -1687,10 +1699,8 @@ function selectPanel(panel) {
 }
 
 function renderCoordinatorPlan() {
-  const { view, cursor } = state;
-  window.agentCrewPlan.render(view?.plan, {
-    visible: Boolean(view), identity: view?.session.id ?? "", replay: cursor !== null,
-  });
+  const { view, session } = state;
+  window.agentCrewPlan.render(view?.plan, { visible: Boolean(view), identity: session?.id ?? "" });
 }
 
 function renderWorkspace(preserveScroll = false) {
@@ -1776,11 +1786,15 @@ elements["map-newer"].addEventListener("click", () => shiftMap(1));
 elements["team-toggle"].addEventListener("click", () => {
   showTeam(elements["team-toggle"].getAttribute("aria-expanded") !== "true");
 });
+elements.timeline.addEventListener("input", () => { draggedSession = state.session?.id ?? null; });
 elements.timeline.addEventListener("change", () => {
+  draggedSession = null;
   const stops = BigInt(elements.timeline.max);
-  const latest = BigInt(state.session?.through ?? 0);
-  if (stops) replayAt((BigInt(elements.timeline.value) * latest + stops / 2n) / stops);
+  if (stops) replayAt((BigInt(elements.timeline.value) * timelineLatest + stops / 2n) / stops);
 });
+// A drag back to its start ends without a change event.
+elements.timeline.addEventListener("blur", () => { draggedSession = null; });
+for (const end of ["pointerup", "pointercancel"]) addEventListener(end, () => { draggedSession = null; });
 elements.previous.addEventListener("click", () => step(-1n));
 elements.next.addEventListener("click", () => step(1n));
 elements["return-live"].addEventListener("click", () => {

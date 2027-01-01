@@ -58,7 +58,8 @@ SHARED_FILES = ("assignments.md", "roles.tsv")
 SHARED_DISPATCH = (
     "Use your client's tool: Codex `spawn_agent`, Claude Code `Agent`, Antigravity `invoke_subagent` "
     "with the role's model, or the installed Gemini CLI subagent or Cursor subagent. "
-    "Role names use underscores in Codex and hyphens elsewhere."
+    "Role names use underscores in Codex and hyphens elsewhere. "
+    "Antigravity read-only roles cannot search, so give them exact file paths or use `context-explorer`."
 )
 
 

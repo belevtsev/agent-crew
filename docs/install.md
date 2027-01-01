@@ -59,7 +59,7 @@ Choose `--target both`, `--target codex` or `--target claude`. A checkout build 
 | `LEGACY_SETTING` | Review Codex’s obsolete `experimental_use_rmcp_client` or `features.multi_agent` keys. For Claude Code, check whether an [SSE server supports HTTP](https://code.claude.com/docs/en/mcp) before changing transport. |
 | `MODEL_OVERRIDE` or `ROLE_MODEL` | Review the active profile, environment and the named role’s model assignment. |
 | `SKILL_DUPLICATE` | Check the declared name in each `SKILL.md`. The installer and doctor count one of your own skills that declares no name under its directory name. Codex reads both `~/.agents/skills` and `$CODEX_HOME/skills`. The doctor expects the packaged skills in `~/.agents/skills` and checks the other directory only for duplicate names. Back up customizations before resolving conflicts. |
-| `SKILL_SHARED` | Checkout builds only. A folder that Gemini CLI, Cursor or Antigravity also reads holds an Agent Crew copy for another client or release, or cannot be checked. Follow the finding: install both clients with one `--target` list, or move that copy out of the skills directory. See [shared skill folders](#clients-that-read-each-others-skills). |
+| `SKILL_SHARED` | Checkout builds only. A folder that Gemini CLI, Cursor or Antigravity also reads holds an `agent-crew` copy for another client or release, or cannot be checked. Follow the finding: install both clients with one `--target` list, or move that copy out of the skills directory. See [shared skill folders](#clients-that-read-each-others-skills). |
 | `CLAUDE_RULE` | With `--balanced`, review the delegation rule. |
 | `MCP_OFFLINE` | The local scan can flag missing token environment variables. Authentication remains unverified until a native probe runs. |
 | `MCP_AUTH` or `MCP_UNCHECKED` | Use the client’s sign-in or approval controls. A pending approval or an unfamiliar response can leave status unknown. Claude Code starts local servers only in a trusted folder, so the probe cannot check them. Run `claude mcp list` in a project you trust. |
@@ -74,7 +74,7 @@ sh install.sh --doctor --target both --probe-mcp
 
 The probe starts the selected clients in a temporary directory. They may contact remote services, launch configured MCP programs, use existing authentication, or update client caches. It requests MCP status through an ephemeral Codex session and `claude mcp list`. It never starts a model turn, logs in or repairs a profile. Project-specific connections may differ. A profile error skips that client’s probe.
 
-Each probe has a 20-second timeout, then stops the client and the processes in its group. A server that moved itself to another process group can keep running. The report warns if an enabled user server is missing from the client’s response. It masks unfamiliar server names and omits raw responses, URLs and credential values. The local scan reads the package’s flat Markdown metadata and limits each file to 16 MiB. It never follows links to your settings or to files this package manages. For your own linked roles and skills it reads only the declared name to find duplicates. A skill without one counts under its directory name. It also looks inside linked folders of Claude Code roles, which `--check` does not. It reports an incomplete check when it cannot read one.
+Each probe has a 20-second timeout, then stops the client and the processes in its group. A server that moved itself to another process group can keep running. The report warns if an enabled user server is missing from the client’s response. It masks unfamiliar server names and omits raw responses, URLs and credential values. The local scan reads the package’s flat Markdown metadata and limits each file to 16 MiB. It never follows links to your settings or to files this package manages. For your own linked roles and skills it reads only the declared name to find duplicates. A skill without one counts under its directory name. For Gemini CLI, Cursor and Antigravity, it also follows links in the other skill folders that the client reads, and compares the handoff guide and role list of an Agent Crew copy there. If it cannot read them, it reports `SKILL_SHARED`. It also looks inside linked folders of Claude Code roles, which `--check` does not. It reports an incomplete check when it cannot read one.
 
 The doctor command exits `0` when it reports no warnings or errors. Findings, unavailable checks, or invalid flags result in exit status `1`.
 
@@ -132,9 +132,11 @@ Some clients also load skills from another client's folder.
 
 The Gemini CLI, Cursor and Antigravity copies share one handoff guide and role list. The Codex copy gets the same two files when Gemini CLI or Cursor is selected or already installed. The Claude Code copy gets them when Cursor is. Each of these copies then works whichever one loads. An installation for Codex or Claude Code alone is unchanged on a profile that never had such a client.
 
-The installer stops, in a preview too, when a selected client also reads a folder that holds an Agent Crew copy for another client or release. It names the folder and says what to do. For example, if Codex is already installed and you add only `gemini`, repeat the command with `--target codex,gemini`. When no `--target` choice writes to that folder, move it out of the skills directory. `--replace` does not override this check.
+The installer stops, in a preview too, when a selected client also reads a folder that holds an `agent-crew` copy for another client or release. It names the folder and says what to do. For example, if Codex is already installed and you add only `gemini`, repeat the command with `--target codex,gemini`. When no `--target` choice writes to that folder, move it out of the skills directory. `--replace` does not override this check.
 
-If you roll back only one of the clients, the installer tells you when another can now load the wrong copy. `--check` and `--doctor` for that client report it too. Roll both back, or install both again.
+The check recognizes only a skill named `agent-crew`. It does not report the separate v2.3.0 skills. If Codex or Claude Code still has v2.3.0, update it in the same `--target` list, for example `--target codex,gemini`. The check compares only the handoff guide and the role list, so an older copy with the same two files is not reported. Update clients that share a folder together in one `--target` list.
+
+If you roll back only one of the clients, the installer tells you when another can now load an `agent-crew` copy for another client or release. `--check` and `--doctor` for that other client report it too. Roll back the other client alone too, or install both again. Until then, if you rolled back Codex or Claude Code, `--check` for it also reports `assignments.md` and `roles.tsv` as different.
 
 #### Client limits
 
@@ -469,14 +471,14 @@ For Claude Code, `--balanced` adds [a user rule](https://code.claude.com/docs/en
 
 1. Run `--check` and `--list-roles` as shown above. Include `--balanced` to check the coordinator settings too. These commands inspect local files without invoking models.
 2. Open a new session in each installed client. Check the model and effort in the client’s status or model controls. With `--balanced` in v2.3.0, expect **Terra 6.1 High** in Codex and **Sonnet 5.6 High** in Claude Code.
-3. In a Git checkout, start Agent Crew and ask “Find the README title and return its file and line without editing.” For the checkout standalone build use `$agent-crew` in Codex or `/agent-crew` in Claude Code. Use the [version-specific shortcuts](#published-v230-workflows) for v2.3.0. Check the child’s role and model in the client’s execution details where available.
+3. In a Git checkout, start Agent Crew and ask “Find the README title and return its file and line without editing.” For the checkout standalone build use `$agent-crew` in Codex or `/agent-crew` in Claude Code, Gemini CLI, Cursor or Antigravity. Use the [version-specific shortcuts](#published-v230-workflows) for v2.3.0. Check the child’s role and model in the client’s execution details where available.
 4. Compare the observed settings with the role catalog for your installation. Project configuration, organization policy, environment variables, and explicit launch options can override user defaults. A missing observation leaves that setting unverified. [Role catalog](../README.md#balanced-role-catalog)
 
 ## Use the team by default
 
-Select Agent Crew explicitly when you want it to coordinate the request. Use `$agent-crew` for standalone Codex, **Agent Crew** in the `$` picker for Codex plugins, and `/agent-crew` for Claude Code. [Codex CLI 0.176.0 and later](https://learn.chatgpt.com/docs/build-skills) gives the model skill names and locations without descriptions, so it can miss a skill whose name does not match your request.
+Select Agent Crew explicitly when you want it to coordinate the request. Use `$agent-crew` for standalone Codex, **Agent Crew** in the `$` picker for Codex plugins, and `/agent-crew` in Claude Code, Gemini CLI, Cursor or Antigravity. [Codex CLI 0.176.0 and later](https://learn.chatgpt.com/docs/build-skills) gives the model skill names and locations without descriptions, so it can miss a skill whose name does not match your request.
 
-To avoid typing it, add this line to the project’s `AGENTS.md` for Codex or `CLAUDE.md` for Claude Code.
+To avoid typing it, add this line to the project’s `AGENTS.md` for Codex or `CLAUDE.md` for Claude Code. For the other clients, use the instruction file named in the vendor's documentation.
 
 ```markdown
 In the main session, use the Agent Crew skill for any change to behavior. Specialists follow their assignment and do not start it again.
@@ -509,7 +511,7 @@ Optional [local live evaluation](live-evaluation.md) requires separate explicit 
 | `--probe-mcp` | With `--doctor`, start selected clients to query MCP status. |
 | `--bundle PATH` | Use the matching local archive with the same digest check. |
 | `--replace` | Back up and replace conflicting files at the resolved destinations. Review conflicts first. |
-| `--rollback` | Restore the latest saved transaction for the selected clients. |
+| `--rollback` | Restore each selected client to the state before its own latest installation or update. |
 | `--version`, `--help` | Print the installer version or usage. |
 
 ## Backups and recovery
@@ -517,6 +519,8 @@ Optional [local live evaluation](live-evaluation.md) requires separate explicit 
 Receipts and backups are kept under `$XDG_STATE_HOME/agent-crew`, normally `~/.local/state/agent-crew`. **Keep this directory private.** Backups can contain sensitive settings and remain on disk after rollback. If installation is interrupted, repeat the same command to recover.
 
 To undo an installation, use the same target selection, profile directories and state directory. Review the preview before applying the restore.
+
+Each client goes back by its own last transaction, even if those came from different runs, so select only the clients you want to undo. If one of them has nothing to roll back, the command stops without changes.
 
 ```sh
 sh install.sh --target both --rollback --dry-run
@@ -561,4 +565,4 @@ sh install.sh --target claude --balanced
 
 For rollback, run `sh install.sh --target claude --rollback --dry-run` and then `sh install.sh --target claude --rollback` with the same two exports. Keep the state directory from every profile you still need to restore.
 
-The same pairing applies to `CODEX_HOME` receipts. It does not separate skills, which always use `~/.agents/skills/`, so Codex profiles under one `HOME` share them. `--rollback` or `--roles-only` in one profile can remove those skills for every profile. Run the standalone installer for a profile that still needs them to restore them.
+The same pairing applies to `CODEX_HOME` receipts. It does not separate skills, which always use `~/.agents/skills/`, so Codex profiles under one `HOME` share them. `--rollback` or `--roles-only` in one profile can remove those skills for every profile. Run the standalone installer for a profile that still needs them to restore them. If Gemini CLI or Cursor also uses this home folder, include it in `--target` for every Codex profile, for example `--target codex,gemini`. Otherwise the installer puts back the Codex-only handoff guide.

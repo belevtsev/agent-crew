@@ -257,6 +257,7 @@ func require(_ expression: String, _ message: String) async throws {
     for _ in 0..<60 {
         do {
             if try await evaluate(expression) as? Bool == true { return }
+            exception = ""
         } catch let error as WKError where error.code == .javaScriptExceptionOccurred {
             // The expression may read an element that the page has not drawn yet.
             exception = "; last JavaScript exception: \(error.userInfo["WKJavaScriptExceptionMessage"] ?? error)"
@@ -425,6 +426,7 @@ func testRoleCharacters() async throws {
         """)
     try await require("""
         document.getElementById('position').textContent.startsWith('Recorded event 1 of 17') &&
+        document.getElementById('game-agents').textContent !== '—' &&
         document.querySelectorAll('.agent-desk').length === 0 &&
         testSeats[0].role === 'Architect' &&
         !document.querySelector('[data-office-agent=character-0], [data-agent=character-0]')
@@ -520,6 +522,7 @@ func testTransferTrace() async throws {
         """)
     try await require("""
         document.getElementById('position').textContent.startsWith('Recorded event 1 of 83') &&
+        document.getElementById('game-agents').textContent !== '—' &&
         document.getElementById('inspector').hidden &&
         document.getElementById('inspect-values').textContent === '' &&
         !document.querySelector('[data-office-observation]')
@@ -1026,6 +1029,7 @@ func testOfficeMessages() async throws {
     _ = try await evaluate("range.value = '11'; range.dispatchEvent(new Event('change'))")
     try await require("""
         document.getElementById('position').textContent.startsWith('Recorded event 11 of 83') &&
+        document.getElementById('game-agents').textContent !== '—' &&
         document.getElementById('recorded-token-stat').hidden &&
         document.getElementById('game-tokens').textContent === ''
         """, "A missing token count showed a stale or fabricated number")
@@ -1934,7 +1938,7 @@ func testNativeRecordingStates() async throws {
     _ = try await evaluate("refusal = 'launch_agents_unsafe'")
     try await press("visualization-toggle")
     try await require("""
-        !app('visualization-notice').hidden && app('visualization-notice').textContent.startsWith('Other users can change your LaunchAgents folder.') &&
+        !app('visualization-notice').hidden && app('visualization-notice').textContent.startsWith('Your LaunchAgents folder must belong to you') &&
         app('connection-heading').textContent === 'Visualization is paused' && !app('visualization-toggle').hidden &&
         !app('visualization-delete').hidden && \(focused("visualization-toggle"))
         """, "A refused Resume lost its reason, the controls or the focus")
@@ -2419,16 +2423,7 @@ Task { @MainActor in
             """, "A failed recording list cleared the open recording or offered no retry")
         print("Reconnect viewer")
         fflush(stdout)
-        // Retry asks only once, so wait until the test server answers again.
-        try await require("""
-            (() => {
-                const token = new URLSearchParams(location.hash.slice(1)).get('token');
-                fetch('/api/sessions', { headers: { Authorization: 'Bearer ' + token } })
-                    .then(response => { window.viewerTestReconnected = response.ok; });
-                return window.viewerTestReconnected === true;
-            })()
-            """, "The test server did not reconnect")
-        _ = try await evaluate("document.getElementById('retry-sessions').click()")
+        // The next poll reads the list again without a click.
         try await require("""
             document.getElementById('retry-sessions').hidden && document.getElementById('connection').hidden &&
             document.getElementById('position').textContent.startsWith('Recorded event 1 of 85') &&

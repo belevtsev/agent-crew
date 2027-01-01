@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -51,7 +52,8 @@ var (
 	generationPattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$`)
 	errIncomplete     = errors.New("cleanup job files are incomplete")
 
-	// ErrUnsafeFolder reports a scheduler folder that other users can change.
+	// ErrUnsafeFolder reports a scheduler folder that other users can change or
+	// that this user cannot write to.
 	ErrUnsafeFolder = errors.New("unsafe scheduler directory")
 	// ErrUnverified reports that the manager did not answer or described a
 	// job that is not ours. It says nothing about whether our job runs.
@@ -221,7 +223,9 @@ func (s *Scheduler) install(ctx context.Context) error {
 	}
 	created := !present
 	if created {
-		if err := s.definition.create(); err != nil {
+		if err := s.definition.create(); errors.Is(err, fs.ErrPermission) {
+			return fmt.Errorf("%w: %w", ErrUnsafeFolder, err)
+		} else if err != nil {
 			return err
 		}
 	}

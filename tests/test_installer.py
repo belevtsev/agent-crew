@@ -593,7 +593,8 @@ class InstallerTests(unittest.TestCase):
                 self.assertIn(f"Breaking change: {action} separate v2 skills ({retired})", result.stderr)
                 self.assertIn(
                     "This --roles-only run does not install the unified agent-crew skill. "
-                    "The Agent Crew plugin supplies it.",
+                    "The Agent Crew plugin supplies it. "
+                    "Add the plugin, or update it if it has no agent-crew skill.",
                     result.stderr,
                 )
         self.assertFalse((self.skill_base("codex") / "agent-crew/SKILL.md").exists())

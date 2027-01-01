@@ -1,6 +1,6 @@
 # Project rules for skills
 
-A project can name the skills its modules need in `.agents/skill-routes.json`. Both clients share this map. Without a map, native matching and guideline discovery stay active.
+A project can name the skills its modules need in `.agents/skill-routes.json`. All clients share this map. Without a map, native matching and guideline discovery stay active.
 
 ## Resolve the map
 

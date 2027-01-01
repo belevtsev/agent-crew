@@ -765,7 +765,7 @@ note_shared_folders() {
         while IFS="$tab" read -r owner folder; do
             # Report only the folders that this rollback restored.
             case " $targets " in *" $owner "*) ;; *) continue ;; esac
-            note "$client also reads $folder, which now holds Agent Crew text for another client or release. Install both with --target $owner,$client, or roll both back."
+            note "$client also reads $folder, which now holds Agent Crew text for another client or release. Install both with --target $owner,$client, or roll back $client too with --target $client --rollback."
         done < "$workspace/foreign"
     done
 }
@@ -934,7 +934,7 @@ report_retired_skills() {
     if grep -Fq "/skills/agent-crew/SKILL.md$tab" "$workspace/wanted"; then
         replacement=" in favor of the unified agent-crew skill."
     elif [ "$roles_only" = yes ]; then
-        replacement=". This --roles-only run does not install the unified agent-crew skill. The Agent Crew plugin supplies it. Add the plugin if you have not."
+        replacement=". This --roles-only run does not install the unified agent-crew skill. The Agent Crew plugin supplies it. Add the plugin, or update it if it has no agent-crew skill."
     else
         return 0
     fi
@@ -1601,7 +1601,7 @@ if [ "$mode" != rollback ]; then read_bundle; fi
 safe_file "$state_dir/pending"
 if [ "$dry_run" = yes ] || [ "$mode" = check ] || [ "$mode" = list ]; then
     [ ! -f "$state_dir/pending" ] ||
-        die "A transaction is pending. Rerun an installation or rollback to recover before checking."
+        die "A transaction is pending. Repeat the interrupted command to recover. A rollback after an interrupted installation also undoes the installation before it."
 else
     acquire_lock
     recover_pending retry
