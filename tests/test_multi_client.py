@@ -19,7 +19,7 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from test_installer import path_snapshot
+from test_installer import INSTALLER_TIMEOUT, path_snapshot
 from tools import build
 
 NEW_CLIENTS = ("gemini", "cursor", "antigravity")
@@ -266,7 +266,7 @@ class InstallerCase(unittest.TestCase):
         result = subprocess.run(
             ["/bin/sh", str(self.installer), *args],
             env=self.env if env is None else env,
-            text=True, capture_output=True, timeout=60,
+            text=True, capture_output=True, timeout=INSTALLER_TIMEOUT,
         )
         if expect_ok:
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
@@ -730,7 +730,7 @@ class MultiClientInstallerAndDoctorTests(InstallerCase):
                 stub.chmod(0o755)
                 killed = subprocess.run(
                     ["/bin/sh", str(self.installer), "--target", targets, "--bundle", str(self.bundle)],
-                    env=self.env, capture_output=True, text=True, timeout=60, start_new_session=True,
+                    env=self.env, capture_output=True, text=True, timeout=INSTALLER_TIMEOUT, start_new_session=True,
                 )
                 stub.unlink()
                 self.assertEqual(killed.returncode, -signal.SIGKILL, killed.stdout + killed.stderr)
