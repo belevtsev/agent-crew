@@ -1499,8 +1499,15 @@ fi
             self.assertNotEqual(invalid.returncode, 0)
         calls.write_text("")
         current_hashes = [expected_script, expected_bundle]
-        # These installs have taken more than 90 seconds on hosted macOS runners.
+        # The host's other clients and Gemini profile must not change the result.
+        for client in ("gemini", "cursor", "agy"):
+            executable(self.commands / client, "#!/bin/sh\nexit 47\n")
+        host_gemini = self.root / "host gemini"
+        self.env["GEMINI_CLI_HOME"] = str(host_gemini)
+        # Each install unpacks a bundle with five Archify runtimes, and the run includes
+        # a five-client install. It exceeded 90 seconds on a hosted macOS runner.
         run = self.run_command([*check, *current_hashes, FIRST, *previous_hashes], timeout=300)
+        self.assertFalse(host_gemini.exists())
         self.assertEqual(run.returncode, 0, run.stdout + run.stderr)
         self.assertIn(f"Verified upgrade from {FIRST} to {SECOND}", run.stdout)
         self.assertIn(f"Verified rollback to {FIRST}", run.stdout)
@@ -1542,16 +1549,18 @@ fi
             self.assertEqual(len(list(self.role_base(target).glob("*"))), 14)
         self.install(release, "--check")
         listed = self.install(release, "--list-roles")
+        all_targets = {"codex", "claude", "gemini", "cursor", "antigravity"}
         for row in files["roles.tsv"].decode().splitlines():
             target, name, model, effort, _ = row.split("\t")
-            self.assertIn(target, NATIVE_VARIANTS)
-            self.assertTrue(
-                any(
-                    all(value in line for value in (name, model, effort))
-                    for line in listed.stdout.splitlines()
-                ),
-                f"No role listing for {target} {name} {model} {effort}",
-            )
+            self.assertIn(target, all_targets)
+            if target in NATIVE_VARIANTS:
+                self.assertTrue(
+                    any(
+                        all(value in line for value in (name, model, effort))
+                        for line in listed.stdout.splitlines()
+                    ),
+                    f"No role listing for {target} {name} {model} {effort}",
+                )
 
 
 if __name__ == "__main__":

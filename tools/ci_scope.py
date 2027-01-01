@@ -32,10 +32,12 @@ EXTRA = {
                              ".test_custom_skills_survive_install_update_and_rollback",
 }
 # Modules moved out of "rest" to balance macOS time. A module not named here runs in "rest".
-# The required checks fix the part names, which no longer describe the content.
+# The required checks fix the names "installer", "git" and "rest", which no longer describe the content.
+# A new part also adds two checks, which block a merge only after the repository settings require them.
 PARTS = {
     "installer": ("test_balanced_installer", "test_archify", "test_release_evidence", "test_doctor_profiles"),
     "git": ("test_direct_git", "test_installer", "test_isolated_git", "test_release_gate", "test_doctor_mcp"),
+    "clients": ("test_multi_client",),
 }
 
 

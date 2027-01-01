@@ -31,7 +31,7 @@ awk -v a="$version" -v b="$previous" 'BEGIN {
 temp_root=$(CDPATH='' cd -P "${TMPDIR:-/tmp}" && pwd -P)
 root=$(mktemp -d "${temp_root%/}/verify-agent-crew.XXXXXXXX")
 trap 'rm -rf "$root"' EXIT
-unset GH_TOKEN GITHUB_TOKEN GITHUB_PAT
+unset GH_TOKEN GITHUB_TOKEN GITHUB_PAT GEMINI_CLI_HOME
 mkdir "$root/bin"
 
 new_profile() {
@@ -130,10 +130,32 @@ check_balanced() {
     test -s "$CLAUDE_CONFIG_DIR/rules/agent-crew.md"
 }
 
+check_all_clients() {
+    sh -c "$installer" install.sh --target all --balanced --bundle "$root/agent-crew.tar.gz"
+    sh -c "$installer" install.sh --target all --balanced --check --bundle "$root/agent-crew.tar.gz"
+    check_layout
+    check_balanced
+    for profile in .gemini .cursor .gemini/config; do
+        test -s "$HOME/$profile/skills/agent-crew/SKILL.md"
+        set -- "$HOME/$profile"/agents/*.md
+        [ "$#" = 14 ]
+    done
+    jq -e '.model.name | startswith("gemini-")' "$HOME/.gemini/settings.json" >/dev/null
+    # Another client can read these copies, so they hold the same role names.
+    for file in assignments.md roles.tsv; do
+        for copy in "$codex_skills" "$claude_skills"; do
+            cmp "$HOME/.gemini/skills/agent-crew/references/$file" "$copy/agent-crew/references/$file"
+        done
+    done
+    sh "$root/latest.sh" --target all --rollback
+    leftovers=$(find "$HOME" -path "$XDG_STATE_HOME" -prune -o ! -type d -print)
+    test -z "$leftovers"
+}
+
 # Test client detection and ensure installation in disposable profiles uses no client or Python.
 AGENTS_PUBLIC_FORBIDDEN_EXEC="$root/unexpected-execution"
 export AGENTS_PUBLIC_FORBIDDEN_EXEC
-for binary in codex claude python python3 python3.11 python3.12 python3.13 python3.14 python3.15; do
+for binary in codex claude gemini cursor agy python python3 python3.11 python3.12 python3.13 python3.14 python3.15; do
     cat > "$root/bin/$binary" <<'STUB'
 #!/bin/sh
 printf '%s\n' "$0" >> "$AGENTS_PUBLIC_FORBIDDEN_EXEC"
@@ -202,6 +224,9 @@ sh -c "$installer" install.sh --target both --check --balanced --bundle "$root/a
 sh "$root/latest.sh" --target both --rollback
 check_predecessor
 check_classic
+
+new_profile all
+check_all_clients
 test ! -e "$AGENTS_PUBLIC_FORBIDDEN_EXEC"
 
 # Rehearse recovery and custom settings only before inference. The separate

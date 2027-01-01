@@ -252,7 +252,7 @@ def package_files(version: str, binary: bytes) -> dict[str, bytes]:
     with ZipFile(io.BytesIO(release.plugin_archive(version, payload))) as base:
         files = {path.removeprefix(RELEASE_MARKETPLACE): base.read(path) for path in base.namelist()}
     package_codex_routing(files, payload)
-    for client in release.PLATFORMS:
+    for client in ("codex", "claude"):
         package_client(files, client, binary)
     return files
 

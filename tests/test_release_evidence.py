@@ -131,15 +131,15 @@ class ReleaseAssets(unittest.TestCase):
                     gate.read_assets(self.root, self.settings, "balanced")
 
     def test_expanded_archive_and_compressed_file_budgets(self):
-        (self.root / "install.sh").write_bytes(b"x" * 1_000_001)
+        (self.root / "install.sh").write_bytes(b"x" * (gate.MAX_MEMBER + 1))
         self.archive.write_bytes(built_assets("balanced")["agent-crew.tar.gz"])
         with self.assertRaisesRegex(gate.InvalidEvidence, "asset_file_size"):
             gate.read_assets(self.root, self.settings, "balanced")
         (self.root / "install.sh").write_bytes(built_assets("balanced")["install.sh"])
-        self.archive.write_bytes(b"x" * 14_000_001)
+        self.archive.write_bytes(b"x" * 35_000_001)
         with self.assertRaisesRegex(gate.InvalidEvidence, "asset_file_size"):
             gate.read_assets(self.root, self.settings, "balanced")
-        self.archive.write_bytes(gzip.compress(b"\0" * 16_000_001))
+        self.archive.write_bytes(gzip.compress(b"\0" * 38_000_001))
         with self.assertRaisesRegex(gate.InvalidEvidence, "asset_expanded_size"):
             gate.read_assets(self.root, self.settings, "balanced")
 

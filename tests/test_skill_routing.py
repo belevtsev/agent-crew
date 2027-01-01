@@ -99,8 +99,7 @@ class RoutingTests(unittest.TestCase):
             for role in build.roles():
                 native = build.native(client, role)
                 self.assertIn(f"`{native}`", rules)
-                ext = "md" if client == "claude" else "toml"
-                source = self.payload[f"{client}/agents/{native}.{ext}"].decode()
+                source = self.payload[f"{client}/agents/{native}{build.role_ext(client)}"].decode()
                 prompt = " ".join(source.replace("\\n", " ").split()).lower()
                 for rule in ("skills actually used", "coordinator selected", "required skill",
                              "pause the affected work", "optional skill", "manual-only"):

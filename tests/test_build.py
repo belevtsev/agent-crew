@@ -14,7 +14,7 @@ from zipfile import ZipFile
 
 import yaml
 
-from tools import build
+from tools import build, check_evidence
 
 
 def header(text):
@@ -23,7 +23,7 @@ def header(text):
 
 def role_text(files, client, role):
     """Return one role's rendered instructions with whitespace collapsed."""
-    raw = files[f"{client}/agents/{build.native(client, role)}.{'md' if client == 'claude' else 'toml'}"].decode()
+    raw = files[f"{client}/agents/{build.native(client, role)}{build.role_ext(client)}"].decode()
     if client == "codex":
         raw = tomllib.loads(raw)["developer_instructions"]
     return " ".join(raw.split())
@@ -74,8 +74,7 @@ class BundleTests(unittest.TestCase):
             self.assertIn(b"](references/test-first.md)", self.files[skill + "SKILL.md"])
             self.assertIn(b"](test-first.md)", self.files[skill + "references/batch.md"])
             for role in ("coder", "coder_pro", "verifier", "reviewer"):
-                ext = "md" if client == "claude" else "toml"
-                path = f"{client}/agents/{build.native(client, role)}.{ext}"
+                path = f"{client}/agents/{build.native(client, role)}{build.role_ext(client)}"
                 with self.subTest(client=client, role=role):
                     self.assertIn(b"test-first", self.files[path], path)
                     if role in {"coder", "coder_pro"}:
@@ -129,10 +128,10 @@ class BundleTests(unittest.TestCase):
                         self.assertIn(rule, details)
 
         for client in build.PLATFORMS:
-            suffix = "md" if client == "claude" else "toml"
+            ext = build.role_ext(client)
             for role in ("reviewer", "risk_reviewer", "github"):
                 with self.subTest(client=client, role=role):
-                    path = f"{client}/agents/{build.native(client, role)}.{suffix}"
+                    path = f"{client}/agents/{build.native(client, role)}{ext}"
                     definition = self.files[path].decode()
                     if role == "github":
                         self.assertIn("coordinator's authorized read-only integration", definition)
@@ -241,7 +240,7 @@ class BundleTests(unittest.TestCase):
             for role in build.roles():
                 with self.subTest(client=client, role=role):
                     name = build.native(client, role)
-                    raw = self.files[f"{client}/agents/{name}.{'md' if client == 'claude' else 'toml'}"].decode()
+                    raw = self.files[f"{client}/agents/{name}{build.role_ext(client)}"].decode()
                     if client == "codex":
                         raw = tomllib.loads(raw)["developer_instructions"]
                     self.assertIn(definition, " ".join(raw.split()))
@@ -490,15 +489,21 @@ class BundleTests(unittest.TestCase):
                 files = build.payload(profile)
                 codex = tomllib.loads(files["settings/codex.toml"].decode())
                 claude = json.loads(files["settings/claude.json"])
+                gemini = json.loads(files["settings/gemini.json"])
                 model, level = build.platform("codex", profile)["main"]
                 self.assertEqual(codex, {"model": model, "model_reasoning_effort": level})
                 sonnet, effort = build.platform("claude", profile)["main"]
                 self.assertEqual(claude, {
                     "model": sonnet, "modelSettings": {sonnet: {"effortLevel": effort}},
                 })
-                self.assertEqual(files["settings/main.tsv"].decode().splitlines(), [
-                    f"codex\t{model}\t{level}", f"claude\t{sonnet}\t{effort}",
-                ])
+                gemini_model, _ = build.platform("gemini", profile)["main"]
+                self.assertEqual(gemini, {"model": {"name": gemini_model}})
+                expected_main = [
+                    f"{client}\t{build.platform(client, profile)['main'][0]}\t"
+                    f"{build.platform(client, profile)['main'][1] or '-'}"
+                    for client in build.PLATFORMS
+                ]
+                self.assertEqual(files["settings/main.tsv"].decode().splitlines(), expected_main)
                 rule = files["settings/claude-rules.md"].decode()
                 self.assertEqual(re.findall(r"^- `([a-z-]+)`$", rule, re.MULTILINE),
                                  [build.native("claude", key) for key in build.roles()])
@@ -582,11 +587,17 @@ class BundleTests(unittest.TestCase):
 
     def test_roster_and_metadata_match_the_native_artifacts(self):
         rows = [row.split("\t") for row in self.files["roles.tsv"].decode().splitlines()]
-        self.assertEqual(len(rows), 28)
-        self.assertEqual(len({(row[0], row[1]) for row in rows}), 28)
+        expected_total = len(build.PLATFORMS) * 14
+        self.assertEqual(len(rows), expected_total)
+        self.assertEqual(len({(row[0], row[1]) for row in rows}), expected_total)
         for client, name, model, effort, purpose in rows:
             filename = f"{client}/agents/{name}"
-            if client == "claude":
+            if client == "codex":
+                entry = tomllib.loads(self.files[filename + ".toml"].decode())
+                self.assertEqual(entry["model_reasoning_effort"], effort)
+                if name == "jira_writer":
+                    self.assertIs(entry["features"]["shell_tool"], False)
+            elif client == "claude":
                 self.assertNotIn("_", name)
                 entry = header(self.files[filename + ".md"].decode())
                 self.assertEqual(entry["effort"], effort)
@@ -594,17 +605,30 @@ class BundleTests(unittest.TestCase):
                 if name in {"jira-writer", "risk-reviewer", "reviewer"}:
                     self.assertFalse({"Bash", "Write", "Edit"} & set(entry["tools"].split(", ")))
             else:
-                entry = tomllib.loads(self.files[filename + ".toml"].decode())
-                self.assertEqual(entry["model_reasoning_effort"], effort)
-                if name == "jira_writer":
-                    self.assertIs(entry["features"]["shell_tool"], False)
+                self.assertNotIn("_", name)
+                entry = header(self.files[filename + ".md"].decode())
+                self.assertEqual(effort, "-")
+                self.assertNotIn("effort", entry)
             self.assertEqual((entry["name"], entry["model"], entry["description"]),
                              (name, model, purpose))
         for client in build.PLATFORMS:
             self.assertEqual(
                 self.files[f"{client}/skills/agent-crew/references/roles.tsv"].decode(),
-                "".join("\t".join(row) + "\n" for row in rows if row[0] == client),
+                # Another client can load the three new clients' copies, so those hold every row.
+                "".join("\t".join(row) + "\n" for row in rows
+                        if row[0] == client or client in build.SHARED_CLIENTS),
             )
+
+    def test_guides_state_the_archive_limits_and_every_target(self):
+        release = build.read(build.ROOT / "docs/release.md")
+        for limit in (check_evidence.MAX_ARCHIVE, check_evidence.MAX_EXPANDED):
+            self.assertIn(f"{limit:,}", release)
+        self.assertNotIn("both pinned runtimes", release)
+        options = re.findall(r"^\| `--target.*$", build.read(build.ROOT / "docs/install.md"), re.MULTILINE)
+        self.assertEqual(len(options), 1)
+        for target in (*build.PLATFORMS, "all"):
+            with self.subTest(target=target):
+                self.assertRegex(options[0], rf"\b{target}\b")
 
     def test_each_native_role_uses_its_dedicated_prompt(self):
         role_dir = build.ROOT / "roles"
@@ -670,7 +694,7 @@ class BundleTests(unittest.TestCase):
                                  if name.startswith(client + "/skills/") and name.endswith(".md"))
             for role in build.roles():
                 self.assertIn(f"`{build.native(client, role)}`", rendered)
-                if client == "claude" and "_" in role:
+                if build.PLATFORM_SPECS[client].role_style == "kebab" and "_" in role:
                     self.assertNotIn(f"`{role}`", rendered)
 
     def test_manifest_covers_each_file_and_only_the_release_inputs(self):

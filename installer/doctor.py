@@ -51,6 +51,13 @@ def _mapping(value):
     return value
 
 
+def _flag(data, key, default):
+    value = _mapping(data).get(key, default)
+    if not isinstance(value, bool):
+        raise ValueError
+    return value
+
+
 def _setting(data, key):
     if key not in data:
         return None
@@ -123,12 +130,42 @@ def _claude_overrides(env, source, expected, balanced, report):
             report("INFO" if main and not balanced else "WARN", "MODEL_OVERRIDE", f"Check {key} in {source} for a model or effort override.")
 
 
-def _check_main(client, data, expected, balanced, report):
+def _gemini_settings(data):
+    model_section = _mapping(data.get("model", {}))
+    return _setting(model_section, "name"), ""
+
+
+def _gemini_overrides(env, source, expected, balanced, report):
+    value = str(env.get("GEMINI_MODEL", "")).strip()
+    if value and value != expected[0]:
+        report("INFO" if not balanced else "WARN", "MODEL_OVERRIDE",
+               f"Check GEMINI_MODEL in {source} for a model override.")
+
+
+def _check_main(client, data, expected, balanced, report, has_main_settings=True):
+    if not has_main_settings:
+        report("INFO", "MAIN_SETTINGS",
+               "Main session model is configured in the client UI; specialist roles define per-role assignments.")
+        return
     if client == "codex":
         actual = _codex_settings(data, expected, balanced, report)
-    else:
+    elif client == "claude":
         _claude_overrides(_mapping(data.get("env", {})), "settings.json env", expected, balanced, report)
         actual = _claude_settings(data)
+    elif client == "gemini":
+        actual = _gemini_settings(data)
+        if actual[0] == expected[0]:
+            report("PASS", "MAIN_SETTINGS", f"Main defaults match {expected[0]}.")
+            return
+        if actual[0] is None:
+            report("WARN" if balanced else "INFO", "MAIN_SETTINGS",
+                   "Main model is unset. Use --balanced to install the default.")
+        else:
+            report("WARN" if balanced else "INFO", "MAIN_MODEL",
+                   f"Configured main model differs from {expected[0]}.")
+        return
+    else:
+        raise ValueError
     if list(actual) == expected:
         report("PASS", "MAIN_SETTINGS", f"Main defaults match {expected[0]} at {expected[1]} effort.")
         return
@@ -144,17 +181,29 @@ def _check_main(client, data, expected, balanced, report):
 def _check_mcp(client, home, root, data, report):
     if client == "codex":
         servers = _mapping(data.get("mcp_servers", {}))
-    else:
+    elif client == "claude":
         # Claude keeps user MCP servers separately from settings.json.
         directory = root if os.environ.get("CLAUDE_CONFIG_DIR") else home
         user = _settings(directory / ".claude.json")
         servers = _mapping(user.get("mcpServers", {}))
+    elif client == "gemini":
+        servers = _mapping((data or {}).get("mcpServers", {}))
+    elif client == "cursor":
+        user = _settings(root / "mcp.json")
+        servers = _mapping(user.get("mcpServers", {}))
+    elif client == "antigravity":
+        user = _settings(root / "mcp_config.json")
+        servers = _mapping(user.get("mcpServers", {}))
+    else:
+        raise ValueError
     enabled_names = set()
     missing = deprecated = 0
     for name, server in servers.items():
-        enabled = _mapping(server).get("enabled", True)
-        if not isinstance(enabled, bool):
-            raise ValueError
+        # Antigravity marks a server as disabled. The other clients mark it as enabled.
+        if client == "antigravity":
+            enabled = not _flag(server, "disabled", False)
+        else:
+            enabled = _flag(server, "enabled", True)
         if not enabled:
             continue
         enabled_names.add(name)
@@ -227,6 +276,7 @@ def _entries(root, kind, client, expected):
     pending = [root]
     seen = {root}
     budget = 20000
+    role_suffix = ".toml" if client == "codex" else ".md"
     while pending:
         directory = pending.pop()
         try:
@@ -246,13 +296,15 @@ def _entries(root, kind, client, expected):
                         if target not in seen:
                             seen.add(target)
                             pending.append(target)
-                    elif path.suffix == (".md" if client == "claude" else ".toml"):
+                    elif client == "antigravity" and directory == root and entry.is_dir():
+                        yield path / "agent.md", None
+                    elif path.suffix == role_suffix:
                         yield path, path.stem if directory == root else None
         except FileNotFoundError:
             continue
 
 
-def _check_install(client, roots, kind, expected, report):
+def _check_install(client, roots, kind, expected, report, has_effort=True):
     """Check the managed first root. Scan any other root only for duplicate names."""
     declarations = Counter()
     present = set()
@@ -291,8 +343,11 @@ def _check_install(client, roots, kind, expected, report):
                     report("ERROR", kind + "_INVALID", f"{slot} is unreadable or has an invalid declaration.")
                     clean = False
                 elif kind == "ROLE":
-                    effort = "model_reasoning_effort" if client == "codex" else "effort"
-                    for key, label, value in zip(("model", effort), ("MODEL", "EFFORT"), expected[slot]):
+                    checks = [("model", "MODEL", expected[slot][0])]
+                    if has_effort:
+                        effort_key = "model_reasoning_effort" if client == "codex" else "effort"
+                        checks.append((effort_key, "EFFORT", expected[slot][1]))
+                    for key, label, value in checks:
                         if fields.get(key) != value:
                             report("WARN", "ROLE_" + label, f"{slot} should set {key} to {value}.")
                             clean = False
@@ -318,6 +373,51 @@ def _check_install(client, roots, kind, expected, report):
         report("PASS", kind + "S", f"{count} {label}.")
 
 
+def _check_shared_skills(client, home, root, expected, report):
+    """Report an Agent Crew copy for another client or release in a folder that this client also reads."""
+    hashes = expected.get("shared_sha256")
+    if not hashes:
+        return
+    both = "Install both clients with one --target list."
+    move = "Move that copy out of the skills directory."
+    # Codex writes only to the home folder, and GEMINI_CLI_HOME can name another one.
+    gemini_folder = ("~/.agents/skills", both) if root.parent == home else ("$GEMINI_CLI_HOME/.agents/skills", move)
+    folders = {
+        "gemini": [(root.parent / ".agents/skills", *gemini_folder)],
+        "cursor": [(home / ".agents/skills", "~/.agents/skills", both),
+                   (home / ".claude/skills", "~/.claude/skills", both),
+                   (home / ".codex/skills", "~/.codex/skills", move)],
+        "antigravity": [(home / ".gemini/skills", "~/.gemini/skills", both),
+                        (home / ".gemini/antigravity-cli/skills", "~/.gemini/antigravity-cli/skills", move)],
+    }[client]
+
+    def read(path):
+        return _read_profile_file(Path(os.path.realpath(path)))
+
+    for folder, label, remedy in folders:
+        try:
+            for entry, slot in _entries(Path(os.path.realpath(folder)), "SKILL", client, expected["skills"]):
+                try:
+                    name = _setting(_frontmatter(read(entry), name_only=True), "name") or slot
+                except (FileNotFoundError, NotADirectoryError):
+                    continue
+                if name not in expected["skills"]:
+                    continue
+                try:
+                    current = all(
+                        hashlib.sha256(read(entry.parent / "references" / file).encode()).hexdigest() == wanted
+                        for file, wanted in hashes.items()
+                    )
+                except FileNotFoundError:
+                    current = False
+                if not current:
+                    report("WARN", "SKILL_SHARED", f"{label}, which this client also reads, has an Agent Crew "
+                                                   f"copy for another client or release. {remedy}")
+                    break
+        except (OSError, ValueError, RecursionError):
+            report("WARN", "SKILL_SHARED", f"Cannot check {label}, which this client also reads.")
+
+
 def diagnose(client, home, root, expected, balanced, report):
     failed = False
 
@@ -327,20 +427,31 @@ def diagnose(client, home, root, expected, balanced, report):
             failed = True
         report(level, code, message)
 
+    has_main = expected.get("has_main_settings", client in ("codex", "claude", "gemini"))
+    has_effort = expected.get("has_effort", client in ("codex", "claude"))
+
     if client == "claude":
         _claude_overrides(os.environ, "the environment", expected["main"], balanced, emit)
-    filename = "config.toml" if client == "codex" else "settings.json"
+    elif client == "gemini":
+        _gemini_overrides(os.environ, "the environment", expected["main"], balanced, emit)
+
     data = None
-    try:
-        data = _settings(root / filename)
-        _check_main(client, data, expected["main"], balanced, emit)
-    except (OSError, ValueError, RecursionError):
-        emit("ERROR", "MAIN_SETTINGS",
-             f"Cannot safely read {filename}. Check syntax, permissions and symbolic links.")
+    if has_main:
+        filename = "config.toml" if client == "codex" else "settings.json"
+        try:
+            data = _settings(root / filename)
+            _check_main(client, data, expected["main"], balanced, emit, has_main_settings=True)
+        except (OSError, ValueError, RecursionError):
+            emit("ERROR", "MAIN_SETTINGS",
+                 f"Cannot safely read {filename}. Check syntax, permissions and symbolic links."
+                 + (" Comments are not supported." if client == "gemini" else ""))
+    else:
+        _check_main(client, {}, expected["main"], balanced, emit, has_main_settings=False)
+
     if client == "claude" and balanced:
         _check_claude_rule(root, expected["rule_sha256"], emit)
     enabled = set()
-    if data is not None or client == "claude":
+    if data is not None or client not in ("codex", "gemini"):
         try:
             enabled = _check_mcp(client, home, root, data, emit)
         except (OSError, ValueError, RecursionError):
@@ -348,6 +459,7 @@ def diagnose(client, home, root, expected, balanced, report):
     skills = [root / "skills"]
     if client == "codex" and home / ".agents/skills" not in skills:
         skills.insert(0, home / ".agents/skills")  # Codex also reads its own root.
-    _check_install(client, skills, "SKILL", expected["skills"], emit)
-    _check_install(client, [root / "agents"], "ROLE", expected["roles"], emit)
+    _check_install(client, skills, "SKILL", expected["skills"], emit, has_effort=has_effort)
+    _check_shared_skills(client, home, root, expected, emit)
+    _check_install(client, [root / "agents"], "ROLE", expected["roles"], emit, has_effort=has_effort)
     return set() if failed else enabled

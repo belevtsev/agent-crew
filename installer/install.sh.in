@@ -11,6 +11,7 @@ release_url="https://github.com/belevtsev/agent-crew/releases/download/$release_
 tab=$(printf '\t')
 newline='
 '
+ALL_TARGETS='codex claude gemini cursor antigravity'
 target_arg=
 bundle_arg=
 mode=install
@@ -26,9 +27,12 @@ state_dir=
 
 usage() {
     cat <<'USAGE'
-Install or update belevtsev/agent-crew for Codex and Claude Code.
+Install or update belevtsev/agent-crew for Codex, Claude Code, Gemini CLI, Cursor and Antigravity.
 
-  --target codex|claude|both  Select clients. Defaults to detected executables.
+  --target TARGETS           Select clients: codex, claude, gemini, cursor, antigravity,
+                             both (codex+claude), all, or a comma-separated list.
+                             Defaults to the codex and claude executables on PATH.
+                             Name the other clients.
   --roles-only               Install Codex roles for use with the skills plugin.
   --balanced                 Also configure the selected orchestrators and Claude role rule.
   --bundle PATH              Use a local archive with the release's pinned digest.
@@ -145,11 +149,45 @@ find_python() {
     return 1
 }
 
+parse_targets() {
+    raw_targets=$1
+    [ -n "$raw_targets" ] || die "--target needs codex, claude, gemini, cursor, antigravity, both, all or a comma-separated list"
+    parsed_raw=
+    remainder=$raw_targets
+    while :; do
+        case $remainder in
+            *,*)
+                token=${remainder%%,*}
+                remainder=${remainder#*,}
+                more=yes
+                ;;
+            *)
+                token=$remainder
+                more=no
+                ;;
+        esac
+        case $token in
+            codex|claude|gemini|cursor|antigravity) parsed_raw="${parsed_raw:+$parsed_raw }$token" ;;
+            both) parsed_raw="${parsed_raw:+$parsed_raw }codex claude" ;;
+            all) parsed_raw="${parsed_raw:+$parsed_raw }$ALL_TARGETS" ;;
+            *) die "Unknown target: $token" ;;
+        esac
+        [ "$more" = yes ] || break
+    done
+    canonical=
+    for candidate in $ALL_TARGETS; do
+        case " $parsed_raw " in
+            *" $candidate "*) canonical="${canonical:+$canonical }$candidate" ;;
+        esac
+    done
+    printf '%s\n' "$canonical"
+}
+
 while [ "$#" -gt 0 ]; do
     case $1 in
         --target)
-            [ "$#" -ge 2 ] || die "--target needs codex, claude or both"
-            case $2 in codex|claude|both) target_arg=$2 ;; *) die "Unknown target: $2" ;; esac
+            [ "$#" -ge 2 ] || die "--target needs codex, claude, gemini, cursor, antigravity, both or all"
+            target_arg=$(parse_targets "$2")
             shift
             ;;
         --bundle)
@@ -210,16 +248,15 @@ esac
 home_dir=$(normalize_path "$HOME")
 safe_dir "$home_dir"
 
-case $target_arg in
-    codex|claude) targets=$target_arg ;;
-    both) targets='codex claude' ;;
-    *)
-        targets=
-        if command -v codex >/dev/null 2>&1; then targets=codex; fi
-        if command -v claude >/dev/null 2>&1; then targets="${targets:+$targets }claude"; fi
-        [ -n "$targets" ] || die "No Codex or Claude executable found. Select --target codex, claude or both."
-        ;;
-esac
+if [ -n "$target_arg" ]; then
+    targets=$target_arg
+else
+    targets=
+    if command -v codex >/dev/null 2>&1; then targets="${targets:+$targets }codex"; fi
+    if command -v claude >/dev/null 2>&1; then targets="${targets:+$targets }claude"; fi
+    [ -n "$targets" ] ||
+        die "No codex or claude executable found. Name the clients with --target, for example --target gemini."
+fi
 
 load_target_root() {
     case $1 in
@@ -233,6 +270,20 @@ load_target_root() {
         claude)
             claude_home=$(normalize_path "${CLAUDE_CONFIG_DIR:-$home_dir/.claude}") || return 1
             ;;
+        gemini)
+            if [ -n "${GEMINI_CLI_HOME:-}" ]; then
+                gemini_cli_home=$(normalize_path "$GEMINI_CLI_HOME") || return 1
+                gemini_home=$(normalize_path "$gemini_cli_home/.gemini") || return 1
+            else
+                gemini_home=$(normalize_path "$home_dir/.gemini") || return 1
+            fi
+            ;;
+        cursor)
+            cursor_home=$(normalize_path "$home_dir/.cursor") || return 1
+            ;;
+        antigravity)
+            antigravity_home=$(normalize_path "$home_dir/.gemini/config") || return 1
+            ;;
         *) die "Invalid client in the installation state" ;;
     esac
 }
@@ -243,15 +294,18 @@ for selected_target in $targets; do load_target_root "$selected_target"; done
 if [ "$mode" = doctor ]; then
     python=$(find_python) || die "--doctor requires Python 3.11+ on PATH."
     exec "$python" -I -S -B -X utf8 - "$targets" "$home_dir" "${codex_home:-}" "${claude_home:-}" \
-        "$balanced" "$probe_mcp" <<'AGENTS_DOCTOR'
+        "${gemini_home:-}" "${cursor_home:-}" "${antigravity_home:-}" "$balanced" "$probe_mcp" <<'AGENTS_DOCTOR'
 @DOCTOR@
 
 import sys
 from pathlib import Path
 
-def run_doctor(targets, home, codex, claude, balanced, probe):
+def run_doctor(targets, home, codex, claude, gemini, cursor, antigravity, balanced, probe):
     expected = @DOCTOR_CATALOG@
-    roots = {"codex": codex, "claude": claude}
+    roots = {
+        "codex": codex, "claude": claude, "gemini": gemini,
+        "cursor": cursor, "antigravity": antigravity,
+    }
     counts = {"WARN": 0, "ERROR": 0}
 
     def report(level, code, message):
@@ -275,8 +329,10 @@ def run_doctor(targets, home, codex, claude, balanced, probe):
                 probe_mcp(client, report, enabled_servers)
             except Exception:
                 report("WARN", "MCP_UNCHECKED", "Native status unavailable. Check the client directly.")
-        else:
+        elif client in ("codex", "claude"):
             report("INFO", "MCP_OFFLINE", "Login status not tested. Use --probe-mcp to start client checks.")
+        else:
+            report("INFO", "MCP_OFFLINE", f"Login status not tested. Check MCP servers directly in {client}.")
     print(f"Warnings {counts['WARN']} | Errors {counts['ERROR']}")
     return int(any(counts.values()))
 
@@ -341,10 +397,10 @@ read_bundle() {
     awk '
         function payload(path) {
             return path == "roles.tsv" || path == "LICENSE" ||
-                path ~ /^settings\/(main\.tsv|codex\.toml|claude\.json|claude-rules\.md|merge_settings\.py)$/ ||
+                path ~ /^settings\/(main\.tsv|codex\.toml|claude\.json|claude-rules\.md|gemini\.json|merge_settings\.py)$/ ||
                 path ~ /^codex\/agents\/[a-z][a-z0-9_-]*\.toml$/ ||
-                path ~ /^claude\/agents\/[a-z][a-z0-9_-]*\.md$/ ||
-                path ~ /^(codex|claude)\/skills\/[a-z][a-z0-9-]*\/[A-Za-z0-9_][A-Za-z0-9_.-]*(\/[A-Za-z0-9_][A-Za-z0-9_.-]*)*$/
+                path ~ /^(claude|gemini|cursor|antigravity)\/agents\/[a-z][a-z0-9_-]*\.md$/ ||
+                path ~ /^(codex|claude|gemini|cursor|antigravity)\/skills\/[a-z][a-z0-9-]*\/[A-Za-z0-9_][A-Za-z0-9_.-]*(\/[A-Za-z0-9_][A-Za-z0-9_.-]*)*$/
         }
         !($0 == "manifest.tsv" || payload($0)) || seen[$0]++ {bad=1}
         END {exit (bad || !seen["manifest.tsv"] || !seen["roles.tsv"] || !seen["LICENSE"])}
@@ -371,21 +427,21 @@ read_bundle() {
             die "Invalid payload checksum: $member"
     done < "$manifest"
     awk -F "$tab" '
-        NF != 5 || $1 !~ /^(codex|claude)$/ || $2 !~ /^[a-z][a-z0-9_-]*$/ ||
-            $3 !~ /^[A-Za-z0-9._-]+$/ || $4 !~ /^[a-z]+$/ || $5 == "" ||
+        NF != 5 || $1 !~ /^(codex|claude|gemini|cursor|antigravity)$/ || $2 !~ /^[a-z][a-z0-9_-]*$/ ||
+            $3 !~ /^[A-Za-z0-9._\/-]+$/ || $4 !~ /^([a-z]+|-)$/ || $5 == "" ||
             $5 ~ /[[:cntrl:]]/ || names[$1 SUBSEP $2]++ {bad=1}
         END {exit (bad || NR == 0)}
     ' "$roles" || die "Invalid role catalog"
     # Every bundled file other than metadata is tied to a native role or skill
     # entry point. Empty or truncated target releases are rejected.
     while IFS="$tab" read -r target_id role_id _model _effort _purpose; do
-        case $target_id in codex) ext=toml ;; claude) ext=md ;; esac
+        case $target_id in codex) ext=toml ;; *) ext=md ;; esac
         [ -f "$extracted/$target_id/agents/$role_id.$ext" ] ||
             die "The role catalog references a missing agent: $target_id/$role_id"
     done < "$roles"
     awk -F "$tab" '
         FNR == NR {names[$1 SUBSEP $2]=1; next}
-        $2 ~ /^(codex|claude)\/agents\// {
+        $2 ~ /^(codex|claude|gemini|cursor|antigravity)\/agents\// {
             split($2, part, "/")
             sub(/\.[^.]+$/, "", part[3])
             if (!names[part[1] SUBSEP part[3]]) bad=1
@@ -396,10 +452,26 @@ read_bundle() {
         for asset in main.tsv codex.toml claude.json claude-rules.md merge_settings.py; do
             [ -s "$extracted/settings/$asset" ] || die "Missing orchestrator input: $asset"
         done
-        awk -F "$tab" '
-            NF != 3 || $1 !~ /^(codex|claude)$/ || seen[$1]++ ||
-                $2 !~ /^[a-z][a-z0-9.-]+$/ || $3 !~ /^(low|medium|high|xhigh|max)$/ {bad=1}
-            END {exit (bad || NR != 2)}
+        case " $targets " in
+            *" gemini "*)
+                [ -s "$extracted/settings/gemini.json" ] || die "Missing orchestrator input: gemini.json"
+                ;;
+        esac
+        awk -F "$tab" -v selected="$targets" '
+            BEGIN {
+                need_count = split(selected, need, " ")
+            }
+            NF != 3 || $1 !~ /^(codex|claude|gemini|cursor|antigravity)$/ || seen[$1]++ ||
+                $2 !~ /^[a-z0-9][a-z0-9._\/-]*$/ {bad=1}
+            ($1 == "codex" || $1 == "claude") && $3 !~ /^(low|medium|high|xhigh|max)$/ {bad=1}
+            ($1 != "codex" && $1 != "claude") && $3 != "-" {bad=1}
+            END {
+                if (NR == 0 || !seen["codex"] || !seen["claude"]) bad=1
+                for (i = 1; i <= need_count; i++) {
+                    if (!seen[need[i]]) bad=1
+                }
+                exit bad
+            }
         ' "$extracted/settings/main.tsv" || die "Invalid orchestrator catalog"
     fi
 }
@@ -461,6 +533,7 @@ is_preference() {
         codex) [ "$2" = "$codex_home/config.toml" ] ;;
         claude) [ "$2" = "$claude_home/settings.json" ] ||
                 [ "$2" = "$claude_home/rules/agent-crew.md" ] ;;
+        gemini) [ "$2" = "$gemini_home/settings.json" ] ;;
         *) return 1 ;;
     esac
 }
@@ -481,6 +554,24 @@ validate_destination() (
             case $2 in
                 "$claude_home"/agents/*.md|"$claude_home"/skills/*/*) ;;
                 *) die "Managed path is outside the current Claude profile: $2" ;;
+            esac
+            ;;
+        gemini)
+            case $2 in
+                "$gemini_home"/agents/*.md|"$gemini_home"/skills/*/*) ;;
+                *) die "Managed path is outside the current Gemini CLI profile: $2" ;;
+            esac
+            ;;
+        cursor)
+            case $2 in
+                "$cursor_home"/agents/*.md|"$cursor_home"/skills/*/*) ;;
+                *) die "Managed path is outside the current Cursor profile: $2" ;;
+            esac
+            ;;
+        antigravity)
+            case $2 in
+                "$antigravity_home"/agents/*.md|"$antigravity_home"/skills/*/*) ;;
+                *) die "Managed path is outside the current Antigravity profile: $2" ;;
             esac
             ;;
         *) die "Unknown target in the installation records: $1" ;;
@@ -555,13 +646,136 @@ scan_names() (
                 printf 'agents\t%s\t%s\n' "$scan_name" "$item"
             done < "$workspace/claude-paths"
             ;;
+        markdown)
+            for item in "$scan_dir"/*.md; do
+                [ -f "$item" ] || continue
+                scan_name=$(declared_name "$item")
+                [ -n "$scan_name" ] || continue
+                printf 'agents\t%s\t%s\n' "$scan_name" "$item"
+            done
+            ;;
+        antigravity)
+            for item in "$scan_dir"/*.md "$scan_dir"/*/agent.md; do
+                [ -f "$item" ] || continue
+                scan_name=$(declared_name "$item")
+                [ -n "$scan_name" ] || continue
+                printf 'agents\t%s\t%s\n' "$scan_name" "$item"
+            done
+            ;;
     esac
 )
+
+member_digest() {
+    awk -F "$tab" -v member="$1" '$2 == member {print $1}' "$manifest"
+}
+
+# Gemini CLI and Cursor also read the folder that holds the Codex copy, and
+# Cursor reads the Claude Code copy. Such a copy takes the two reference files
+# that name every client's tools and roles.
+uses_shared_text() {
+    case $1 in
+        codex) readers='gemini cursor' ;;
+        claude) readers=cursor ;;
+        *) return 1 ;;
+    esac
+    for reader in $readers; do
+        case " $targets " in *" $reader "*) return 0 ;; esac
+        [ -z "$(head_for "$reader" "$workspace/heads")" ] || return 0
+    done
+    # Keep an installed shared copy verified after its reader was rolled back.
+    awk -F "$tab" '$3 ~ /^gemini\/skills\// {found=1} END {exit !found}' "$workspace/$1.managed"
+}
+
+# List the folders that a client reads besides its own, with the client whose
+# installation writes there. The owner is - when this installer never does.
+other_skill_dirs() (
+    # An invalid variable of a client that is not selected only loses its owner.
+    load_target_root claude 2>/dev/null || :
+    load_target_root gemini 2>/dev/null || :
+    claude_owner=-
+    [ "${claude_home:-}" != "$home_dir/.claude" ] || claude_owner=claude
+    gemini_owner=-
+    [ "${gemini_home:-}" != "$home_dir/.gemini" ] || gemini_owner=gemini
+    case $1 in
+        gemini)
+            codex_owner=-
+            [ "$gemini_owner" = - ] || codex_owner=codex
+            printf '%s\t%s\n' "$codex_owner" "${gemini_home%/.gemini}/.agents/skills"
+            ;;
+        cursor)
+            printf '%s\t%s\n' codex "$home_dir/.agents/skills" \
+                "$claude_owner" "$home_dir/.claude/skills" - "$home_dir/.codex/skills"
+            ;;
+        antigravity)
+            printf '%s\t%s\n' "$gemini_owner" "$home_dir/.gemini/skills" \
+                - "$home_dir/.gemini/antigravity-cli/skills"
+            ;;
+    esac
+)
+
+# Print each Agent Crew copy in those folders whose shared files differ from the
+# client's own rows in $2. Personal folders may be links, and this only reads.
+foreign_skills() (
+    other_skill_dirs "$1" > "$workspace/other-dirs" || exit 1
+    while IFS="$tab" read -r owner other_dir; do
+        for entry in "$other_dir"/*/SKILL.md; do
+            [ -f "$entry" ] || continue
+            skill_name=$(declared_name "$entry")
+            folder=${entry%/SKILL.md}
+            [ "${skill_name:-${folder##*/}}" = agent-crew ] || continue
+            physical=$(CDPATH='' cd -P "$folder" && pwd -P) || exit 1
+            # This run writes the copy itself.
+            if awk -F "$tab" -v path="$physical/SKILL.md" '$2 == path {found=1} END {exit !found}' \
+                "$workspace/wanted"; then continue; fi
+            for shared_file in assignments.md roles.tsv; do
+                own_digest=$(awk -F "$tab" -v client="$1" -v name="$shared_file" '
+                    $1 == client && $3 == client "/skills/agent-crew/references/" name {print $4}
+                ' "$2")
+                shared_path="$folder/references/$shared_file"
+                if [ ! -f "$shared_path" ] || [ "$(sha256 "$shared_path")" != "$own_digest" ]; then
+                    printf '%s\t%s\n' "$owner" "$folder"
+                    break
+                fi
+            done
+        done
+    done < "$workspace/other-dirs"
+)
+
+check_shared_folders() {
+    for client in $targets; do
+        foreign_skills "$client" "$workspace/wanted" > "$workspace/foreign" ||
+            die "Cannot check the other skill folders that $client reads"
+        while IFS="$tab" read -r owner folder; do
+            if [ "$owner" = - ]; then remedy="Move that folder out of the skills directory."
+            else remedy="Add $owner to --target, or move that folder out of the skills directory."
+            fi
+            printf '%s also reads %s, which holds Agent Crew text for another client or release. %s\n' \
+                "$client" "$folder" "$remedy" >> "$workspace/conflicts"
+        done < "$workspace/foreign"
+    done
+}
+
+# The rollback is already committed, so a problem here never fails the run.
+note_shared_folders() {
+    for client in gemini cursor antigravity; do
+        case " $targets " in *" $client "*) continue ;; esac
+        [ -s "$workspace/$client.managed" ] || continue
+        load_target_root "$client" || continue
+        foreign_skills "$client" "$workspace/$client.managed" > "$workspace/foreign" || continue
+        while IFS="$tab" read -r owner folder; do
+            # Report only the folders that this rollback restored.
+            case " $targets " in *" $owner "*) ;; *) continue ;; esac
+            note "$client also reads $folder, which now holds Agent Crew text for another client or release. Install both with --target $owner,$client, or roll both back."
+        done < "$workspace/foreign"
+    done
+}
 
 build_wanted() {
     : > "$workspace/wanted"
     : > "$workspace/conflicts"
     for target_id in $targets; do
+        shared_text=no
+        if uses_shared_text "$target_id"; then shared_text=yes; fi
         scan_skills="$workspace/$target_id.existing"
         case $target_id in
             codex)
@@ -580,6 +794,24 @@ build_wanted() {
                 agents_dir="$claude_home/agents"
                 scan_names "$skills_dir" skills > "$scan_skills"
                 scan_names "$agents_dir" claude >> "$scan_skills"
+                ;;
+            gemini)
+                skills_dir="$gemini_home/skills"
+                agents_dir="$gemini_home/agents"
+                scan_names "$skills_dir" skills > "$scan_skills"
+                scan_names "$agents_dir" markdown >> "$scan_skills"
+                ;;
+            cursor)
+                skills_dir="$cursor_home/skills"
+                agents_dir="$cursor_home/agents"
+                scan_names "$skills_dir" skills > "$scan_skills"
+                scan_names "$agents_dir" markdown >> "$scan_skills"
+                ;;
+            antigravity)
+                skills_dir="$antigravity_home/skills"
+                agents_dir="$antigravity_home/agents"
+                scan_names "$skills_dir" skills > "$scan_skills"
+                scan_names "$agents_dir" antigravity >> "$scan_skills"
                 ;;
         esac
         : > "$workspace/$target_id.has-skills"
@@ -604,6 +836,13 @@ build_wanted() {
                     # Verify the complete bundle, but leave loose skills out of
                     # the desired receipt so normal retirement and rollback apply.
                     if [ "$roles_only" = yes ]; then continue; fi
+                    case $shared_text:$suffix in
+                        yes:agent-crew/references/assignments.md|yes:agent-crew/references/roles.tsv)
+                            member="gemini/skills/$suffix"
+                            expected=$(member_digest "$member")
+                            [ -n "$expected" ] || die "The bundle is missing $member"
+                            ;;
+                    esac
                     ;;
                 "$target_id"/agents/*)
                     suffix=${member#"$target_id"/agents/}
@@ -633,15 +872,27 @@ build_wanted() {
         done
     done
     awk -F "$tab" 'paths[$2]++ {print "Several files target the same destination: " $2}' "$workspace/wanted" >> "$workspace/conflicts"
+    case " $targets " in
+        *" codex "*)
+            if [ "$roles_only" = no ] && [ "$codex_profile_skills" != "$codex_skills" ]; then
+                awk -F "$tab" -v prefix="$codex_profile_skills/" '
+                    $1 != "codex" && index($2, prefix) == 1 {
+                        print "Destination overlaps Codex profile skills directory: " $2
+                    }
+                ' "$workspace/wanted" >> "$workspace/conflicts"
+            fi
+            ;;
+    esac
+    check_shared_folders
 }
 
 load_existing() {
     read_heads > "$workspace/heads"
     awk -F "$tab" '
-        NF != 2 || $1 !~ /^(codex|claude)$/ || seen[$1]++ {bad=1}
+        NF != 2 || $1 !~ /^(codex|claude|gemini|cursor|antigravity)$/ || seen[$1]++ {bad=1}
         END {exit bad}
     ' "$workspace/heads" || die "Invalid installation state"
-    for old_target in codex claude; do
+    for old_target in $ALL_TARGETS; do
         receipt_for "$old_target" "$workspace/heads" > "$workspace/$old_target.managed"
     done
 }
@@ -718,7 +969,11 @@ report_retired_skills() {
 merge_settings() (
     python=$(find_python) || die "Merging existing $1 settings requires Python 3.11+ on PATH. No changes applied."
     "$python" -I -S -B "$extracted/settings/merge_settings.py" "$@" ||
-        die "Cannot safely merge the existing $1 settings. No changes applied."
+        {
+            [ "$1" != gemini ] ||
+                note "Comments in Gemini settings.json are not supported. Remove them, or install without --balanced and set model.name yourself."
+            die "Cannot safely merge the existing $1 settings. No changes applied."
+        }
 )
 
 # The rule is recorded only when written. Plain installs and balanced no-ops
@@ -758,6 +1013,12 @@ stage_preference() (
     result="$workspace/after-$item"
     is_preference "$client" "$destination" || die "Unexpected preference path"
     validate_destination "$client" "$destination" || exit 1
+    if [ "$client" = gemini ] && [ "$mode" = install ] && [ -f "$destination" ]; then
+        # Read the owner's permission bit, because -w is always true for root.
+        locked=$(find "$destination" -prune ! -perm -200) || die "Cannot read the permissions of $destination"
+        [ -z "$locked" ] ||
+            die "Gemini settings.json is read-only. Make it writable, or install without --balanced and set model.name yourself."
+    fi
     prior=$(file_hash "$destination") || exit 1
     if [ "$prior" != - ]; then
         cp "$destination" "$original" || die "Cannot snapshot $client preferences"
@@ -794,6 +1055,8 @@ prepare_preferences() {
                 stage_preference claude claude.json "$claude_home/settings.json"
                 stage_preference claude claude-rules.md "$claude_home/rules/agent-crew.md"
                 ;;
+            gemini) stage_preference gemini gemini.json "$gemini_home/settings.json" ;;
+            cursor|antigravity) ;;
         esac
     done
 }
@@ -815,11 +1078,13 @@ plan_install() {
     # A destination already managed by one target cannot become another
     # target's destination, even with explicit replacement.
     awk -F "$tab" '
-        FILENAME != ARGV[3] {owner[$2]=$1; next}
+        FILENAME != ARGV[ARGC - 1] {owner[$2]=$1; next}
         $2 in owner && owner[$2] != $1 {
             print "Destination is managed by " owner[$2] ": " $2
         }
-    ' "$workspace/codex.managed" "$workspace/claude.managed" "$workspace/wanted" > "$workspace/cross-target"
+    ' "$workspace/codex.managed" "$workspace/claude.managed" \
+      "$workspace/gemini.managed" "$workspace/cursor.managed" \
+      "$workspace/antigravity.managed" "$workspace/wanted" > "$workspace/cross-target"
     cat "$workspace/cross-target" >> "$workspace/conflicts"
     for plan_target in $targets; do
         awk -F "$tab" -v selected="$plan_target" '$1 == selected' "$workspace/wanted" > "$workspace/active-target" ||
@@ -883,13 +1148,16 @@ plan_install() {
         planned_file "$plan_target" "$dest" "$prior" "$desired" "$src"
         mark_changed "$plan_target"
     done < "$workspace/preferences"
-    # Checkpoint both selected profiles together, even for a plain repair
+    # Checkpoint all selected profiles together, even for a plain repair
     # that changed only one client. Otherwise a rollback can rewind an older
-    # installation on the untouched client. Leave true no-ops alone.
-    if [ "$targets" = 'codex claude' ] && [ -s "$workspace/changed" ]; then
-        mark_changed codex
-        mark_changed claude
-    fi
+    # installation on an untouched client. Leave true no-ops alone.
+    case $targets in
+        *' '*)
+            if [ -s "$workspace/changed" ]; then
+                for checkpoint_target in $targets; do mark_changed "$checkpoint_target"; done
+            fi
+            ;;
+    esac
 }
 
 plan_rollback() {
@@ -975,7 +1243,10 @@ report_check() {
     check_failed=no
     if ! report_conflicts; then check_failed=yes; fi
     for check_target in $targets; do
-        native_client=$check_target
+        case $check_target in
+            antigravity) native_client=agy ;;
+            *) native_client=$check_target ;;
+        esac
         if ! command -v "$native_client" >/dev/null 2>&1; then
             note "$check_target: client executable unavailable. File checks can still run."
         fi
@@ -1020,16 +1291,23 @@ list_roles() {
     if [ "$balanced" = yes ]; then
         while IFS="$tab" read -r listed model effort; do
             case " $targets " in *" $listed "*) ;; *) continue ;; esac
-            status=$(awk -F "$tab" -v client="$listed" '
-                $1 == client {seen=1; if ($3 == "-") missing=1; if ($3 != $4) differs=1}
-                END {if (!seen) exit 1; print (missing ? "missing" : (differs ? "differs" : "matches-release"))}
-            ' "$workspace/preferences") || die "Cannot check orchestrator settings"
+            case $listed in
+                cursor|antigravity)
+                    status="client-ui"
+                    ;;
+                *)
+                    status=$(awk -F "$tab" -v client="$listed" '
+                        $1 == client {seen=1; if ($3 == "-") missing=1; if ($3 != $4) differs=1}
+                        END {if (!seen) exit 1; print (missing ? "missing" : (differs ? "differs" : "matches-release"))}
+                    ' "$workspace/preferences") || die "Cannot check orchestrator settings"
+                    ;;
+            esac
             printf '%s\tmain\t%s\t%s\t%s\t-\tMain session defaults\n' "$listed" "$model" "$effort" "$status"
         done < "$extracted/settings/main.tsv"
     fi
     while IFS="$tab" read -r listed role model effort purpose; do
         case " $targets " in *" $listed "*) ;; *) continue ;; esac
-        case $listed in codex) native_ext=toml ;; claude) native_ext=md ;; esac
+        case $listed in codex) native_ext=toml ;; *) native_ext=md ;; esac
         role_member="$listed/agents/$role.$native_ext"
         # Native role files can be independently checked. A file status does
         # not establish model entitlement, active model or tool credentials.
@@ -1109,7 +1387,7 @@ prepare_transaction() {
     else
         : > "$active_txn/rollback-dirs"
     fi
-    for txn_target in codex claude; do
+    for txn_target in $ALL_TARGETS; do
         changed_flag=$(target_changed "$txn_target") || die "Cannot determine whether $txn_target changed"
         case $changed_flag in yes|no) ;; *) die "Invalid change record for $txn_target" ;; esac
         if [ "$changed_flag" = yes ]; then
@@ -1250,7 +1528,18 @@ recover_pending() (
     IFS="$tab" read -r pending_mode pending_targets < "$pending_txn/request.tsv" ||
         die "Cannot read the pending installation request: $pending_id"
     case $pending_mode in install|rollback) ;; *) die "Invalid pending installation mode" ;; esac
-    case $pending_targets in codex|claude|'codex claude') ;; *) die "Invalid pending installation targets" ;; esac
+    [ -n "$pending_targets" ] || die "Invalid pending installation targets"
+    seen_pending=' '
+    for pending_target in $pending_targets; do
+        case $pending_target in
+            codex|claude|gemini|cursor|antigravity) ;;
+            *) die "Invalid pending installation targets" ;;
+        esac
+        case $seen_pending in
+            *" $pending_target "*) die "Invalid pending installation targets" ;;
+        esac
+        seen_pending="$seen_pending$pending_target "
+    done
     # Recovery may need a client the current invocation did not select.
     for pending_target in $pending_targets; do load_target_root "$pending_target" || exit 1; done
     read_heads > "$workspace/recovery-heads" || exit 1
@@ -1366,7 +1655,10 @@ fi
 
 prepare_transaction
 apply_transaction
-if [ "$mode" = rollback ]; then note "Previous installation restored for: $targets"
+if [ "$mode" = rollback ]; then
+    note "Previous installation restored for: $targets"
+    : > "$workspace/wanted"
+    note_shared_folders || :
 else note "Installed $release_version for: $targets"
 fi
 report_removed_edits

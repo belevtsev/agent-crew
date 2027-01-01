@@ -58,11 +58,11 @@ SKILLS = {PUBLIC_SKILL}
 SHA256 = re.compile(r"[0-9a-f]{64}")
 VERSION = re.compile(r"\d+\.\d+\.\d+(?:[-.][a-zA-Z0-9.-]+)?")
 BUNDLE_FILES = {"installer_sha256": "install.sh", "bundle_sha256": "agent-crew.tar.gz"}
-MAX_ARCHIVE = 14_000_000
-MAX_EXPANDED = 16_000_000
+MAX_ARCHIVE = 35_000_000
+MAX_EXPANDED = 38_000_000
 MAX_RUNTIME = 6_000_000
 MAX_MEMBER = 1_000_000
-RUNTIMES = {f"{client}/skills/{PUBLIC_SKILL}/archify/runtime.tar.gz" for client in CLIENTS}
+RUNTIMES = {f"{client}/skills/{PUBLIC_SKILL}/archify/runtime.tar.gz" for client in build.PLATFORMS}
 TRIALS = {"standard": 3, "high-risk": 3, "jira-read": 1}
 COMMON_CHECKS = {
     "native_turn", "root.model", "root.effort", "checkout_scope",
@@ -199,7 +199,7 @@ def read_assets(directory: Path, settings: dict, variant: str, builder=build) ->
                 "asset_file_size")
     hashes = {kind: digest(path) for kind, path in files.items()}
     # Bound decompression before tarfile processes any extended headers. Never
-    # extract a path. Only the two exact pinned runtimes get a larger budget.
+    # extract a path. Only the exact pinned per-client runtimes get a larger budget.
     with gzip.open(files["bundle_sha256"], "rb") as stream:
         payload = stream.read(MAX_EXPANDED + 1)
     require(len(payload) <= MAX_EXPANDED, "asset_expanded_size")
@@ -225,12 +225,12 @@ def read_assets(directory: Path, settings: dict, variant: str, builder=build) ->
                 roles = data.decode("utf-8")
     require(roles is not None, "asset_roles_missing")
     require(not remaining, "asset_missing_member")
-    observed = {client: {} for client in CLIENTS}
+    observed = {client: {} for client in build.PLATFORMS}
     for row in roles.splitlines():
         fields = row.split("\t")
         require(len(fields) == 5, "asset_roles_schema")
         client, role, model, effort, _ = fields
-        require(client in CLIENTS and role not in observed[client], "asset_roles_duplicate")
+        require(client in build.PLATFORMS and role not in observed[client], "asset_roles_duplicate")
         observed[client][role] = {"model": model, "effort": effort}
     for client in CLIENTS:
         require(observed[client] == settings[client][variant][1], "asset_roles_policy")

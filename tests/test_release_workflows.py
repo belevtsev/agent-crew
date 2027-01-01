@@ -465,6 +465,8 @@ gh() {
         self.assertEqual(len(writes), 2)
         notes = (self.root / "created").read_text()
         self.assertNotRegex(notes, r"(?m)^## ")
+        for client in ("Codex", "Claude Code", "Gemini CLI", "Cursor", "Antigravity"):
+            self.assertIn(client, notes)
         # A later attempt reads the predecessor from exactly this line.
         self.assertEqual([line for line in notes.splitlines() if line.startswith("Previous release ")],
                          [self.candidate["body"]])
@@ -676,8 +678,9 @@ done
             self.assertNotEqual(run.returncode, 0)
             self.assertNotIn("Verified upgrade", run.stdout)
         calls.write_text("")
-        # These installs take 69 to more than 120 seconds on hosted macOS runners.
-        run = fake.run_command(command, timeout=300)
+        # With the five-client install this takes about 140 seconds on a busy laptop.
+        # Hosted macOS runners took about twice as long as a laptop before.
+        run = fake.run_command(command, timeout=600)
         self.assertEqual(run.returncode, 0, run.stdout + run.stderr)
         self.assertIn("Verified upgrade from v2.1.0 to v2.2.0", run.stdout)
         self.assertEqual(calls.read_text().splitlines(), [

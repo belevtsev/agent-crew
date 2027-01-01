@@ -42,7 +42,9 @@ class DoctorProfiles(unittest.TestCase):
         for name in ("codex", "claude", "curl", "gh", "acli", "jbcontext", "node"):
             executable(self.home / name, '#!/bin/sh\ntouch "$HOME/ran-command"\nexit 47\n')
         for file, data in self.files.items():
-            if file.startswith(("codex/agents/", "claude/agents/")) or file.endswith("/SKILL.md"):
+            if file.startswith(("codex/agents/", "claude/agents/")) or (
+                file.startswith(("codex/skills/", "claude/skills/")) and file.endswith("/SKILL.md")
+            ):
                 client, relative = file.split("/", 1)
                 root = self.claude if client == "claude" else self.codex
                 if file.startswith("codex/skills/"):

@@ -181,7 +181,7 @@ jobs:
           fi
           if [ "$(jq length <<< "$releases")" = 0 ]; then
             {
-              echo 'Use one Agent Crew skill and 14 specialists in Codex or Claude Code. Describe the work and the coordinator selects the workflow. Diagram Writer can use the bundled Archify renderer by tt-a1i.'
+              echo 'Use one Agent Crew skill and 14 specialists in Codex, Claude Code, Gemini CLI, Cursor or Antigravity. Without --target the installer selects only Codex and Claude Code. Name the other clients, for example --target gemini or --target all. Describe the work and the coordinator selects the workflow. Diagram Writer can use the bundled Archify renderer by tt-a1i.'
               echo
               echo 'Breaking change from v2.x: the unified agent-crew skill replaces coding-team, coding-teams, team-audit, archify, test-first, and clarify. Update saved prompts and AGENTS.md or CLAUDE.md instructions to invoke agent-crew; audit and requirements-clarification requests can now trigger implicitly through it.'
               echo

@@ -17,7 +17,7 @@ jobs:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, macos-latest]
-        part: [installer, git, rest]
+        part: [installer, git, clients, rest]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     steps:

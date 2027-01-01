@@ -160,6 +160,10 @@ def _native_mcp(client, cwd):
 
 
 def probe_mcp(client, report, enabled_servers):
+    if client not in ("codex", "claude"):
+        report("INFO", "MCP_PROBE_UNSUPPORTED",
+               f"Live MCP probing is only supported for Codex and Claude Code. Check MCP servers directly in {client}.")
+        return
     previous = {number: signal.getsignal(number)
                 for number in (signal.SIGTERM, signal.SIGHUP, signal.SIGINT)}
 

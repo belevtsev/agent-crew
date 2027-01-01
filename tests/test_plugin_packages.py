@@ -142,7 +142,7 @@ class PluginPackages(unittest.TestCase):
 
     def test_marketplace_exposes_one_agent_crew_workflow_with_private_routes(self):
         with ZipFile(io.BytesIO(self.package())) as archive:
-            for client in build.PLATFORMS:
+            for client in ("codex", "claude"):
                 root = f"agent-crew-marketplace/plugins/{client}/"
                 names = {name.removeprefix(root) for name in archive.namelist() if name.startswith(root)}
                 for check, expected in (

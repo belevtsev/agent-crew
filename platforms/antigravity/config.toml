@@ -1,0 +1,30 @@
+# Main session model is configured in Antigravity settings.
+main = ["inherit", ""]
+
+[assignments]
+architect = ["pro", ""]
+coder = ["pro", ""]
+coder_pro = ["pro", ""]
+debugger = ["pro", ""]
+reviewer = ["pro", ""]
+risk_reviewer = ["pro", ""]
+lookup = ["flash", ""]
+context_explorer = ["flash", ""]
+verifier = ["flash", ""]
+jira = ["flash", ""]
+jira_writer = ["pro", ""]
+github = ["flash", ""]
+docs_writer = ["pro", ""]
+diagram_writer = ["pro", ""]
+
+[tools]
+inspect = ["read_file", "send_message"]
+execute = ["read_file", "run_command", "manage_task", "send_message"]
+edit = ["read_file", "edit_file", "write_file", "run_command", "manage_task", "send_message"]
+draft = ["read_file", "send_message"]
+
+[command_execution_policy]
+inspect = "off"
+execute = "sandbox"
+edit = "sandbox"
+draft = "off"

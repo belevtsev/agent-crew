@@ -80,12 +80,13 @@ exit "$result"
         return run.stdout.strip()
 
     def test_git_inputs_are_the_same_for_both_clients(self):
-        self.assertEqual(list(self.inputs), ["codex", "claude"])
+        self.assertEqual(list(self.inputs), list(build.PLATFORMS))
         for name in (*SCRIPTS, *GUIDES):
             with self.subTest(name=name):
                 self.assertTrue(self.inputs["codex"][name])
-                self.assertEqual(self.inputs["claude"][name], self.inputs["codex"][name],
-                                 "The Git tests now repeat for each client. Rebalance tools/ci_scope.py.")
+                for client in build.PLATFORMS:
+                    self.assertEqual(self.inputs[client][name], self.inputs["codex"][name],
+                                     "The Git tests now repeat for each client. Rebalance tools/ci_scope.py.")
         self.assertEqual(self.once, ["codex"])
 
     def test_differing_inputs_run_every_client(self):
@@ -96,7 +97,7 @@ exit "$result"
         for path in shared:
             with self.subTest(path=path):
                 changed = {**shared, path: shared[path].replace(b"true", b"false")}
-                self.assertEqual(clients_to_run(git_inputs(changed)), ["codex", "claude"])
+                self.assertEqual(clients_to_run(git_inputs(changed)), list(build.PLATFORMS))
         prose = "claude/skills/agent-crew/references/review.md"
         self.assertEqual(clients_to_run(git_inputs({**shared, prose: b"Other. " + shared[prose]})), ["codex"])
 

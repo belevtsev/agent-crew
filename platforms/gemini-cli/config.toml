@@ -1,0 +1,37 @@
+# Applied to the main session only when the user selects --balanced.
+main = ["gemini-3.1-pro-preview", ""]
+
+[assignments]
+architect = ["gemini-3.1-pro-preview", ""]
+coder = ["gemini-3.1-pro-preview", ""]
+coder_pro = ["gemini-3.1-pro-preview", ""]
+debugger = ["gemini-3.1-pro-preview", ""]
+reviewer = ["gemini-3.1-pro-preview", ""]
+risk_reviewer = ["gemini-3.1-pro-preview", ""]
+lookup = ["gemini-3-flash-preview", ""]
+context_explorer = ["gemini-3-flash-preview", ""]
+verifier = ["gemini-3-flash-preview", ""]
+jira = ["gemini-3-flash-preview", ""]
+jira_writer = ["gemini-3.1-pro-preview", ""]
+github = ["gemini-3-flash-preview", ""]
+docs_writer = ["gemini-3.1-pro-preview", ""]
+diagram_writer = ["gemini-3.1-pro-preview", ""]
+
+[tools]
+inspect = ["read_file", "glob", "grep_search", "list_directory"]
+execute = ["read_file", "glob", "grep_search", "list_directory", "run_shell_command"]
+edit = ["read_file", "glob", "grep_search", "list_directory", "run_shell_command", "write_file", "replace"]
+draft = ["read_file"]
+
+# Without these fields the client stops a role at 30 turns or 10 minutes.
+[max_turns]
+inspect = 100
+execute = 100
+edit = 200
+draft = 30
+
+[timeout_mins]
+inspect = 30
+execute = 60
+edit = 60
+draft = 10
