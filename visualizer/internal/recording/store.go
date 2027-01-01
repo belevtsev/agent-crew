@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"fmt"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -12,7 +13,8 @@ import (
 
 	"github.com/belevtsev/agent-crew/visualizer/internal/state"
 	"golang.org/x/sys/unix"
-	_ "modernc.org/sqlite"
+	"modernc.org/sqlite"
+	sqlite3 "modernc.org/sqlite/lib"
 )
 
 const schema = `
@@ -232,7 +234,7 @@ func databaseCreated(ctx context.Context, db *sql.DB) (bool, error) {
 	var version int
 	var empty bool
 	if err := db.QueryRowContext(ctx, "SELECT user_version, NOT EXISTS (SELECT 1 FROM sqlite_schema) FROM pragma_user_version").Scan(&version, &empty); err != nil {
-		return false, databaseError(ctx, "cannot read recording database version")
+		return false, readError(ctx, err, "cannot read recording database version")
 	}
 	if version == 3 {
 		return true, nil
@@ -263,6 +265,18 @@ func databaseError(ctx context.Context, message string) error {
 		return ctx.Err()
 	}
 	return errors.New(message)
+}
+
+// readError is databaseError for a read that can also prove damage.
+func readError(ctx context.Context, err error, message string) error {
+	var failure *sqlite.Error
+	if ctx.Err() == nil && errors.As(err, &failure) {
+		switch failure.Code() & 0xff { // The low byte is the primary result code.
+		case sqlite3.SQLITE_NOTADB, sqlite3.SQLITE_CORRUPT:
+			return fmt.Errorf("%s: %w", message, ErrDamagedDatabase)
+		}
+	}
+	return databaseError(ctx, message)
 }
 
 func (s *Store) cutoff(now time.Time) int64 {

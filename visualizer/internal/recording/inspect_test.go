@@ -114,8 +114,38 @@ func TestSessionCountAndClockAheadOnlyInspect(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(config.Root, state.DatabaseName), []byte("damaged"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := SessionCount(ctx, config.Root, config.Generation); err == nil {
-		t.Error("damaged database returned a session count")
+	if _, err := SessionCount(ctx, config.Root, config.Generation); !errors.Is(err, ErrDamagedDatabase) {
+		t.Errorf("session count of a damaged database = %v", err)
+	}
+	if _, err := ClockAhead(ctx, config.Root, config.Generation, syntheticTime); !errors.Is(err, ErrDamagedDatabase) {
+		t.Errorf("clock of a damaged database = %v", err)
+	}
+}
+
+func TestClockAheadNamesADamagedClockPage(t *testing.T) {
+	ctx := context.Background()
+	s, config := setup(t)
+	enroll(t, s, privateSession)
+	path := filepath.Join(config.Root, state.DatabaseName)
+	db, err := sql.Open("sqlite", path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	var page, size int
+	if err := db.QueryRow("SELECT rootpage, page_size FROM sqlite_schema, pragma_page_size WHERE name='recording_clock'").Scan(&page, &size); err != nil {
+		t.Fatal(err)
+	}
+	if err := db.Close(); err != nil {
+		t.Fatal(err)
+	}
+	data := databaseBytes(t, config)
+	copy(data[(page-1)*size:page*size], bytes.Repeat([]byte{0xff}, size))
+	if err := os.WriteFile(path, data, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := ClockAhead(ctx, config.Root, config.Generation, syntheticTime); !errors.Is(err, ErrDamagedDatabase) {
+		t.Errorf("clock on a damaged page = %v", err)
 	}
 }
 

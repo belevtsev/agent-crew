@@ -866,13 +866,15 @@ summary:hover { color: var(--accent); }
   .mode { min-height: 25px; }
   .team-item[data-depth="3"], .team-item[data-depth="4"] { --indent: 38px; }
   .branch-guide[data-level="3"] { display: none; }
-  .office-station .station-tag strong {
+  .office-station .station-tag strong:where(:not(.seat-role-compact)) {
     display: -webkit-box;
     white-space: normal;
     overflow-wrap: anywhere;
     -webkit-box-orient: vertical;
     -webkit-line-clamp: 2;
   }
+  /* Keep the front desk's badge clear of the coordinator label. */
+  .agent-desk:nth-child(5) { transform: translate(-50%, calc(-50% + 10px)); }
   .agent-desk :is(.seat-role, .seat-status) { white-space: normal; overflow-wrap: anywhere; }
   .facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .observation { grid-template-columns: 28px minmax(0, 1fr) auto 7px; gap: 3px 6px; }
@@ -898,7 +900,7 @@ summary:hover { color: var(--accent); }
   .live-button .pixel-icon { display: none; }
 }
 @media (max-width: 340px) {
-  .session-desk { top: 38%; }
+  .session-desk { top: 34%; }
 }
 
 @media (prefers-reduced-motion: reduce) {
