@@ -6,6 +6,8 @@ A skill supplies instructions for a task. A role is the specialist who does the 
 
 You can name project skills in a request or let the coordinator route them by scope and stage. Add optional project rules for steps that require specific skills.
 
+The folders, instruction files and commands below are for Codex and Claude Code. For Gemini CLI, Cursor and Antigravity, follow the vendor's documentation for skill folders and instruction files. The project map works the same way.
+
 ## Project guidelines
 
 Before matching skills, the coordinator uses native search and file reads in either client. It looks for `CONTRIBUTING.md`, READMEs, relevant docs and architecture decision records (ADRs) at the checkout root and along the affected directory chain. It also reads applicable `AGENTS.md` or `CLAUDE.md` instructions. Finding unlinked guidelines requires no opt-in, additional project skill, shell access or Node.js.
@@ -72,7 +74,7 @@ For a recurring rule, put a short instruction in the project’s `AGENTS.md` for
 
 ### Optional rules for a module
 
-When a specific skill must cover a step, both clients understand the same optional `.agents/skill-routes.json` at the checkout root. Keep it in the project that owns the rules. This example uses project skills called `retry-tests` and `service-review`.
+When a specific skill must cover a step, every client uses the same optional `.agents/skill-routes.json` at the checkout root. Keep it in the project that owns the rules. This example uses project skills called `retry-tests` and `service-review`.
 
 ```json
 {
@@ -109,6 +111,8 @@ For Claude Code, use its configured skills directory.
 ```sh
 resolver="${CLAUDE_CONFIG_DIR:-$HOME/.claude}/skills/agent-crew/scripts/route-skills.mjs"
 ```
+
+For the other clients, use `agent-crew/scripts/route-skills.mjs` in the client's [skills folder](install.md#what-changes).
 
 In the same shell, check the rules with both project skills available, then with only `retry-tests`.
 

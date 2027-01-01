@@ -201,6 +201,7 @@ Even a complete run leaves these parts of the workflow unmeasured.
 - The integrated plugin with visualization. The runners install the standalone
   package and cannot load the plugin. No run shows that a model calls `begin`,
   publishes plan updates or follows the Codex fallback instructions.
+- Whether a specialist starts without the conversation history, in any client.
 
 The [offline scenarios](../evals/README.md) `additive-feature`,
 `ambiguous-request`, `authorized-commit`, `simple-plan-only` and

@@ -187,7 +187,7 @@ jobs:
               echo
               echo 'Archify runs locally with Node.js 18 or newer. Browser checks use a local Chromium browser.'
               echo
-              echo 'Add --balanced to opt in to the recommended model and reasoning settings for the selected clients.'
+              echo 'Add --balanced to set the recommended main model and reasoning effort in Codex and Claude Code, and the main model in Gemini CLI. It changes no main setting in Cursor or Antigravity.'
               echo
               echo 'The architect specialist writes every plan. Codex plugin users need the matching roles from install.sh --roles-only.'
               echo

@@ -3,6 +3,7 @@ package schedule
 import (
 	"context"
 	"errors"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"slices"
@@ -180,5 +181,31 @@ func TestSchedulerErrorsNameTheirCause(t *testing.T) {
 		if !errors.Is(err, ErrUnsafeFolder) {
 			t.Errorf("%s in a shared folder = %v", name, err)
 		}
+	}
+}
+
+// A folder left behind by root also refuses new files.
+func TestInstallInAnUnwritableFolderNamesTheFolder(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("root can write to every folder")
+	}
+	ctx := context.Background()
+	cfg, _, files := fixture(t)
+	folder := filepath.Dir(files[0])
+	if err := os.MkdirAll(folder, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(folder, 0o555); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Chmod(folder, 0o700) })
+	if err := requireScheduler(t, cfg).Install(ctx); !errors.Is(err, ErrUnsafeFolder) || !errors.Is(err, fs.ErrPermission) {
+		t.Errorf("install = %v, want an unsafe folder without permission", err)
+	}
+	if err := os.Chmod(folder, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := requireScheduler(t, cfg).Install(ctx); err != nil {
+		t.Errorf("install after the repair = %v", err)
 	}
 }

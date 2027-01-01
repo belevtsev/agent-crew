@@ -86,11 +86,12 @@ If public verification fails, identify the release as published with verificatio
 
 After both public jobs pass, use a separate documentation change to set `PUBLISHED_VERSION` to the verified tag. Wait for `directory-plugins` to finish before you merge that change. If it failed and a rerun can fix it, rerun the workflow first, because a full rerun is rejected once `main` has moved. If a rerun cannot fix it, merge the change anyway: a corrective release requires `PUBLISHED_VERSION` to name the latest release. Update every statement tied to the published version:
 
-- In the [README](../README.md): the release link, skill count, public skill table, the `--balanced` sentence about the published installer and the introduction to the role catalog.
+- In the [README](../README.md): the release link, skill count, the `--balanced` sentence about the published installer and the introduction to the role catalog.
 - In the [install guide](install.md): the release page link, pinned curl command, archive name and update paragraph in [Inspect and install](install.md#inspect-and-install), the public skill inventory, the paths in [What changes](install.md#what-changes), the state directory in [Backups and recovery](install.md#backups-and-recovery) and the expected models in [Verify in fresh sessions](install.md#verify-in-fresh-sessions).
 - In the [role reference](roles.md): the Balanced package sentence and the plugin role names.
+- For each client the release now supports: remove the wording that limits it to checkout builds, in the [README](../README.md), [install guide](install.md) and [tools guide](tools.md). If you rename the [additional clients heading](install.md#additional-clients-in-checkout-builds), update the link to it at the top of the install guide.
 
-Link role catalogs to the [current README catalog](../README.md#balanced-role-catalog), not to a tagged README, which is written before publication. Remove wording that calls the release unpublished. Keep the latest download link stable. Finally, search the README and `docs/` for the previous version and keep only historical references.
+Link role catalogs to the [current README catalog](../README.md#balanced-role-catalog), not to a tagged README, which is written before publication. Remove wording that calls the release unpublished. Keep the latest download link stable. Finally, search the README and `docs/` for the previous version and keep only historical references. Also search them for `checkout`, which finds limits that name no version.
 
 Released packages link to three install guide headings on `main`: [Match the native roles to the plugin](install.md#match-the-native-roles-to-the-plugin), [Install from a local marketplace](install.md#install-from-a-local-marketplace) and [Lightweight Claude directory plugin](install.md#lightweight-claude-directory-plugin). Keep those headings.
 

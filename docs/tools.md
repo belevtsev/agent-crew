@@ -8,7 +8,7 @@ Start with a signed-in Codex or Claude Code session in a repository, or a Gemini
 
 | Task | What the team uses | What to do if it is missing |
 | --- | --- | --- |
-| Find a symbol | Native file search, `git grep`, or ripgrep (`rg`) | Give `lookup` the name or path. Direct reads work too. |
+| Find a symbol | Native file search, `git grep`, or ripgrep (`rg`) | Give `lookup` the name or path. Direct reads work too. Antigravity read-only roles cannot search, so give them exact file paths or use `context-explorer`. |
 | Trace an unfamiliar behavior | `jbcontext` searches an indexed project by meaning. The explorer verifies hits in the checkout. | Use targeted text search, callers, and tests. An index may be unavailable or out of date. |
 | Separate several stories | [Git worktrees](https://git-scm.com/docs/git-worktree) give each story its own checkout and branch. | Plan dependencies from the supplied scope. Wait for a suitable checkout before implementation. |
 | Build, test, or diagnose | The repository’s documented commands, toolchain, fixtures, and approved services | Report the missing prerequisite and affected checks. Keep independent checks running. |
@@ -104,6 +104,8 @@ For Claude Code, use its configured skills directory.
 ```sh
 archify="${CLAUDE_CONFIG_DIR:-$HOME/.claude}/skills/agent-crew/archify/bin/archify.mjs"
 ```
+
+For Gemini CLI, Cursor and Antigravity, use `agent-crew/archify/bin/archify.mjs` in the client's [skills folder](install.md#what-changes).
 
 For the published v2.3.0 standalone installer, use `$HOME/.agents/skills/archify/bin/archify.mjs` in Codex or `${CLAUDE_CONFIG_DIR:-$HOME/.claude}/skills/archify/bin/archify.mjs` in Claude Code.
 

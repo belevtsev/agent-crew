@@ -208,6 +208,8 @@ class MultiClientBuildTests(unittest.TestCase):
             self.assertEqual(handoff.count(build.SHARED_DISPATCH), 1, client)
             for tool in ("`spawn_agent`", "`Agent`", "`invoke_subagent`", "Gemini CLI subagent", "Cursor subagent"):
                 self.assertIn(tool, handoff, client)
+            self.assertIn("Antigravity read-only roles cannot search, so give them exact file paths or use "
+                          "`context-explorer`.", handoff, client)
             self.assertEqual(shared(client, "assignments.md"), shared("gemini", "assignments.md"), client)
             self.assertEqual(shared(client, "roles.tsv"), self.files["roles.tsv"], client)
 
@@ -621,15 +623,26 @@ class MultiClientInstallerAndDoctorTests(InstallerCase):
         rolled = self.act("codex", "--rollback")
         self.assert_plain("codex", ".agents")
         self.assertIn(f"gemini also reads {folder}, which now holds Agent Crew text for another client or "
-                      "release. Install both with --target codex,gemini, or roll both back.", rolled.stderr)
+                      "release. Install both with --target codex,gemini, or roll back gemini too with --target gemini "
+                      "--rollback.", rolled.stderr)
         doctor = self.act("gemini", "--doctor", expect_ok=False)
         self.assertIn("WARN [gemini] SKILL_SHARED - ~/.agents/skills, which this client also reads, has an "
                       "Agent Crew copy for another client or release.", doctor.stdout)
         self.assertNotIn(str(self.home), doctor.stdout)
         checked = self.act("gemini", "--check", expect_ok=False)
         self.assertIn(f"gemini also reads {folder}", checked.stderr)
+        for directory in (self.home, self.state):
+            shutil.copytree(directory, self.root / f"saved-{directory.name}")
         self.act("codex,gemini")
         self.act("codex,gemini", "--check")
+        # From the same point, the other printed option leaves Codex at its first installation.
+        for directory in (self.home, self.state):
+            shutil.rmtree(directory)
+            (self.root / f"saved-{directory.name}").rename(directory)
+        self.act("gemini", "--rollback")
+        self.assertFalse(self.skill(".gemini").exists())
+        self.assert_plain("codex", ".agents")
+        self.act("codex", "--check")
 
     def test_doctor_reports_each_shared_folder(self) -> None:
         cases = (("gemini", ".agents", "~/.agents/skills", "codex"),
@@ -648,6 +661,19 @@ class MultiClientInstallerAndDoctorTests(InstallerCase):
                 for name in SHARED_FILES:
                     (references / name).write_bytes(self.files[f"gemini/skills/agent-crew/references/{name}"])
                 self.assertIn("Warnings 0 | Errors 0", self.act(client, "--doctor").stdout)
+
+    def test_doctor_names_an_installation_only_for_a_folder_it_writes(self) -> None:
+        both, move = "Install both clients with one --target list.", "Move that copy out of the skills directory."
+        for client, root, variable, default in (("cursor", ".claude", "CLAUDE_CONFIG_DIR", self.home / ".claude"),
+                                                ("antigravity", ".gemini", "GEMINI_CLI_HOME", self.home)):
+            self.skill(root).mkdir(parents=True)
+            (self.skill(root) / "SKILL.md").write_bytes(self.files["codex/skills/agent-crew/SKILL.md"])
+            for folder, remedy in ((default, both), (self.home / "other", move)):
+                with self.subTest(client=client, folder=folder):
+                    self.env[variable] = str(folder)
+                    output = self.act(client, "--doctor", expect_ok=False).stdout
+                    self.assertIn(f"~/{root}/skills, which this client also reads, has an Agent Crew copy "
+                                  f"for another client or release. {remedy}\n", output)
 
     def test_doctor_reports_an_unreadable_shared_folder(self) -> None:
         self.act("gemini")
@@ -738,7 +764,9 @@ class MultiClientInstallerAndDoctorTests(InstallerCase):
                 self.assertTrue((self.home / ".cursor/agents/reviewer.md").is_file())
                 self.assertTrue(moved.is_file())
                 for mode in ("--check", "--dry-run"):
-                    self.assertIn("A transaction is pending.", self.act(following, mode, expect_ok=False).stderr)
+                    self.assertIn("A transaction is pending. Repeat the interrupted command to recover. A rollback "
+                                  "after an interrupted installation also undoes the installation before it.",
+                                  self.act(following, mode, expect_ok=False).stderr)
                 self.assertIn("Recovered pending installation", self.act(following).stderr)
                 self.assertFalse(pending.exists())
                 self.act(following, "--check")

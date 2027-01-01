@@ -477,6 +477,49 @@ func TestSharedRecordingFolderIsNamed(t *testing.T) {
 	}
 }
 
+func TestUnsafeParentOfTheRecordingFolderIsNamed(t *testing.T) {
+	for name, breakParent := range map[string]func(*testing.T, string){
+		"symlink": func(t *testing.T, local string) {
+			if err := os.Rename(local, local+"-real"); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.Symlink(local+"-real", local); err != nil {
+				t.Fatal(err)
+			}
+		},
+		"group-writable": func(t *testing.T, local string) {
+			if err := os.Chmod(local, 0o775); err != nil {
+				t.Fatal(err)
+			}
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			f := newFixture(t)
+			svc, root := enabled(t, f, recording.Claude)
+			breakParent(t, filepath.Dir(filepath.Dir(filepath.Dir(root))))
+			requireState(t, svc, Unknown, ReasonStateDirUnsafe)
+			if text := ReasonStateDirUnsafe.Text(); !strings.Contains(text, "a folder above it") {
+				t.Errorf("text = %q, want it to cover the parent folders", text)
+			}
+		})
+	}
+}
+
+// Each client shows its own copy of the folder sentences.
+func TestFolderSentencesMatchInEveryClient(t *testing.T) {
+	for _, path := range []string{"../claudemod/register.js", "../viewer/web/app.js"} {
+		source, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, reason := range []Reason{ReasonLaunchAgentsUnsafe, ReasonStateDirUnsafe} {
+			if want := fmt.Sprintf("  %s: %q,", reason, reason.Text()); !strings.Contains(string(source), want) {
+				t.Errorf("%s lacks %s", path, want)
+			}
+		}
+	}
+}
+
 func TestFailedChangesNameTheirReason(t *testing.T) {
 	f := newFixture(t)
 	svc, _ := f.service(t, recording.Claude, "cache")

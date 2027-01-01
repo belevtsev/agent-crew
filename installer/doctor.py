@@ -380,14 +380,20 @@ def _check_shared_skills(client, home, root, expected, report):
         return
     both = "Install both clients with one --target list."
     move = "Move that copy out of the skills directory."
+
+    def remedy_for(variable, default):
+        """Installing both helps only when that client's installation writes to its default folder."""
+        value = os.environ.get(variable)
+        return both if not value or os.path.realpath(value) == os.path.realpath(default) else move
+
     # Codex writes only to the home folder, and GEMINI_CLI_HOME can name another one.
     gemini_folder = ("~/.agents/skills", both) if root.parent == home else ("$GEMINI_CLI_HOME/.agents/skills", move)
     folders = {
         "gemini": [(root.parent / ".agents/skills", *gemini_folder)],
         "cursor": [(home / ".agents/skills", "~/.agents/skills", both),
-                   (home / ".claude/skills", "~/.claude/skills", both),
+                   (home / ".claude/skills", "~/.claude/skills", remedy_for("CLAUDE_CONFIG_DIR", home / ".claude")),
                    (home / ".codex/skills", "~/.codex/skills", move)],
-        "antigravity": [(home / ".gemini/skills", "~/.gemini/skills", both),
+        "antigravity": [(home / ".gemini/skills", "~/.gemini/skills", remedy_for("GEMINI_CLI_HOME", home)),
                         (home / ".gemini/antigravity-cli/skills", "~/.gemini/antigravity-cli/skills", move)],
     }[client]
 
