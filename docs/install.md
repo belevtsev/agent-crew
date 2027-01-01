@@ -115,11 +115,11 @@ Checkout builds also support standalone installations for **Gemini CLI** (`gemin
 
 | Target | Profile directory (override env var) | Managed paths | `--balanced` main setting |
 | --- | --- | --- | --- |
-| `gemini` | `~/.gemini` (`GEMINI_HOME`) | `skills/agent-crew/`, `agents/*.md` | Merges `model.name` into `settings.json` |
+| `gemini` | `~/.gemini` (`GEMINI_CLI_HOME` → `$GEMINI_CLI_HOME/.gemini`, or `GEMINI_HOME`) | `skills/agent-crew/`, `agents/*.md` | Merges `model.name` into `settings.json` |
 | `cursor` | `~/.cursor` (`CURSOR_HOME`) | `skills/agent-crew/`, `agents/*.md` | Configured in Cursor UI; specialist files set `inherit`/`fast` and `readonly` |
 | `antigravity` | `~/.gemini/config` (`ANTIGRAVITY_CONFIG_DIR`) | `skills/agent-crew/`, `agents/*.md` | Configured in Antigravity UI; specialist files set `pro`/`flash` and `commandExecutionPolicy` |
 
-Gemini CLI (`~/.gemini/`) and Antigravity (`~/.gemini/config/`) write to disjoint paths, so installing both together (`--target gemini,antigravity`) has no file conflict; in Antigravity CLI, `~/.gemini/config/skills/` takes precedence over `~/.gemini/skills/`. Similarly, installing both Claude Code and Cursor keeps each client’s managed files in its own root. `--doctor` validates settings, roles, skills, and MCP configs offline for all five clients; `--probe-mcp` remains Codex and Claude Code only.
+Gemini CLI (`~/.gemini/`) and Antigravity (`~/.gemini/config/`) write to disjoint paths, so installing both together (`--target gemini,antigravity`) has no file conflict; in Antigravity CLI, `~/.gemini/config/skills/` takes precedence over `~/.gemini/skills/`. Similarly, installing both Claude Code and Cursor keeps each client’s managed files in its own root (Cursor also discovers `~/.claude/agents/` as a fallback behind `~/.cursor/agents/`). When omitting `--target`, auto-detection checks `PATH` executables (`codex`, `claude`, `gemini`, `cursor`, `agy`), so pass `--target cursor` explicitly if Cursor’s optional `cursor` shell command is not on `PATH`. `--doctor` validates settings, roles, skills, and MCP configs offline for all five clients; `--probe-mcp` remains Codex and Claude Code only.
 
 ## Codex release marketplace
 

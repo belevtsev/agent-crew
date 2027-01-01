@@ -36,7 +36,7 @@ PLATFORM_SPECS: dict[str, PlatformSpec] = {
     "claude": PlatformSpec("claude-code", "Claude Code", "kebab", ".md", r"claude-[a-z0-9.-]+", True, True),
     "gemini": PlatformSpec("gemini-cli", "Gemini CLI", "kebab", ".md", r"(?:gemini-[a-z0-9.-]+|inherit|auto)", False, True),
     "cursor": PlatformSpec("cursor", "Cursor", "kebab", ".md", r"(?:inherit|fast|[a-z0-9][a-z0-9._/-]*)", False, False),
-    "antigravity": PlatformSpec("antigravity", "Antigravity", "kebab", ".md", r"(?:inherit|pro|flash|flash_lite)", False, False),
+    "antigravity": PlatformSpec("antigravity", "Antigravity", "kebab", ".md", r"(?:inherit|pro|flash)", False, False),
 }
 PLATFORMS = {name: spec.directory for name, spec in PLATFORM_SPECS.items()}
 SKILL_NAME = "agent-crew"
@@ -54,7 +54,7 @@ DISPATCH_SENTENCE = "Use Codex `spawn_agent` or Claude Code `Agent`."
 CLIENT_DISPATCH = {
     "gemini": "Use the installed Gemini CLI subagent tool.",
     "cursor": "Use the installed Cursor subagent.",
-    "antigravity": "Use `invoke_subagent` with `Model: inherit`.",
+    "antigravity": "Use `invoke_subagent` with the role's model.",
 }
 
 

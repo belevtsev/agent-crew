@@ -96,10 +96,13 @@ class MultiClientBuildTests(unittest.TestCase):
             self.assertIn(meta["model"], {"pro", "flash"})
             self.assertEqual(meta["model"], settings["assignments"][role][0])
             self.assertEqual(meta["tools"], settings["tools"][spec["capability"]])
-            expected_policy = "off" if spec["capability"] in {"inspect", "draft"} else "sandbox"
+            expected_policy = "off" if spec["capability"] == "draft" else "sandbox"
             self.assertEqual(meta["commandExecutionPolicy"], expected_policy)
-            if spec["capability"] in {"inspect", "draft"}:
+            if spec["capability"] == "draft":
                 self.assertNotIn("run_command", meta["tools"])
+            else:
+                self.assertIn("run_command", meta["tools"])
+            if spec["capability"] != "edit":
                 self.assertNotIn("edit_file", meta["tools"])
                 self.assertNotIn("write_file", meta["tools"])
             self.assertTrue(body.strip())
@@ -110,7 +113,7 @@ class MultiClientBuildTests(unittest.TestCase):
             "claude": "Use Codex `spawn_agent` or Claude Code `Agent`.",
             "gemini": "Use the installed Gemini CLI subagent tool.",
             "cursor": "Use the installed Cursor subagent.",
-            "antigravity": "Use `invoke_subagent` with `Model: inherit`.",
+            "antigravity": "Use `invoke_subagent` with the role's model.",
         }
         for client, phrase in expected.items():
             handoff = self.files[f"{client}/skills/agent-crew/references/assignments.md"].decode()
@@ -204,8 +207,10 @@ class MultiClientInstallerAndDoctorTests(unittest.TestCase):
 
                 doctor = self.run_installer("--doctor", "--target", client, "--balanced")
                 self.assertIn("Warnings 0 | Errors 0", doctor.stdout)
+                self.assertIn(f"INFO [{client}] MCP_OFFLINE - Login status not tested. Check MCP servers directly in {client}.", doctor.stdout)
+                self.assertNotIn("--probe-mcp", doctor.stdout)
                 if client == "gemini":
-                    self.assertIn(f"PASS [gemini] MAIN_SETTINGS", doctor.stdout)
+                    self.assertIn("PASS [gemini] MAIN_SETTINGS", doctor.stdout)
                 else:
                     self.assertIn(f"INFO [{client}] MAIN_SETTINGS", doctor.stdout)
 
@@ -275,6 +280,65 @@ class MultiClientInstallerAndDoctorTests(unittest.TestCase):
         warned = self.run_installer("--doctor", "--target", "gemini", "--balanced",
                                     env=env_override, expect_ok=False)
         self.assertIn("WARN [gemini] MODEL_OVERRIDE", warned.stdout)
+
+    def test_gemini_malformed_settings_does_not_report_zero_mcp_servers(self) -> None:
+        self.run_installer("--target", "gemini", "--bundle", str(self.bundle))
+        (self.home / ".gemini/settings.json").write_text("{not valid json", encoding="utf-8")
+        result = self.run_installer("--doctor", "--target", "gemini", expect_ok=False)
+        self.assertIn("ERROR [gemini] MAIN_SETTINGS", result.stdout)
+        self.assertNotIn("MCP_CONFIG", result.stdout)
+
+    def test_gemini_cli_home_resolves_dot_gemini_profile(self) -> None:
+        cli_home = self.root / "gemini-cli-home"
+        cli_home.mkdir()
+        env = {**self.env, "GEMINI_CLI_HOME": str(cli_home)}
+        self.run_installer("--target", "gemini", "--balanced", "--bundle", str(self.bundle), env=env)
+        self.assertTrue((cli_home / ".gemini/skills/agent-crew/SKILL.md").is_file())
+        self.assertTrue((cli_home / ".gemini/settings.json").is_file())
+        self.assertFalse((self.home / ".gemini").exists())
+        doctor = self.run_installer("--doctor", "--target", "gemini", "--balanced", env=env)
+        self.assertIn("Warnings 0 | Errors 0", doctor.stdout)
+
+    def test_antigravity_check_recognizes_agy_executable(self) -> None:
+        agy = self.commands / "agy"
+        agy.write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
+        agy.chmod(0o755)
+        self.run_installer("--target", "antigravity", "--bundle", str(self.bundle))
+        checked = self.run_installer("--target", "antigravity", "--bundle", str(self.bundle), "--check")
+        self.assertNotIn("client executable unavailable", checked.stderr)
+
+    def test_antigravity_nested_agent_md_duplicate_detected_by_install_and_doctor(self) -> None:
+        nested = self.home / ".gemini/config/agents/architect"
+        nested.mkdir(parents=True)
+        (nested / "agent.md").write_text(
+            "---\nname: architect\ndescription: Custom personal architect\n---\n\nCustom body\n",
+            encoding="utf-8",
+        )
+        refused = self.run_installer(
+            "--target", "antigravity", "--bundle", str(self.bundle), expect_ok=False,
+        )
+        self.assertIn("Duplicate agents name architect", refused.stderr)
+
+        # Even if installed without the conflict first and a nested duplicate appears later,
+        # --doctor must catch it.
+        (nested / "agent.md").unlink()
+        nested.rmdir()
+        self.run_installer("--target", "antigravity", "--bundle", str(self.bundle))
+        nested.mkdir(parents=True)
+        (nested / "agent.md").write_text(
+            "---\nname: architect\ndescription: Custom personal architect\n---\n\nCustom body\n",
+            encoding="utf-8",
+        )
+        doctor = self.run_installer("--doctor", "--target", "antigravity", expect_ok=False)
+        self.assertIn("ERROR [antigravity] ROLE_DUPLICATE", doctor.stdout)
+
+    def test_codex_gemini_overlapping_profile_skills_refused(self) -> None:
+        shared = self.home / "shared-codex-gemini"
+        env = {**self.env, "CODEX_HOME": str(shared), "GEMINI_HOME": str(shared)}
+        refused = self.run_installer(
+            "--target", "codex,gemini", "--bundle", str(self.bundle), env=env, expect_ok=False,
+        )
+        self.assertIn("Destination overlaps Codex profile skills directory", refused.stderr)
 
     def test_autodetects_gemini_cursor_and_agy_on_path(self) -> None:
         for exe in ("gemini", "cursor", "agy"):

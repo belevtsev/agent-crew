@@ -287,6 +287,8 @@ def _entries(root, kind, client, expected):
                         if target not in seen:
                             seen.add(target)
                             pending.append(target)
+                    elif client == "antigravity" and directory == root and entry.is_dir():
+                        yield path / "agent.md", None
                     elif path.suffix == role_suffix:
                         yield path, path.stem if directory == root else None
         except FileNotFoundError:
@@ -394,7 +396,7 @@ def diagnose(client, home, root, expected, balanced, report):
     if client == "claude" and balanced:
         _check_claude_rule(root, expected["rule_sha256"], emit)
     enabled = set()
-    if data is not None or client != "codex":
+    if data is not None or client not in ("codex", "gemini"):
         try:
             enabled = _check_mcp(client, home, root, data, emit)
         except (OSError, ValueError, RecursionError):

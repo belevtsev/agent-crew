@@ -199,7 +199,7 @@ def read_assets(directory: Path, settings: dict, variant: str, builder=build) ->
                 "asset_file_size")
     hashes = {kind: digest(path) for kind, path in files.items()}
     # Bound decompression before tarfile processes any extended headers. Never
-    # extract a path. Only the two exact pinned runtimes get a larger budget.
+    # extract a path. Only the exact pinned per-client runtimes get a larger budget.
     with gzip.open(files["bundle_sha256"], "rb") as stream:
         payload = stream.read(MAX_EXPANDED + 1)
     require(len(payload) <= MAX_EXPANDED, "asset_expanded_size")

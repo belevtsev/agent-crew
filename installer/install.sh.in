@@ -272,7 +272,14 @@ load_target_root() {
             claude_home=$(normalize_path "${CLAUDE_CONFIG_DIR:-$home_dir/.claude}") || return 1
             ;;
         gemini)
-            gemini_home=$(normalize_path "${GEMINI_HOME:-$home_dir/.gemini}") || return 1
+            if [ -n "${GEMINI_HOME:-}" ]; then
+                gemini_home=$(normalize_path "$GEMINI_HOME") || return 1
+            elif [ -n "${GEMINI_CLI_HOME:-}" ]; then
+                gemini_cli_home=$(normalize_path "$GEMINI_CLI_HOME") || return 1
+                gemini_home=$(normalize_path "$gemini_cli_home/.gemini") || return 1
+            else
+                gemini_home=$(normalize_path "$home_dir/.gemini") || return 1
+            fi
             ;;
         cursor)
             cursor_home=$(normalize_path "${CURSOR_HOME:-$home_dir/.cursor}") || return 1
@@ -325,8 +332,10 @@ def run_doctor(targets, home, codex, claude, gemini, cursor, antigravity, balanc
                 probe_mcp(client, report, enabled_servers)
             except Exception:
                 report("WARN", "MCP_UNCHECKED", "Native status unavailable. Check the client directly.")
-        else:
+        elif client in ("codex", "claude"):
             report("INFO", "MCP_OFFLINE", "Login status not tested. Use --probe-mcp to start client checks.")
+        else:
+            report("INFO", "MCP_OFFLINE", f"Login status not tested. Check MCP servers directly in {client}.")
     print(f"Warnings {counts['WARN']} | Errors {counts['ERROR']}")
     return int(any(counts.values()))
 
@@ -648,6 +657,14 @@ scan_names() (
                 printf 'agents\t%s\t%s\n' "$scan_name" "$item"
             done
             ;;
+        antigravity)
+            for item in "$scan_dir"/*.md "$scan_dir"/*/agent.md; do
+                [ -f "$item" ] || continue
+                scan_name=$(declared_name "$item")
+                [ -n "$scan_name" ] || continue
+                printf 'agents\t%s\t%s\n' "$scan_name" "$item"
+            done
+            ;;
     esac
 )
 
@@ -690,7 +707,7 @@ build_wanted() {
                 skills_dir="$antigravity_home/skills"
                 agents_dir="$antigravity_home/agents"
                 scan_names "$skills_dir" skills > "$scan_skills"
-                scan_names "$agents_dir" markdown >> "$scan_skills"
+                scan_names "$agents_dir" antigravity >> "$scan_skills"
                 ;;
         esac
         : > "$workspace/$target_id.has-skills"
@@ -744,6 +761,17 @@ build_wanted() {
         done
     done
     awk -F "$tab" 'paths[$2]++ {print "Several files target the same destination: " $2}' "$workspace/wanted" >> "$workspace/conflicts"
+    case " $targets " in
+        *" codex "*)
+            if [ "$roles_only" = no ] && [ "$codex_profile_skills" != "$codex_skills" ]; then
+                awk -F "$tab" -v prefix="$codex_profile_skills/" '
+                    $1 != "codex" && index($2, prefix) == 1 {
+                        print "Destination overlaps Codex profile skills directory: " $2
+                    }
+                ' "$workspace/wanted" >> "$workspace/conflicts"
+            fi
+            ;;
+    esac
 }
 
 load_existing() {
@@ -1054,7 +1082,10 @@ report_check() {
     check_failed=no
     if ! report_conflicts; then check_failed=yes; fi
     for check_target in $targets; do
-        native_client=$check_target
+        case $check_target in
+            antigravity) native_client=agy ;;
+            *) native_client=$check_target ;;
+        esac
         if ! command -v "$native_client" >/dev/null 2>&1; then
             note "$check_target: client executable unavailable. File checks can still run."
         fi

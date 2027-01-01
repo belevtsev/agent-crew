@@ -18,13 +18,13 @@ docs_writer = ["pro", ""]
 diagram_writer = ["pro", ""]
 
 [tools]
-inspect = ["read_file", "send_message"]
+inspect = ["read_file", "run_command", "send_message"]
 execute = ["read_file", "run_command", "send_message"]
 edit = ["read_file", "edit_file", "write_file", "run_command", "send_message"]
 draft = ["read_file", "send_message"]
 
 [command_execution_policy]
-inspect = "off"
+inspect = "sandbox"
 execute = "sandbox"
 edit = "sandbox"
 draft = "off"
