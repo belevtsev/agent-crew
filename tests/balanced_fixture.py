@@ -13,7 +13,7 @@ import tomllib
 import unittest
 
 from test_installer import (
-    BUILD, ROOT, SH, SYSTEM_PATH, digest, executable, kill_group, path_snapshot,
+    BUILD, INSTALLER_TIMEOUT, ROOT, SH, SYSTEM_PATH, digest, executable, kill_group, path_snapshot,
 )
 from tools import build
 
@@ -121,7 +121,7 @@ class BalancedFixture(unittest.TestCase):
             stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
         ) as process:
             try:
-                stdout, stderr = process.communicate(timeout=40)
+                stdout, stderr = process.communicate(timeout=INSTALLER_TIMEOUT)
             except subprocess.TimeoutExpired:
                 kill_group(process)
                 process.communicate(timeout=5)

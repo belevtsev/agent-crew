@@ -33,6 +33,8 @@ ARCHIFY_RESOURCE = Path("agent-crew/archify")
 REPOSITORY = "https://github.com/belevtsev/agent-crew"
 LATEST = f"{REPOSITORY}/releases/latest/download/install.sh"
 NATIVE_VARIANTS = {"codex": ".toml", "claude": ".md"}
+# Only a guard against a hang. One complete install has taken more than 20 seconds on hosted macOS runners.
+INSTALLER_TIMEOUT = 120
 
 
 def digest(contents: bytes) -> str:
@@ -109,7 +111,7 @@ class InstallerTests(unittest.TestCase):
         return path
 
     def run_command(
-        self, command: list[str], *, cwd: Path | None = None, timeout: float = 20,
+        self, command: list[str], *, cwd: Path | None = None, timeout: float = INSTALLER_TIMEOUT,
     ) -> subprocess.CompletedProcess[str]:
         with subprocess.Popen(
             command, cwd=self.checkout if cwd is None else cwd, env=self.env,
@@ -534,10 +536,21 @@ class InstallerTests(unittest.TestCase):
              if action == "remove" and any(Path(path).is_relative_to(root) for root in roots)],
             [str(path) for path in retired],
         )
+        expected_retired = "coding-team, coding-teams, team-audit, archify, test-first, clarify"
+        self.assertIn(
+            f"Breaking change: this update will retire separate v2 skills ({expected_retired}) "
+            "in favor of the unified agent-crew skill.",
+            preview.stderr,
+        )
         self.assertEqual(path_snapshot(self.home), home)
         self.assertEqual(path_snapshot(self.state), state)
 
-        self.install(current)
+        upgraded = self.install(current)
+        self.assertIn(
+            f"Breaking change: retired separate v2 skills ({expected_retired}) "
+            "in favor of the unified agent-crew skill.",
+            upgraded.stderr,
+        )
         self.install(current, "--check")
         for path in retired:
             self.assertFalse(path.exists(), f"Retired file remains at {path}")
@@ -550,16 +563,42 @@ class InstallerTests(unittest.TestCase):
                 {"agent-crew/SKILL.md"},
             )
         upgraded_heads = self.committed_heads()
-        self.install(current)
+        repeat = self.install(current)
+        self.assertNotIn("Breaking change:", repeat.stderr)
         self.assertEqual(self.committed_heads(), upgraded_heads)
 
-        self.install(current, "--rollback", local_bundle=False)
+        rolled_back = self.install(current, "--rollback", local_bundle=False)
+        self.assertNotIn("Breaking change:", rolled_back.stderr)
         self.assertEqual(path_snapshot(self.home), home)
         self.assertEqual(self.committed_heads(), heads)
         for entry in personal:
             entry.unlink()
             entry.parent.rmdir()
         self.install(previous, "--check")
+
+    def test_fresh_unified_install_does_not_emit_v2_retirement_notice(self) -> None:
+        current = self.build_release(SECOND, "fresh unified release")
+        preview = self.install(current, "--dry-run")
+        self.assertNotIn("Breaking change:", preview.stderr)
+        installed = self.install(current)
+        self.assertNotIn("Breaking change:", installed.stderr)
+
+    def test_roles_only_retirement_notice_names_the_plugin_as_the_skill_source(self) -> None:
+        self.install(self.skill_predecessor(), target="codex")
+        current = self.build_release(SECOND, "upgraded release")
+        retired = "coding-team, coding-teams, team-audit, archify, test-first, clarify"
+        for arguments, action in ((("--dry-run",), "this update will retire"), ((), "retired")):
+            with self.subTest(arguments=arguments):
+                result = self.install(current, "--roles-only", *arguments, target="codex")
+                self.assertIn(f"Breaking change: {action} separate v2 skills ({retired})", result.stderr)
+                self.assertIn(
+                    "This --roles-only run does not install the unified agent-crew skill. "
+                    "The Agent Crew plugin supplies it.",
+                    result.stderr,
+                )
+        self.assertFalse((self.skill_base("codex") / "agent-crew/SKILL.md").exists())
+        repeat = self.install(current, "--roles-only", target="codex")
+        self.assertNotIn("Breaking change:", repeat.stderr)
 
     def test_retiring_skills_protects_local_edits_and_rolls_back_replace(self) -> None:
         previous = self.skill_predecessor()
@@ -1152,7 +1191,7 @@ fi
             self.assertEqual(role.read_bytes(), original)
             role.write_bytes(edited)
             resume.touch()
-            stdout, stderr = process.communicate(timeout=20)
+            stdout, stderr = process.communicate(timeout=INSTALLER_TIMEOUT)
         self.assertEqual(role.read_bytes(), edited, stdout + stderr)
         self.assertNotEqual(process.returncode, 0, stdout + stderr)
         self.assertEqual(self.committed_heads(), heads)
@@ -1170,7 +1209,7 @@ fi
             self.assertEqual(first_skill.read_bytes(), earlier_write)
             first_skill.write_bytes(edited)
             resume.touch()
-            stdout, stderr = process.communicate(timeout=20)
+            stdout, stderr = process.communicate(timeout=INSTALLER_TIMEOUT)
         self.assertEqual(first_skill.read_bytes(), edited)
         self.assertEqual(self.committed_heads(), heads, stdout + stderr)
         self.assertNotEqual(process.returncode, 0, stdout + stderr)
@@ -1190,7 +1229,7 @@ fi
         with self.paused_install(newer, self.mock_move(later_role, fault="block")) as (process, resume):
             installed_catalog.write_bytes(edited)
             resume.touch()
-            stdout, stderr = process.communicate(timeout=20)
+            stdout, stderr = process.communicate(timeout=INSTALLER_TIMEOUT)
         self.assertEqual(installed_catalog.read_bytes(), edited)
         self.assertEqual(self.committed_heads(), heads, stdout + stderr)
         self.assertNotEqual(process.returncode, 0, stdout + stderr)
@@ -1208,7 +1247,7 @@ fi
             role.parent.symlink_to(relocated, target_is_directory=True)
             before = path_snapshot(relocated)
             resume.touch()
-            stdout, stderr = process.communicate(timeout=20)
+            stdout, stderr = process.communicate(timeout=INSTALLER_TIMEOUT)
         self.assertEqual(path_snapshot(relocated), before, stdout + stderr)
         self.assertNotEqual(process.returncode, 0, stdout + stderr)
         self.assertEqual(self.committed_heads(), heads)

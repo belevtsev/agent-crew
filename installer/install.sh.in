@@ -927,6 +927,45 @@ report_removed_edits() {
     done < "$active_txn/operations.tsv"
 }
 
+report_retired_skills() {
+    [ "$mode" = install ] || return 0
+    [ -s "$workspace/retired" ] || return 0
+    # The archive always contains the skill, so check what this run installs.
+    if grep -Fq "/skills/agent-crew/SKILL.md$tab" "$workspace/wanted"; then
+        replacement=" in favor of the unified agent-crew skill."
+    elif [ "$roles_only" = yes ]; then
+        replacement=". This --roles-only run does not install the unified agent-crew skill. The Agent Crew plugin supplies it. Add the plugin if you have not."
+    else
+        return 0
+    fi
+    retired_skill_names=$(awk -F "$tab" '
+        BEGIN {
+            count = split("coding-team coding-teams team-audit archify test-first clarify", order, " ")
+            for (i = 1; i <= count; i++) legacy[order[i]] = 1
+        }
+        {
+            dest = $2
+            if (sub(/^.*\/skills\//, "", dest) && sub(/\/SKILL\.md$/, "", dest) && (dest in legacy)) {
+                seen[dest] = 1
+            }
+        }
+        END {
+            out = ""
+            for (i = 1; i <= count; i++) {
+                name = order[i]
+                if (name in seen) out = (out == "" ? name : out ", " name)
+            }
+            if (out != "") print out
+        }
+    ' "$workspace/retired")
+    [ -n "$retired_skill_names" ] || return 0
+    if [ "$dry_run" = yes ]; then
+        note "Breaking change: this update will retire separate v2 skills ($retired_skill_names)$replacement Update saved prompts and AGENTS.md or CLAUDE.md references to use agent-crew."
+    else
+        note "Breaking change: retired separate v2 skills ($retired_skill_names)$replacement Update saved prompts and AGENTS.md or CLAUDE.md references to use agent-crew."
+    fi
+}
+
 merge_settings() (
     python=$(find_python) || die "Merging existing $1 settings requires Python 3.11+ on PATH. No changes applied."
     "$python" -I -S -B "$extracted/settings/merge_settings.py" "$@" ||
@@ -1609,6 +1648,7 @@ if [ "$dry_run" = yes ]; then
         fi
         printf '%s\t%s\n' "$preview_action" "$preview_path"
     done < "$workspace/plan"
+    report_retired_skills
     note "No files updated."
     exit 0
 fi
@@ -1622,3 +1662,4 @@ if [ "$mode" = rollback ]; then
 else note "Installed $release_version for: $targets"
 fi
 report_removed_edits
+report_retired_skills
