@@ -16,7 +16,8 @@ import unittest
 from xml.etree import ElementTree
 
 from test_installer import (
-    ARCHIFY_RESOURCE, BUILD, FIRST, ROOT, SH, SYSTEM_PATH, digest, executable, kill_group, path_snapshot,
+    ARCHIFY_RESOURCE, BUILD, FIRST, INSTALLER_TIMEOUT, ROOT, SH, SYSTEM_PATH, digest, executable, kill_group,
+    path_snapshot,
 )
 
 
@@ -81,7 +82,7 @@ class ArchifyInstallerTests(unittest.TestCase):
             stderr=subprocess.PIPE, start_new_session=True,
         ) as process:
             try:
-                stdout, stderr = process.communicate(timeout=40)
+                stdout, stderr = process.communicate(timeout=INSTALLER_TIMEOUT)
             except subprocess.TimeoutExpired:
                 kill_group(process)
                 stdout, stderr = process.communicate(timeout=5)

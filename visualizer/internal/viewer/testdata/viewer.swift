@@ -253,11 +253,17 @@ func evaluate(_ source: String, file: StaticString = #fileID, line: UInt = #line
 
 @MainActor
 func require(_ expression: String, _ message: String) async throws {
+    var exception = ""
     for _ in 0..<60 {
-        if try await evaluate(expression) as? Bool == true { return }
+        do {
+            if try await evaluate(expression) as? Bool == true { return }
+        } catch let error as WKError where error.code == .javaScriptExceptionOccurred {
+            // The expression may read an element that the page has not drawn yet.
+            exception = "; last JavaScript exception: \(error.userInfo["WKJavaScriptExceptionMessage"] ?? error)"
+        }
         try await Task.sleep(nanoseconds: 100_000_000)
     }
-    throw NSError(domain: message, code: 1)
+    throw NSError(domain: message + exception, code: 1)
 }
 
 
@@ -428,8 +434,11 @@ func testRoleCharacters() async throws {
 @MainActor
 func testTransferTrace() async throws {
     resizeViewer(width: 1440, height: 900)
-    try await require("document.getElementById('position')?.textContent.startsWith('Recorded event 83 of 83')",
-                      "Transfer fixture did not load")
+    // The position can show the last event before the page draws the desks.
+    try await require("""
+        document.getElementById('position')?.textContent.startsWith('Recorded event 83 of 83') &&
+        document.querySelector('[data-office-agent=reviewer-a]') !== null
+        """, "Transfer fixture did not load")
     _ = try await evaluate("document.querySelector('[data-office-agent=reviewer-a]').click()")
     try await require("""
         (() => {
@@ -519,8 +528,12 @@ func testTransferTrace() async throws {
 
 @MainActor
 func testPixelChrome() async throws {
-    try await require("document.getElementById('position')?.textContent.startsWith('Recorded event 83 of 83')",
-                      "Chrome fixture did not load")
+    // The position can show the last event before the page draws the desks and the dispatch rows.
+    try await require("""
+        document.getElementById('position')?.textContent.startsWith('Recorded event 83 of 83') &&
+        document.querySelectorAll('.agent-desk').length === 5 &&
+        document.querySelector('#dispatch-list .dispatch-copy') !== null
+        """, "Chrome fixture did not load")
     _ = try await evaluate("document.getElementById('replay-toggle').click()")
     let widths = [1440, 981, 980, 768, 375, 320]
     var issues: [String] = []
@@ -668,7 +681,8 @@ func requireBadgeLayout(in document: String, at width: Int, height: Int? = nil, 
     do {
         try await require("(\(diagnostics)) === null", "Activity badge layout at \(width)px")
     } catch {
-        let problem = try await evaluate(diagnostics) as? String ?? "no stable layout"
+        // If the diagnostics throw too, report the failure that names the layout.
+        guard let problem = try? await evaluate(diagnostics) as? String else { throw error }
         throw NSError(domain: "Activity badge layout at \(width)px: \(problem)", code: 1)
     }
 }
@@ -1514,7 +1528,7 @@ func testNativeOfficeSessionPages() async throws {
         app('replay-toggle').click(); app('timeline').value = '10'; app('timeline').dispatchEvent(new Event('change'));
         """)
     try await require("""
-        app('position').textContent === 'Recorded event 10 of 86' &&
+        app('position').textContent === 'Recorded event 10 of 86' && app('office-seats').children.length > 0 &&
         calls.some(({name, arguments: args}) => name === 'office_view' && args.session === 'd'.repeat(64) && args.through === '10')
         """, "The oldest recording did not load the selected replay position")
     _ = try await evaluate("app('team-toggle').focus()")
@@ -2405,6 +2419,15 @@ Task { @MainActor in
             """, "A failed recording list cleared the open recording or offered no retry")
         print("Reconnect viewer")
         fflush(stdout)
+        // Retry asks only once, so wait until the test server answers again.
+        try await require("""
+            (() => {
+                const token = new URLSearchParams(location.hash.slice(1)).get('token');
+                fetch('/api/sessions', { headers: { Authorization: 'Bearer ' + token } })
+                    .then(response => { window.viewerTestReconnected = response.ok; });
+                return window.viewerTestReconnected === true;
+            })()
+            """, "The test server did not reconnect")
         _ = try await evaluate("document.getElementById('retry-sessions').click()")
         try await require("""
             document.getElementById('retry-sessions').hidden && document.getElementById('connection').hidden &&

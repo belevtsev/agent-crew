@@ -33,6 +33,8 @@ ARCHIFY_RESOURCE = Path("agent-crew/archify")
 REPOSITORY = "https://github.com/belevtsev/agent-crew"
 LATEST = f"{REPOSITORY}/releases/latest/download/install.sh"
 NATIVE_VARIANTS = {"codex": ".toml", "claude": ".md"}
+# Only a guard against a hang. One complete install has taken more than 20 seconds on hosted macOS runners.
+INSTALLER_TIMEOUT = 120
 
 
 def digest(contents: bytes) -> str:
@@ -109,7 +111,7 @@ class InstallerTests(unittest.TestCase):
         return path
 
     def run_command(
-        self, command: list[str], *, cwd: Path | None = None, timeout: float = 20,
+        self, command: list[str], *, cwd: Path | None = None, timeout: float = INSTALLER_TIMEOUT,
     ) -> subprocess.CompletedProcess[str]:
         with subprocess.Popen(
             command, cwd=self.checkout if cwd is None else cwd, env=self.env,
@@ -1189,7 +1191,7 @@ fi
             self.assertEqual(role.read_bytes(), original)
             role.write_bytes(edited)
             resume.touch()
-            stdout, stderr = process.communicate(timeout=20)
+            stdout, stderr = process.communicate(timeout=INSTALLER_TIMEOUT)
         self.assertEqual(role.read_bytes(), edited, stdout + stderr)
         self.assertNotEqual(process.returncode, 0, stdout + stderr)
         self.assertEqual(self.committed_heads(), heads)
@@ -1207,7 +1209,7 @@ fi
             self.assertEqual(first_skill.read_bytes(), earlier_write)
             first_skill.write_bytes(edited)
             resume.touch()
-            stdout, stderr = process.communicate(timeout=20)
+            stdout, stderr = process.communicate(timeout=INSTALLER_TIMEOUT)
         self.assertEqual(first_skill.read_bytes(), edited)
         self.assertEqual(self.committed_heads(), heads, stdout + stderr)
         self.assertNotEqual(process.returncode, 0, stdout + stderr)
@@ -1227,7 +1229,7 @@ fi
         with self.paused_install(newer, self.mock_move(later_role, fault="block")) as (process, resume):
             installed_catalog.write_bytes(edited)
             resume.touch()
-            stdout, stderr = process.communicate(timeout=20)
+            stdout, stderr = process.communicate(timeout=INSTALLER_TIMEOUT)
         self.assertEqual(installed_catalog.read_bytes(), edited)
         self.assertEqual(self.committed_heads(), heads, stdout + stderr)
         self.assertNotEqual(process.returncode, 0, stdout + stderr)
@@ -1245,7 +1247,7 @@ fi
             role.parent.symlink_to(relocated, target_is_directory=True)
             before = path_snapshot(relocated)
             resume.touch()
-            stdout, stderr = process.communicate(timeout=20)
+            stdout, stderr = process.communicate(timeout=INSTALLER_TIMEOUT)
         self.assertEqual(path_snapshot(relocated), before, stdout + stderr)
         self.assertNotEqual(process.returncode, 0, stdout + stderr)
         self.assertEqual(self.committed_heads(), heads)
@@ -1497,7 +1499,8 @@ fi
             self.assertNotEqual(invalid.returncode, 0)
         calls.write_text("")
         current_hashes = [expected_script, expected_bundle]
-        run = self.run_command([*check, *current_hashes, FIRST, *previous_hashes], timeout=90)
+        # These installs have taken more than 90 seconds on hosted macOS runners.
+        run = self.run_command([*check, *current_hashes, FIRST, *previous_hashes], timeout=300)
         self.assertEqual(run.returncode, 0, run.stdout + run.stderr)
         self.assertIn(f"Verified upgrade from {FIRST} to {SECOND}", run.stdout)
         self.assertIn(f"Verified rollback to {FIRST}", run.stdout)
