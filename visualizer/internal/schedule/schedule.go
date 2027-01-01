@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"io/fs"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -52,8 +51,8 @@ var (
 	generationPattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$`)
 	errIncomplete     = errors.New("cleanup job files are incomplete")
 
-	// ErrUnsafeFolder reports a scheduler folder that other users can change or
-	// that this user cannot write to.
+	// ErrUnsafeFolder reports that the scheduler folder, or a folder above it,
+	// can be changed by other users or denies this user access.
 	ErrUnsafeFolder = errors.New("unsafe scheduler directory")
 	// ErrUnverified reports that the manager did not answer or described a
 	// job that is not ours. It says nothing about whether our job runs.
@@ -81,7 +80,7 @@ func DiscoverGeneration(cfg Config) (generation string, found bool, err error) {
 	if _, err := os.Lstat(artifact.path); errors.Is(err, os.ErrNotExist) {
 		return "", false, nil
 	} else if err != nil {
-		return "", false, err
+		return "", false, folderError(err)
 	}
 	// The definition is published complete, so reading it needs no lock.
 	err = func() error {
@@ -223,10 +222,8 @@ func (s *Scheduler) install(ctx context.Context) error {
 	}
 	created := !present
 	if created {
-		if err := s.definition.create(); errors.Is(err, fs.ErrPermission) {
-			return fmt.Errorf("%w: %w", ErrUnsafeFolder, err)
-		} else if err != nil {
-			return err
+		if err := s.definition.create(); err != nil {
+			return folderError(err)
 		}
 	}
 	if err = s.start(ctx); err == nil {

@@ -373,27 +373,27 @@ def _check_install(client, roots, kind, expected, report, has_effort=True):
         report("PASS", kind + "S", f"{count} {label}.")
 
 
-def _check_shared_skills(client, home, root, expected, report):
+def _check_shared_skills(client, home, roots, expected, report):
     """Report an Agent Crew copy for another client or release in a folder that this client also reads."""
     hashes = expected.get("shared_sha256")
     if not hashes:
         return
+    root = Path(roots[client])
     both = "Install both clients with one --target list."
     move = "Move that copy out of the skills directory."
 
-    def remedy_for(variable, default):
+    def remedy_for(other):
         """Installing both helps only when that client's installation writes to its default folder."""
-        value = os.environ.get(variable)
-        return both if not value or os.path.realpath(value) == os.path.realpath(default) else move
+        return both if roots[other] == str(home / f".{other}") else move
 
     # Codex writes only to the home folder, and GEMINI_CLI_HOME can name another one.
     gemini_folder = ("~/.agents/skills", both) if root.parent == home else ("$GEMINI_CLI_HOME/.agents/skills", move)
     folders = {
         "gemini": [(root.parent / ".agents/skills", *gemini_folder)],
         "cursor": [(home / ".agents/skills", "~/.agents/skills", both),
-                   (home / ".claude/skills", "~/.claude/skills", remedy_for("CLAUDE_CONFIG_DIR", home / ".claude")),
+                   (home / ".claude/skills", "~/.claude/skills", remedy_for("claude")),
                    (home / ".codex/skills", "~/.codex/skills", move)],
-        "antigravity": [(home / ".gemini/skills", "~/.gemini/skills", remedy_for("GEMINI_CLI_HOME", home)),
+        "antigravity": [(home / ".gemini/skills", "~/.gemini/skills", remedy_for("gemini")),
                         (home / ".gemini/antigravity-cli/skills", "~/.gemini/antigravity-cli/skills", move)],
     }[client]
 
@@ -424,7 +424,8 @@ def _check_shared_skills(client, home, root, expected, report):
             report("WARN", "SKILL_SHARED", f"Cannot check {label}, which this client also reads.")
 
 
-def diagnose(client, home, root, expected, balanced, report):
+def diagnose(client, home, roots, expected, balanced, report):
+    root = Path(roots[client])
     failed = False
 
     def emit(level, code, message):
@@ -466,6 +467,6 @@ def diagnose(client, home, root, expected, balanced, report):
     if client == "codex" and home / ".agents/skills" not in skills:
         skills.insert(0, home / ".agents/skills")  # Codex also reads its own root.
     _check_install(client, skills, "SKILL", expected["skills"], emit, has_effort=has_effort)
-    _check_shared_skills(client, home, root, expected, emit)
+    _check_shared_skills(client, home, roots, expected, emit)
     _check_install(client, [root / "agents"], "ROLE", expected["roles"], emit, has_effort=has_effort)
     return set() if failed else enabled

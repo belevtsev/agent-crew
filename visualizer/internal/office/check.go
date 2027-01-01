@@ -38,7 +38,9 @@ func (s *Service) CheckCleanup(ctx context.Context) CleanupCheck {
 	case err == nil:
 		return CheckOK
 	case ctx.Err() != nil, errors.Is(err, context.DeadlineExceeded),
-		errors.Is(err, schedule.ErrUnverified), errors.Is(err, schedule.ErrUnsafeFolder):
+		errors.Is(err, schedule.ErrUnverified),
+		// Without access to the folder macOS cannot be expected to run the job.
+		errors.Is(err, schedule.ErrUnsafeFolder) && !errors.Is(err, os.ErrPermission):
 		return CheckUnknown
 	}
 	return CheckFailed

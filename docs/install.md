@@ -138,6 +138,8 @@ The check recognizes only a skill named `agent-crew`. It does not report the sep
 
 If you roll back only one of the clients, the installer tells you when another can now load an `agent-crew` copy for another client or release. `--check` and `--doctor` for that other client report it too. Roll back the other client alone too, or install both again. Until then, if you rolled back Codex or Claude Code, `--check` for it also reports `assignments.md` and `roles.tsv` as different.
 
+The installer also tells you when a client that you just rolled back is still installed and can still load such a copy. Repeat its rollback to go back further, or install it together with the client that owns the folder, using the `--target` list in the message. If no client's installation writes to that folder, the message says to move it out of the skills directory instead.
+
 #### Client limits
 
 The Cursor roles load in the editor and on self-hosted workers. The `cursor-agent` command line and hosted Cloud Agents do not read roles from your home folder. To use the roles there, commit them to `.cursor/agents/` in your repository.
@@ -565,4 +567,4 @@ sh install.sh --target claude --balanced
 
 For rollback, run `sh install.sh --target claude --rollback --dry-run` and then `sh install.sh --target claude --rollback` with the same two exports. Keep the state directory from every profile you still need to restore.
 
-The same pairing applies to `CODEX_HOME` receipts. It does not separate skills, which always use `~/.agents/skills/`, so Codex profiles under one `HOME` share them. `--rollback` or `--roles-only` in one profile can remove those skills for every profile. Run the standalone installer for a profile that still needs them to restore them. If Gemini CLI or Cursor also uses this home folder, include it in `--target` for every Codex profile, for example `--target codex,gemini`. Otherwise the installer puts back the Codex-only handoff guide.
+The same pairing applies to `CODEX_HOME` receipts. It does not separate skills, which always use `~/.agents/skills/`, so Codex profiles under one `HOME` share them. `--rollback` or `--roles-only` in one profile can remove those skills for every profile. Run the standalone installer for a profile that still needs them to restore them. If Gemini CLI or Cursor also uses this home folder, include it in `--target` for every Codex profile, for example `--target codex,gemini`. Otherwise the installer stops on the two shared files, and only `--replace` puts the Codex-only text back.

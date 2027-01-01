@@ -14,7 +14,7 @@ const reasonTexts = {
   install_unverified: "This plugin installation could not be checked, so recording is paused. Saved recordings are kept.",
   clock: "New sessions are not recorded because this Mac's clock moved back. Wait for the time to catch up, or turn recording off and on. Turning it off deletes saved recordings.",
   home_mismatch: "Recording needs your normal home folder. Start the client without changing HOME and try again.",
-  launch_agents_unsafe: "Your LaunchAgents folder must belong to you and be writable only by you. Fix its owner or permissions and try again.",
+  launch_agents_unsafe: "Your LaunchAgents folder or a folder above it cannot be used safely. Check their owner and permissions, then try again.",
   state_dir_unsafe: "The recording folder or a folder above it is not private to your account. Fix its permissions and try again.",
   record_damaged: "The recording switch is damaged. Delete recordings to reset it. If that fails, see the visualizer guide.",
   job_unverified: "The hourly cleanup job could not be checked. Try again, or see the visualizer guide.",

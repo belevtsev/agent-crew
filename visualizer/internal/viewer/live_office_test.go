@@ -128,6 +128,38 @@ func TestFailedListReadDoesNotStopTheOffice(t *testing.T) {
 	})
 }
 
+func TestSlowFailedListReadLeavesTheViewReadItsOwnLimit(t *testing.T) {
+	requireOffice(t, `
+		const states = [];
+		const limits = () => [...timers.values()].filter(({ delay }) => delay === 6500);
+		const list = transport.sessions;
+		let listLimit, signal;
+		transport.sessions = (...args) => { listLimit = limits().at(-1); return list(...args); };
+		transport.view = (args, given) => new Promise((resolve, reject) => {
+			signal = given;
+			signal.addEventListener("abort", () => reject(new Error("cancelled")));
+		});
+		const report = async (name, cancel) => {
+			state.view = null;
+			refresh();
+			await settle();
+			states.push(name + ": " + limits().length + (limits()[0] === listLimit ? " shared" : " own"));
+			cancel();
+			states.push(signal.aborted ? "cancelled" : "still reading");
+			await settle();
+		};
+		await report("list read", () => limits()[0].run());
+		failList = true;
+		await report("failed list read", () => limits()[0].run());
+		await report("replay move", () => replayAt(3n));
+		await report("session change", () => selectSession("b"));
+		await report("switch-off", () => setStatus("off"));
+		states.push("left: " + limits().length);
+		return states;
+	`, []string{"list read: 1 shared", "cancelled", "failed list read: 1 own", "cancelled", "replay move: 1 own", "cancelled",
+		"session change: 1 own", "cancelled", "switch-off: 1 own", "cancelled", "left: 0"})
+}
+
 func TestPollKeepsTheSliderThatIsBeingDragged(t *testing.T) {
 	requireOffice(t, `
 		const states = [];
@@ -191,6 +223,29 @@ func TestExpandedPlanStaysAcrossReplaySteps(t *testing.T) {
 	`, []string{"same hidden", "same", "same", "same", "none hidden", "new", "none hidden"})
 }
 
+func TestExpandedPlanReturnsAfterAPositionWithoutAPlan(t *testing.T) {
+	requireOffice(t, `
+		const states = [];
+		await refresh();
+		const panel = planRoot.shown[0];
+		const report = () => states.push(planRoot.shown[0] === panel ? "same" : planRoot.shown.length ? "other" : "none");
+		replayAt(0n);
+		await settle();
+		report();
+		replayAt(1n);
+		await settle();
+		report();
+		replayAt(0n);
+		await settle();
+		setStatus("off");
+		report();
+		setStatus("on");
+		await settle();
+		report();
+		return states;
+	`, []string{"other", "same", "none", "other"})
+}
+
 func TestClosedTransferHistoryStaysClosed(t *testing.T) {
 	requireOffice(t, `
 		const states = [];
@@ -213,6 +268,27 @@ func TestClosedTransferHistoryStaysClosed(t *testing.T) {
 		report();
 		return states;
 	`, []string{"2 open", "2 closed", "4 open", "4 open", "4 open"})
+}
+
+func TestTransferHistoryStaysOpenWhileItsTransferIsSelected(t *testing.T) {
+	requireOffice(t, `
+		const states = [];
+		const history = elements["transfer-history"];
+		const report = () => states.push(state.agent + " " + state.observation + (history.open ? " open" : " closed"));
+		for (const view of [data.a1, data.a2]) view.agents = [];
+		for (const position of [2n, 1n]) {
+			replayAt(null);
+			await settle();
+			selectAgent("worker");
+			state.observation = null;
+			openObservation("2", "desk");
+			report();
+			replayAt(position);
+			await settle();
+			report();
+		}
+		return states;
+	`, []string{"worker 2 open", "null 2 open", "worker 2 open", "null null closed"})
 }
 
 func TestTruncatedViewDoesNotDenyARecordedParent(t *testing.T) {

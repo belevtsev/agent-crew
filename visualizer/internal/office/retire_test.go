@@ -562,6 +562,7 @@ func TestCheckCleanupReportsTheJob(t *testing.T) {
 		{errors.New("cleanup timer is inactive"), CheckFailed},
 		{fmt.Errorf("print: %w", schedule.ErrUnverified), CheckUnknown},
 		{fmt.Errorf("folder: %w", schedule.ErrUnsafeFolder), CheckUnknown},
+		{fmt.Errorf("%w: %w", schedule.ErrUnsafeFolder, os.ErrPermission), CheckFailed},
 		{context.DeadlineExceeded, CheckUnknown},
 	} {
 		f.job.verify = test.err
