@@ -136,10 +136,10 @@ class ReleaseAssets(unittest.TestCase):
         with self.assertRaisesRegex(gate.InvalidEvidence, "asset_file_size"):
             gate.read_assets(self.root, self.settings, "balanced")
         (self.root / "install.sh").write_bytes(built_assets("balanced")["install.sh"])
-        self.archive.write_bytes(b"x" * (gate.MAX_ARCHIVE + 1))
+        self.archive.write_bytes(b"x" * 35_000_001)
         with self.assertRaisesRegex(gate.InvalidEvidence, "asset_file_size"):
             gate.read_assets(self.root, self.settings, "balanced")
-        self.archive.write_bytes(gzip.compress(b"\0" * (gate.MAX_EXPANDED + 1)))
+        self.archive.write_bytes(gzip.compress(b"\0" * 38_000_001))
         with self.assertRaisesRegex(gate.InvalidEvidence, "asset_expanded_size"):
             gate.read_assets(self.root, self.settings, "balanced")
 

@@ -14,7 +14,7 @@ from zipfile import ZipFile
 
 import yaml
 
-from tools import build
+from tools import build, check_evidence
 
 
 def header(text):
@@ -614,8 +614,21 @@ class BundleTests(unittest.TestCase):
         for client in build.PLATFORMS:
             self.assertEqual(
                 self.files[f"{client}/skills/agent-crew/references/roles.tsv"].decode(),
-                "".join("\t".join(row) + "\n" for row in rows if row[0] == client),
+                # Another client can load the three new clients' copies, so those hold every row.
+                "".join("\t".join(row) + "\n" for row in rows
+                        if row[0] == client or client in build.SHARED_CLIENTS),
             )
+
+    def test_guides_state_the_archive_limits_and_every_target(self):
+        release = build.read(build.ROOT / "docs/release.md")
+        for limit in (check_evidence.MAX_ARCHIVE, check_evidence.MAX_EXPANDED):
+            self.assertIn(f"{limit:,}", release)
+        self.assertNotIn("both pinned runtimes", release)
+        options = re.findall(r"^\| `--target.*$", build.read(build.ROOT / "docs/install.md"), re.MULTILINE)
+        self.assertEqual(len(options), 1)
+        for target in (*build.PLATFORMS, "all"):
+            with self.subTest(target=target):
+                self.assertRegex(options[0], rf"\b{target}\b")
 
     def test_each_native_role_uses_its_dedicated_prompt(self):
         role_dir = build.ROOT / "roles"

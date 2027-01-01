@@ -2,7 +2,7 @@
 
 [Overview](../README.md) · [Tools and permissions](tools.md) · [Release downloads](https://github.com/belevtsev/agent-crew/releases/latest)
 
-Install for Codex, Claude Code, or both on macOS or Linux. The public downloads require no repository clone, GitHub token, or administrator access. You need a signed-in client with access to the selected models to run the skills. Codex users can also install the skills from the [release marketplace](#codex-release-marketplace). A checkout can be installed through [a local marketplace](#install-from-a-local-marketplace) for either client.
+Install for Codex, Claude Code, or both on macOS or Linux. Builds from a checkout also support [Gemini CLI, Cursor and Antigravity](#additional-clients-in-checkout-builds). The public downloads require no repository clone, GitHub token, or administrator access. You need a signed-in client with access to the selected models to run the skills. Codex users can also install the skills from the [release marketplace](#codex-release-marketplace). A checkout can be installed through [a local marketplace](#install-from-a-local-marketplace) for either client.
 
 ## Inspect and install
 
@@ -52,13 +52,14 @@ sh install.sh --doctor --target both --balanced
 sh install.sh --doctor --target claude
 ```
 
-Choose `--target both`, `--target codex` or `--target claude`. Without a target, the installer detects clients on `PATH`. It respects `CODEX_HOME` and `CLAUDE_CONFIG_DIR`. It compares configured models and effort with the assignments in this build. Add `--balanced` to flag missing coordinator defaults and check the Claude delegation rule. Without it, a custom main model is reported as information only, including one set by a Codex profile or `ANTHROPIC_MODEL`. The report cannot confirm which model a running session selected.
+Choose `--target both`, `--target codex` or `--target claude`. A checkout build also accepts `gemini`, `cursor`, `antigravity`, `all` and comma-separated lists. Without a target, the installer checks Codex and Claude Code if it finds their executables on `PATH`. It respects `CODEX_HOME`, `CLAUDE_CONFIG_DIR` and, in a checkout build, `GEMINI_CLI_HOME`. It compares configured models and effort with the assignments in this build. Add `--balanced` to flag missing coordinator defaults and check the Claude delegation rule. Without it, a custom main model is reported as information only, including one set by a Codex profile or `ANTHROPIC_MODEL`. The report cannot confirm which model a running session selected.
 
 | Finding | What to check |
 | --- | --- |
 | `LEGACY_SETTING` | Review Codex’s obsolete `experimental_use_rmcp_client` or `features.multi_agent` keys. For Claude Code, check whether an [SSE server supports HTTP](https://code.claude.com/docs/en/mcp) before changing transport. |
 | `MODEL_OVERRIDE` or `ROLE_MODEL` | Review the active profile, environment and the named role’s model assignment. |
 | `SKILL_DUPLICATE` | Check the declared name in each `SKILL.md`. The installer and doctor count one of your own skills that declares no name under its directory name. Codex reads both `~/.agents/skills` and `$CODEX_HOME/skills`. The doctor expects the packaged skills in `~/.agents/skills` and checks the other directory only for duplicate names. Back up customizations before resolving conflicts. |
+| `SKILL_SHARED` | Checkout builds only. A folder that Gemini CLI, Cursor or Antigravity also reads holds an Agent Crew copy for another client or release, or cannot be checked. Follow the finding: install both clients with one `--target` list, or move that copy out of the skills directory. See [shared skill folders](#clients-that-read-each-others-skills). |
 | `CLAUDE_RULE` | With `--balanced`, review the delegation rule. |
 | `MCP_OFFLINE` | The local scan can flag missing token environment variables. Authentication remains unverified until a native probe runs. |
 | `MCP_AUTH` or `MCP_UNCHECKED` | Use the client’s sign-in or approval controls. A pending approval or an unfamiliar response can leave status unknown. Claude Code starts local servers only in a trusted folder, so the probe cannot check them. Run `claude mcp list` in a project you trust. |
@@ -111,15 +112,39 @@ After reviewing the preview, run the same command without `--dry-run`. Append `-
 
 ### Additional clients in checkout builds
 
-Checkout builds also support standalone installations for **Gemini CLI** (`gemini`), **Cursor** (`cursor`), and **Antigravity** (`antigravity`), individually, in comma-separated lists (for example `--target claude,cursor,antigravity`), or with `--target all`.
+Checkout builds also support standalone installations for **Gemini CLI** (`gemini`), **Cursor** (`cursor`) and **Antigravity** (`antigravity`). Name each one you want, alone or in a comma-separated list such as `--target claude,cursor`, or use `--target all`. Without `--target`, the installer does not select them, even when their executables are on `PATH`. The published v2.3.0 installer supports only Codex and Claude Code.
 
-| Target | Profile directory (override env var) | Managed paths | `--balanced` main setting |
+| Target | Profile folder | Managed paths | With `--balanced` |
 | --- | --- | --- | --- |
-| `gemini` | `~/.gemini` (`GEMINI_CLI_HOME` → `$GEMINI_CLI_HOME/.gemini`, or `GEMINI_HOME`) | `skills/agent-crew/`, `agents/*.md` | Merges `model.name` into `settings.json` |
-| `cursor` | `~/.cursor` (`CURSOR_HOME`) | `skills/agent-crew/`, `agents/*.md` | Configured in Cursor UI; specialist files set `inherit`/`fast` and `readonly` |
-| `antigravity` | `~/.gemini/config` (`ANTIGRAVITY_CONFIG_DIR`) | `skills/agent-crew/`, `agents/*.md` | Configured in Antigravity UI; specialist files set `pro`/`flash` and `commandExecutionPolicy` |
+| `gemini` | `~/.gemini`, or `$GEMINI_CLI_HOME/.gemini` | `skills/agent-crew/`, `agents/*.md` | Sets `model.name` in `settings.json` |
+| `cursor` | `~/.cursor` | `skills/agent-crew/`, `agents/*.md` | No change. Choose the main model in Cursor. Each role uses `inherit`. |
+| `antigravity` | `~/.gemini/config` | `skills/agent-crew/`, `agents/*.md` | No change. Choose the main model in Antigravity. Each role uses `pro` or `flash`. |
 
-Gemini CLI (`~/.gemini/`) and Antigravity (`~/.gemini/config/`) write to disjoint paths, so installing both together (`--target gemini,antigravity`) has no file conflict; in Antigravity CLI, `~/.gemini/config/skills/` takes precedence over `~/.gemini/skills/`. Similarly, installing both Claude Code and Cursor keeps each client’s managed files in its own root (Cursor also discovers `~/.claude/agents/` as a fallback behind `~/.cursor/agents/`). When omitting `--target`, auto-detection checks `PATH` executables (`codex`, `claude`, `gemini`, `cursor`, `agy`), so pass `--target cursor` explicitly if Cursor’s optional `cursor` shell command is not on `PATH`. `--doctor` validates settings, roles, skills, and MCP configs offline for all five clients; `--probe-mcp` remains Codex and Claude Code only.
+`GEMINI_CLI_HOME` is the only variable that moves one of these three folders, because it is the only one we found that the client itself reads.
+
+#### Clients that read each other's skills
+
+Some clients also load skills from another client's folder.
+
+- Gemini CLI also reads `~/.agents/skills`, where Codex skills are installed, and prefers it to `~/.gemini/skills`. It can print its own warning about the two copies.
+- Antigravity CLI prefers `~/.gemini/antigravity-cli/skills` and `~/.gemini/skills` to `~/.gemini/config/skills`. The Antigravity app does not read those two folders.
+- Cursor also reads `~/.agents/skills`, `~/.claude/skills` and `~/.codex/skills`. Its documentation does not say which copy wins.
+
+The Gemini CLI, Cursor and Antigravity copies share one handoff guide and role list. The Codex copy gets the same two files when Gemini CLI or Cursor is selected or already installed. The Claude Code copy gets them when Cursor is. Each of these copies then works whichever one loads. An installation for Codex or Claude Code alone is unchanged on a profile that never had such a client.
+
+The installer stops, in a preview too, when a selected client also reads a folder that holds an Agent Crew copy for another client or release. It names the folder and says what to do. For example, if Codex is already installed and you add only `gemini`, repeat the command with `--target codex,gemini`. When no `--target` choice writes to that folder, move it out of the skills directory. `--replace` does not override this check.
+
+If you roll back only one of the clients, the installer tells you when another can now load the wrong copy. `--check` and `--doctor` for that client report it too. Roll both back, or install both again.
+
+#### Client limits
+
+The Cursor roles load in the editor and on self-hosted workers. The `cursor-agent` command line and hosted Cloud Agents do not read roles from your home folder. To use the roles there, commit them to `.cursor/agents/` in your repository.
+
+With `--balanced`, the installer cannot merge a Gemini `settings.json` that contains comments, although Gemini CLI accepts them. It stops without changing anything, and `--doctor` reports an error. Remove the comments, or install without `--balanced` and set `model.name` yourself.
+
+With `--balanced`, a Gemini `settings.json` that has no owner write permission also stops the installer before any change, in a preview too. The message is "Gemini settings.json is read-only. Make it writable, or install without --balanced and set model.name yourself." `--replace` does not override it. When the installer changes a writable `settings.json`, it leaves the file readable and writable only by you (mode 600).
+
+`--doctor` checks settings, roles, skills and MCP configuration offline for all five clients. `--probe-mcp` works only with Codex and Claude Code. These client rules come from each vendor's documentation or source. We have not yet confirmed them in live Gemini CLI, Cursor or Antigravity sessions.
 
 ## Codex release marketplace
 
@@ -426,14 +451,17 @@ The public v2.3.0 release installs `coding-team`, `coding-teams`, `team-audit`, 
 
 If you already manage any of these skills, inspect the preview before installing. Differing files at managed paths require explicit replacement. Keep a separate copy of customizations you want to preserve. Rollback restores files the installer replaced.
 
-The optional `--balanced` flag sets the main session’s model and effort for each selected client. Omit it to keep your current main session settings.
+The optional `--balanced` flag sets the main model and effort for Codex and Claude Code, and the main model for Gemini CLI. It changes no main setting in Cursor or Antigravity. Omit it to keep your current main session settings.
 
 | Client | Skills | Specialists | With `--balanced` |
 | --- | --- | --- | --- |
 | Codex | `~/.agents/skills/` | `~/.codex/agents/*.toml` | `~/.codex/config.toml` gets `model = "gpt-6.1-terra"` and `model_reasoning_effort = "high"` |
 | Claude Code | `~/.claude/skills/` | `~/.claude/agents/*.md` | `~/.claude/settings.json` gets `model` set to `claude-sonnet-5-6` and `modelSettings["claude-sonnet-5-6"].effortLevel` set to `high` |
+| Gemini CLI (checkout build) | `~/.gemini/skills/` | `~/.gemini/agents/*.md` | `~/.gemini/settings.json` gets `model.name` set to `gemini-3.1-pro-preview` |
+| Cursor (checkout build) | `~/.cursor/skills/` | `~/.cursor/agents/*.md` | No change |
+| Antigravity (checkout build) | `~/.gemini/config/skills/` | `~/.gemini/config/agents/*.md` | No change |
 
-The table shows default paths. The installer respects `CODEX_HOME` and `CLAUDE_CONFIG_DIR`. The installer always installs Codex skills in `~/.agents/skills/`. Codex also reads `$CODEX_HOME/skills`, so your own copy of a packaged skill there is a duplicate, which `--replace` does not override. Move the whole skill folder, not only `SKILL.md`, out of the skills directory and preview again. Preview to see the actual destinations. Resolve duplicate definitions in other discovery paths before installing.
+The table shows default paths. The installer respects `CODEX_HOME`, `CLAUDE_CONFIG_DIR` and, in a checkout build, `GEMINI_CLI_HOME`. The installer always installs Codex skills in `~/.agents/skills/`. Codex also reads `$CODEX_HOME/skills`, so your own copy of a packaged skill there is a duplicate, which `--replace` does not override. Move the whole skill folder, not only `SKILL.md`, out of the skills directory and preview again. Preview to see the actual destinations. Resolve duplicate definitions in other discovery paths before installing.
 
 For Claude Code, `--balanced` adds [a user rule](https://code.claude.com/docs/en/memory#organize-rules-with-clauderules) in the Claude configuration directory. The installer writes `rules/agent-crew.md`, which tells the coordinator to use each installed role’s own assignment, even if a general instruction favors one model. It leaves `CLAUDE.md` and unrelated agents alone. The main model uses [per-model effort](https://code.claude.com/docs/en/model-config#adjust-effort-level).
 
@@ -471,7 +499,7 @@ Optional [local live evaluation](live-evaluation.md) requires separate explicit 
 
 | Flag | Effect |
 | --- | --- |
-| `--target codex`, `--target claude`, `--target both` | Choose clients explicitly. Omit the flag to detect the `codex` and `claude` executables on `PATH`. |
+| `--target codex`, `--target claude`, `--target both` | Choose clients explicitly. `both` means Codex and Claude Code. Checkout builds also accept `gemini`, `cursor`, `antigravity`, `all` and comma-separated lists. The published v2.3.0 installer does not. Omit the flag to select the `codex` and `claude` executables found on `PATH`. |
 | `--roles-only` | Install or check Codex roles for use with the plugin. Selects Codex when the target is omitted. |
 | `--balanced` | Include the selected main settings and the Claude rule when applicable. |
 | `--dry-run` | Preview installation or rollback and report conflicts. |
@@ -498,7 +526,7 @@ sh install.sh --target both --rollback --dry-run
 sh install.sh --target both --rollback
 ```
 
-Rollback includes the settings changed by that transaction. If you later edited Codex’s `config.toml`, Claude Code’s `settings.json` or its managed delegation rule, rollback stops before changing either selected client. Even `--replace` cannot override this protection.
+Rollback includes the settings changed by that transaction. If you later edited Codex’s `config.toml`, Claude Code’s `settings.json` or its managed delegation rule, or Gemini CLI’s `settings.json`, rollback stops before changing any selected client. Even `--replace` cannot override this protection.
 
 For this conflict, the installer names the affected file and identifies the verified pre-install backup under the transaction’s `backup/` directory when one exists. The backup contains the preferences from **before installation**. The **installed state** is how the file looked immediately after installation. If the installer created the file, there is no prior copy and rollback removes it. If the backup is missing or damaged, preserve your edits and recover the original backup before retrying.
 
@@ -509,7 +537,7 @@ For this conflict, the installer names the affected file and identifies the veri
 
 ### Multiple profiles
 
-The installer keeps one receipt history per client in each state directory. For independent installations of the same client, pair each configuration directory with a distinct `XDG_STATE_HOME`. Reuse the same pair for preview, installation, update, `--check` and rollback. Each state directory can hold one Codex and one Claude Code history, so a fixed pair of client profiles can share it when using `--target both`.
+The installer keeps one receipt history per client in each state directory. For independent installations of the same client, pair each configuration directory with a distinct `XDG_STATE_HOME`. Reuse the same pair for preview, installation, update, `--check` and rollback. Each state directory can hold one history for each client, so a fixed set of client profiles can share it when you use `--target both`, `--target all` or a list.
 
 To set up a separate Claude Code work profile, run these commands in the same shell.
 

@@ -30,7 +30,7 @@ If you use the Agent Crew plugin in Codex, use `--target claude` for a standalon
 curl -fsSL https://github.com/belevtsev/agent-crew/releases/latest/download/install.sh -o agent-crew-install.sh
 ```
 
-Run the installer to set up Codex and Claude Code with the balanced profile.
+Run the installer to set up Codex and Claude Code with the balanced profile. Without `--target`, the installer selects only Codex and Claude Code, when it finds their executables. Name the other clients.
 
 ```sh
 sh agent-crew-install.sh --target both --balanced
@@ -120,28 +120,28 @@ The coordinator looks for project instructions, READMEs, and architecture decisi
 
 ### Balanced role catalog
 
-The table shows the Balanced model and reasoning effort for the published v2.3.0 release and builds from this checkout. The Codex roles `context_explorer`, `verifier` and `github` use high effort. Claude Code, Gemini CLI, Cursor, and Antigravity use hyphens in compound role names, such as `coder-pro`.
+The Codex and Claude Code columns show the Balanced model and reasoning effort for the published v2.3.0 release and builds from this checkout. The Gemini CLI, Cursor and Antigravity columns apply only to builds from this checkout and show a model or tier without a reasoning effort. The Codex roles `context_explorer`, `verifier` and `github` use high effort. Claude Code, Gemini CLI, Cursor, and Antigravity use hyphens in compound role names, such as `coder-pro`.
 
 <details>
 <summary>Show model assignments for all clients</summary>
 
 | Assignment | Codex | Claude Code | Gemini CLI | Cursor | Antigravity |
 | --- | --- | --- | --- | --- | --- |
-| Main session (`--balanced`) | `gpt-6.1-terra` · high | `claude-sonnet-5-6` · high | `gemini-3-pro-preview` | Client UI | Client UI |
-| `architect` | `gpt-6.3-astra` · xhigh | `claude-opus-5-6` · xhigh | `gemini-3-pro-preview` | `inherit` | `pro` |
-| `coder` | `gpt-6.2-sol` · xhigh | `claude-opus-5-6` · medium | `gemini-3-pro-preview` | `inherit` | `pro` |
-| `coder_pro` | `gpt-6.2-sol` · xhigh | `claude-opus-5-6` · medium | `gemini-3-pro-preview` | `inherit` | `pro` |
-| `debugger` | `gpt-6.3-astra` · high | `claude-opus-5-6` · high | `gemini-3-pro-preview` | `inherit` | `pro` |
-| `reviewer` | `gpt-6.3-astra` · xhigh | `claude-opus-5-6` · xhigh | `gemini-3-pro-preview` | `inherit` | `pro` |
-| `risk_reviewer` | `gpt-6.3-astra` · xhigh | `claude-opus-5-6` · xhigh | `gemini-3-pro-preview` | `inherit` | `pro` |
-| `lookup` | `gpt-6-luna` · low | `claude-haiku-5-5` · low | `gemini-3-flash-preview` | `fast` | `flash` |
-| `context_explorer` | `gpt-6-luna` · high | `claude-haiku-5-5` · medium | `gemini-3-flash-preview` | `fast` | `flash` |
-| `verifier` | `gpt-6-luna` · high | `claude-haiku-5-5` · medium | `gemini-3-flash-preview` | `fast` | `flash` |
-| `jira` | `gpt-6-luna` · medium | `claude-haiku-5-5` · medium | `gemini-3-flash-preview` | `fast` | `flash` |
-| `jira_writer` | `gpt-6.2-sol` · high | `claude-sonnet-5-6` · high | `gemini-3-pro-preview` | `inherit` | `pro` |
-| `github` | `gpt-6-luna` · high | `claude-haiku-5-5` · low | `gemini-3-flash-preview` | `fast` | `flash` |
-| `docs_writer` | `gpt-6.2-sol` · medium | `claude-sonnet-5-6` · medium | `gemini-3-pro-preview` | `inherit` | `pro` |
-| `diagram_writer` | `gpt-6.2-sol` · high | `claude-sonnet-5-6` · high | `gemini-3-pro-preview` | `inherit` | `pro` |
+| Main session (`--balanced`) | `gpt-6.1-terra` · high | `claude-sonnet-5-6` · high | `gemini-3.1-pro-preview` | Client UI | Client UI |
+| `architect` | `gpt-6.3-astra` · xhigh | `claude-opus-5-6` · xhigh | `gemini-3.1-pro-preview` | `inherit` | `pro` |
+| `coder` | `gpt-6.2-sol` · xhigh | `claude-opus-5-6` · medium | `gemini-3.1-pro-preview` | `inherit` | `pro` |
+| `coder_pro` | `gpt-6.2-sol` · xhigh | `claude-opus-5-6` · medium | `gemini-3.1-pro-preview` | `inherit` | `pro` |
+| `debugger` | `gpt-6.3-astra` · high | `claude-opus-5-6` · high | `gemini-3.1-pro-preview` | `inherit` | `pro` |
+| `reviewer` | `gpt-6.3-astra` · xhigh | `claude-opus-5-6` · xhigh | `gemini-3.1-pro-preview` | `inherit` | `pro` |
+| `risk_reviewer` | `gpt-6.3-astra` · xhigh | `claude-opus-5-6` · xhigh | `gemini-3.1-pro-preview` | `inherit` | `pro` |
+| `lookup` | `gpt-6-luna` · low | `claude-haiku-5-5` · low | `gemini-3-flash-preview` | `inherit` | `flash` |
+| `context_explorer` | `gpt-6-luna` · high | `claude-haiku-5-5` · medium | `gemini-3-flash-preview` | `inherit` | `flash` |
+| `verifier` | `gpt-6-luna` · high | `claude-haiku-5-5` · medium | `gemini-3-flash-preview` | `inherit` | `flash` |
+| `jira` | `gpt-6-luna` · medium | `claude-haiku-5-5` · medium | `gemini-3-flash-preview` | `inherit` | `flash` |
+| `jira_writer` | `gpt-6.2-sol` · high | `claude-sonnet-5-6` · high | `gemini-3.1-pro-preview` | `inherit` | `pro` |
+| `github` | `gpt-6-luna` · high | `claude-haiku-5-5` · low | `gemini-3-flash-preview` | `inherit` | `flash` |
+| `docs_writer` | `gpt-6.2-sol` · medium | `claude-sonnet-5-6` · medium | `gemini-3.1-pro-preview` | `inherit` | `pro` |
+| `diagram_writer` | `gpt-6.2-sol` · high | `claude-sonnet-5-6` · high | `gemini-3.1-pro-preview` | `inherit` | `pro` |
 
 </details>
 

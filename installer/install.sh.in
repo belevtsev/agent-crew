@@ -31,7 +31,8 @@ Install or update belevtsev/agent-crew for Codex, Claude Code, Gemini CLI, Curso
 
   --target TARGETS           Select clients: codex, claude, gemini, cursor, antigravity,
                              both (codex+claude), all, or a comma-separated list.
-                             Defaults to detected executables.
+                             Defaults to the codex and claude executables on PATH.
+                             Name the other clients.
   --roles-only               Install Codex roles for use with the skills plugin.
   --balanced                 Also configure the selected orchestrators and Claude role rule.
   --bundle PATH              Use a local archive with the release's pinned digest.
@@ -253,10 +254,8 @@ else
     targets=
     if command -v codex >/dev/null 2>&1; then targets="${targets:+$targets }codex"; fi
     if command -v claude >/dev/null 2>&1; then targets="${targets:+$targets }claude"; fi
-    if command -v gemini >/dev/null 2>&1; then targets="${targets:+$targets }gemini"; fi
-    if command -v cursor >/dev/null 2>&1; then targets="${targets:+$targets }cursor"; fi
-    if command -v agy >/dev/null 2>&1; then targets="${targets:+$targets }antigravity"; fi
-    [ -n "$targets" ] || die "No supported client executable found (codex, claude, gemini, cursor, agy). Select --target explicitly."
+    [ -n "$targets" ] ||
+        die "No codex or claude executable found. Name the clients with --target, for example --target gemini."
 fi
 
 load_target_root() {
@@ -272,9 +271,7 @@ load_target_root() {
             claude_home=$(normalize_path "${CLAUDE_CONFIG_DIR:-$home_dir/.claude}") || return 1
             ;;
         gemini)
-            if [ -n "${GEMINI_HOME:-}" ]; then
-                gemini_home=$(normalize_path "$GEMINI_HOME") || return 1
-            elif [ -n "${GEMINI_CLI_HOME:-}" ]; then
+            if [ -n "${GEMINI_CLI_HOME:-}" ]; then
                 gemini_cli_home=$(normalize_path "$GEMINI_CLI_HOME") || return 1
                 gemini_home=$(normalize_path "$gemini_cli_home/.gemini") || return 1
             else
@@ -282,10 +279,10 @@ load_target_root() {
             fi
             ;;
         cursor)
-            cursor_home=$(normalize_path "${CURSOR_HOME:-$home_dir/.cursor}") || return 1
+            cursor_home=$(normalize_path "$home_dir/.cursor") || return 1
             ;;
         antigravity)
-            antigravity_home=$(normalize_path "${ANTIGRAVITY_CONFIG_DIR:-$home_dir/.gemini/config}") || return 1
+            antigravity_home=$(normalize_path "$home_dir/.gemini/config") || return 1
             ;;
         *) die "Invalid client in the installation state" ;;
     esac
@@ -668,10 +665,117 @@ scan_names() (
     esac
 )
 
+member_digest() {
+    awk -F "$tab" -v member="$1" '$2 == member {print $1}' "$manifest"
+}
+
+# Gemini CLI and Cursor also read the folder that holds the Codex copy, and
+# Cursor reads the Claude Code copy. Such a copy takes the two reference files
+# that name every client's tools and roles.
+uses_shared_text() {
+    case $1 in
+        codex) readers='gemini cursor' ;;
+        claude) readers=cursor ;;
+        *) return 1 ;;
+    esac
+    for reader in $readers; do
+        case " $targets " in *" $reader "*) return 0 ;; esac
+        [ -z "$(head_for "$reader" "$workspace/heads")" ] || return 0
+    done
+    # Keep an installed shared copy verified after its reader was rolled back.
+    awk -F "$tab" '$3 ~ /^gemini\/skills\// {found=1} END {exit !found}' "$workspace/$1.managed"
+}
+
+# List the folders that a client reads besides its own, with the client whose
+# installation writes there. The owner is - when this installer never does.
+other_skill_dirs() (
+    # An invalid variable of a client that is not selected only loses its owner.
+    load_target_root claude 2>/dev/null || :
+    load_target_root gemini 2>/dev/null || :
+    claude_owner=-
+    [ "${claude_home:-}" != "$home_dir/.claude" ] || claude_owner=claude
+    gemini_owner=-
+    [ "${gemini_home:-}" != "$home_dir/.gemini" ] || gemini_owner=gemini
+    case $1 in
+        gemini)
+            codex_owner=-
+            [ "$gemini_owner" = - ] || codex_owner=codex
+            printf '%s\t%s\n' "$codex_owner" "${gemini_home%/.gemini}/.agents/skills"
+            ;;
+        cursor)
+            printf '%s\t%s\n' codex "$home_dir/.agents/skills" \
+                "$claude_owner" "$home_dir/.claude/skills" - "$home_dir/.codex/skills"
+            ;;
+        antigravity)
+            printf '%s\t%s\n' "$gemini_owner" "$home_dir/.gemini/skills" \
+                - "$home_dir/.gemini/antigravity-cli/skills"
+            ;;
+    esac
+)
+
+# Print each Agent Crew copy in those folders whose shared files differ from the
+# client's own rows in $2. Personal folders may be links, and this only reads.
+foreign_skills() (
+    other_skill_dirs "$1" > "$workspace/other-dirs" || exit 1
+    while IFS="$tab" read -r owner other_dir; do
+        for entry in "$other_dir"/*/SKILL.md; do
+            [ -f "$entry" ] || continue
+            skill_name=$(declared_name "$entry")
+            folder=${entry%/SKILL.md}
+            [ "${skill_name:-${folder##*/}}" = agent-crew ] || continue
+            physical=$(CDPATH='' cd -P "$folder" && pwd -P) || exit 1
+            # This run writes the copy itself.
+            if awk -F "$tab" -v path="$physical/SKILL.md" '$2 == path {found=1} END {exit !found}' \
+                "$workspace/wanted"; then continue; fi
+            for shared_file in assignments.md roles.tsv; do
+                own_digest=$(awk -F "$tab" -v client="$1" -v name="$shared_file" '
+                    $1 == client && $3 == client "/skills/agent-crew/references/" name {print $4}
+                ' "$2")
+                shared_path="$folder/references/$shared_file"
+                if [ ! -f "$shared_path" ] || [ "$(sha256 "$shared_path")" != "$own_digest" ]; then
+                    printf '%s\t%s\n' "$owner" "$folder"
+                    break
+                fi
+            done
+        done
+    done < "$workspace/other-dirs"
+)
+
+check_shared_folders() {
+    for client in $targets; do
+        foreign_skills "$client" "$workspace/wanted" > "$workspace/foreign" ||
+            die "Cannot check the other skill folders that $client reads"
+        while IFS="$tab" read -r owner folder; do
+            if [ "$owner" = - ]; then remedy="Move that folder out of the skills directory."
+            else remedy="Add $owner to --target, or move that folder out of the skills directory."
+            fi
+            printf '%s also reads %s, which holds Agent Crew text for another client or release. %s\n' \
+                "$client" "$folder" "$remedy" >> "$workspace/conflicts"
+        done < "$workspace/foreign"
+    done
+}
+
+# The rollback is already committed, so a problem here never fails the run.
+note_shared_folders() {
+    for client in gemini cursor antigravity; do
+        case " $targets " in *" $client "*) continue ;; esac
+        [ -s "$workspace/$client.managed" ] || continue
+        load_target_root "$client" || continue
+        foreign_skills "$client" "$workspace/$client.managed" > "$workspace/foreign" || continue
+        while IFS="$tab" read -r owner folder; do
+            # Report only the folders that this rollback restored.
+            case " $targets " in *" $owner "*) ;; *) continue ;; esac
+            note "$client also reads $folder, which now holds Agent Crew text for another client or release. Install both with --target $owner,$client, or roll both back."
+        done < "$workspace/foreign"
+    done
+}
+
 build_wanted() {
     : > "$workspace/wanted"
     : > "$workspace/conflicts"
     for target_id in $targets; do
+        shared_text=no
+        if uses_shared_text "$target_id"; then shared_text=yes; fi
         scan_skills="$workspace/$target_id.existing"
         case $target_id in
             codex)
@@ -732,6 +836,13 @@ build_wanted() {
                     # Verify the complete bundle, but leave loose skills out of
                     # the desired receipt so normal retirement and rollback apply.
                     if [ "$roles_only" = yes ]; then continue; fi
+                    case $shared_text:$suffix in
+                        yes:agent-crew/references/assignments.md|yes:agent-crew/references/roles.tsv)
+                            member="gemini/skills/$suffix"
+                            expected=$(member_digest "$member")
+                            [ -n "$expected" ] || die "The bundle is missing $member"
+                            ;;
+                    esac
                     ;;
                 "$target_id"/agents/*)
                     suffix=${member#"$target_id"/agents/}
@@ -772,6 +883,7 @@ build_wanted() {
             fi
             ;;
     esac
+    check_shared_folders
 }
 
 load_existing() {
@@ -818,7 +930,11 @@ report_removed_edits() {
 merge_settings() (
     python=$(find_python) || die "Merging existing $1 settings requires Python 3.11+ on PATH. No changes applied."
     "$python" -I -S -B "$extracted/settings/merge_settings.py" "$@" ||
-        die "Cannot safely merge the existing $1 settings. No changes applied."
+        {
+            [ "$1" != gemini ] ||
+                note "Comments in Gemini settings.json are not supported. Remove them, or install without --balanced and set model.name yourself."
+            die "Cannot safely merge the existing $1 settings. No changes applied."
+        }
 )
 
 # The rule is recorded only when written. Plain installs and balanced no-ops
@@ -858,6 +974,12 @@ stage_preference() (
     result="$workspace/after-$item"
     is_preference "$client" "$destination" || die "Unexpected preference path"
     validate_destination "$client" "$destination" || exit 1
+    if [ "$client" = gemini ] && [ "$mode" = install ] && [ -f "$destination" ]; then
+        # Read the owner's permission bit, because -w is always true for root.
+        locked=$(find "$destination" -prune ! -perm -200) || die "Cannot read the permissions of $destination"
+        [ -z "$locked" ] ||
+            die "Gemini settings.json is read-only. Make it writable, or install without --balanced and set model.name yourself."
+    fi
     prior=$(file_hash "$destination") || exit 1
     if [ "$prior" != - ]; then
         cp "$destination" "$original" || die "Cannot snapshot $client preferences"
@@ -1132,7 +1254,7 @@ list_roles() {
             case " $targets " in *" $listed "*) ;; *) continue ;; esac
             case $listed in
                 cursor|antigravity)
-                    status=client-ui
+                    status="client-ui"
                     ;;
                 *)
                     status=$(awk -F "$tab" -v client="$listed" '
@@ -1493,7 +1615,10 @@ fi
 
 prepare_transaction
 apply_transaction
-if [ "$mode" = rollback ]; then note "Previous installation restored for: $targets"
+if [ "$mode" = rollback ]; then
+    note "Previous installation restored for: $targets"
+    : > "$workspace/wanted"
+    note_shared_folders || :
 else note "Installed $release_version for: $targets"
 fi
 report_removed_edits

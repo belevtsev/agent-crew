@@ -35,7 +35,7 @@ PLATFORM_SPECS: dict[str, PlatformSpec] = {
     "codex": PlatformSpec("codex", "Codex", "snake", ".toml", r"gpt-[a-z0-9.-]+", True, True),
     "claude": PlatformSpec("claude-code", "Claude Code", "kebab", ".md", r"claude-[a-z0-9.-]+", True, True),
     "gemini": PlatformSpec("gemini-cli", "Gemini CLI", "kebab", ".md", r"(?:gemini-[a-z0-9.-]+|inherit|auto)", False, True),
-    "cursor": PlatformSpec("cursor", "Cursor", "kebab", ".md", r"(?:inherit|fast|[a-z0-9][a-z0-9._/-]*)", False, False),
+    "cursor": PlatformSpec("cursor", "Cursor", "kebab", ".md", r"inherit", False, False),
     "antigravity": PlatformSpec("antigravity", "Antigravity", "kebab", ".md", r"(?:inherit|pro|flash)", False, False),
 }
 PLATFORMS = {name: spec.directory for name, spec in PLATFORM_SPECS.items()}
@@ -51,11 +51,15 @@ VERSION = re.compile(r"v(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)"
 ROLE_ID = re.compile(r"[a-z][a-z0-9_]*")
 CAPABILITIES = ("inspect", "execute", "edit", "draft")
 DISPATCH_SENTENCE = "Use Codex `spawn_agent` or Claude Code `Agent`."
-CLIENT_DISPATCH = {
-    "gemini": "Use the installed Gemini CLI subagent tool.",
-    "cursor": "Use the installed Cursor subagent.",
-    "antigravity": "Use `invoke_subagent` with the role's model.",
-}
+# Gemini CLI, Cursor and Antigravity can load a skill copy installed for another client.
+# They and that copy share one version of the two files that name a client's tools and roles.
+SHARED_CLIENTS = ("gemini", "cursor", "antigravity")
+SHARED_FILES = ("assignments.md", "roles.tsv")
+SHARED_DISPATCH = (
+    "Use your client's tool: Codex `spawn_agent`, Claude Code `Agent`, Antigravity `invoke_subagent` "
+    "with the role's model, or the installed Gemini CLI subagent or Cursor subagent. "
+    "Role names use underscores in Codex and hyphens elsewhere."
+)
 
 
 def digest(data: bytes) -> str:
@@ -102,6 +106,12 @@ def _validate_capability_config(client: str, settings: dict) -> None:
                        or any(not isinstance(tool, str) or not tool.strip() for tool in items)
                        for items in tools.values())):
             raise ValueError(f"invalid tools table for {client}")
+        if client == "gemini":
+            for field in ("max_turns", "timeout_mins"):
+                limits = settings.get(field)
+                if (not isinstance(limits, dict) or set(limits) != set(CAPABILITIES)
+                        or any(type(value) is not int or value <= 0 for value in limits.values())):
+                    raise ValueError(f"invalid {field} table for {client}")
         if client == "antigravity":
             policies = settings.get("command_execution_policy")
             if (not isinstance(policies, dict) or set(policies) != set(CAPABILITIES)
@@ -129,8 +139,8 @@ def platform(client: str, profile: str = "balanced") -> dict:
     if settings["assignments"].keys() != catalog.keys():
         raise ValueError(f"missing or unknown {client} role assignment")
     for role, pair in {"main": settings["main"], **settings["assignments"]}.items():
-        valid_effort = pair[1] in EFFORTS if spec.has_effort else pair[1] == ""
-        if (not ROLE_ID.fullmatch(role) or len(pair) != 2 or not valid_effort
+        efforts = EFFORTS if spec.has_effort else {""}
+        if (not ROLE_ID.fullmatch(role) or len(pair) != 2 or pair[1] not in efforts
                 or not isinstance(pair[0], str) or not re.fullmatch(spec.model_pattern, pair[0])):
             raise ValueError(f"invalid assignment for {client} {role}: {pair}")
     _validate_capability_config(client, settings)
@@ -187,6 +197,8 @@ def _emit_role(client: str, name: str, purpose: str, model: str, effort: str,
         values = {
             "name": name, "description": purpose, "kind": "local",
             "model": model, "tools": list(settings["tools"][capability]),
+            "max_turns": settings["max_turns"][capability],
+            "timeout_mins": settings["timeout_mins"][capability],
         }
         return f"{client}/agents/{name}.md", frontmatter(values, body)
     if client == "cursor":
@@ -248,10 +260,10 @@ def skill_files(client: str, catalog: dict) -> dict[str, str]:
     files[f"{client}/{ARCHIFY_DIR}/UPSTREAM.md"] = read(archify / "UPSTREAM.md")
     for path in sorted(base.glob("references/*.md")):
         rendered = render_text(read(path), client, catalog)
-        if path.name == "assignments.md" and client in CLIENT_DISPATCH:
+        if path.name == "assignments.md" and client in SHARED_CLIENTS:
             if DISPATCH_SENTENCE not in rendered:
                 raise ValueError(f"expected shared dispatch sentence in {path}")
-            rendered = rendered.replace(DISPATCH_SENTENCE, CLIENT_DISPATCH[client], 1)
+            rendered = rendered.replace(DISPATCH_SENTENCE, SHARED_DISPATCH, 1)
         files[f"{dest}/references/{path.name}"] = rendered
     for path, content in files.items():
         for link in re.findall(r"\]\(([^)#\s]+)(?:#[^)]*)?\)", content):
@@ -309,6 +321,8 @@ def payload(profile: str = "balanced") -> dict[str, bytes]:
         files[f"{client}/{SKILL_DIR}/references/roles.tsv"] = table
         rows.append(table)
     files["roles.tsv"] = "".join(rows)
+    for client in SHARED_CLIENTS:
+        files[f"{client}/{SKILL_DIR}/references/roles.tsv"] = files["roles.tsv"]
     result = {path: content.encode() for path, content in files.items()}
     license_file = ROOT / "LICENSE"
     if license_file.is_symlink() or not license_file.is_file() or not license_file.stat().st_size:
@@ -382,6 +396,10 @@ def doctor_catalog(files: dict[str, bytes]) -> dict:
     for row in files["roles.tsv"].decode().splitlines():
         client, role, model, effort, _ = row.split("\t")
         clients[client]["roles"][role] = [model, "" if effort == "-" else effort]
+    for client in SHARED_CLIENTS:
+        clients[client]["shared_sha256"] = {
+            name: digest(files[f"{client}/{SKILL_DIR}/references/{name}"]) for name in SHARED_FILES
+        }
     clients["claude"]["rule_sha256"] = digest(files["settings/claude-rules.md"])
     return clients
 

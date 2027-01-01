@@ -2,7 +2,7 @@
 
 [Overview](../README.md) · [Install and verify](install.md) · [Models and reasoning](../README.md#balanced-role-catalog)
 
-Start with a signed-in Codex or Claude Code session in a repository. For a local review you can use the client’s own file reader and search. The standalone installer supplies the skills and role definitions in each selected client and bundles Archify for Diagram Writer. Global commands, service logins, and repository permissions come from your environment.
+Start with a signed-in Codex or Claude Code session in a repository, or a Gemini CLI, Cursor or Antigravity session if you installed a checkout build. For a local review you can use the client’s own file reader and search. The standalone installer supplies the skills and role definitions in each selected client and bundles Archify for Diagram Writer. Global commands, service logins, and repository permissions come from your environment.
 
 ## Choose tools by task
 
@@ -190,5 +190,16 @@ The [shared catalog](../roles/catalog.toml) assigns one capability to each role.
 | Draft | `jira_writer` | `Read` |
 
 In Codex, roles follow the session’s available tools, sandbox, and approval settings. The [builder](../tools/build.py) also disables the shell, apps, and plugins for the Jira writer. The other assignments rely on role instructions and the client’s permission controls. Shell access can change files or remote state. Only the requested action is in scope.
+
+Checkout builds set these permissions for the other clients.
+
+| Capability | Gemini CLI | Cursor | Antigravity |
+| --- | --- | --- | --- |
+| Inspect | `read_file`, `glob`, `grep_search`, `list_directory` | `readonly: true` | `read_file`, `send_message` |
+| Execute | Inspect tools and `run_shell_command` | `readonly: false` | `read_file`, `run_command`, `manage_task`, `send_message` |
+| Edit | Execute tools, `write_file` and `replace` | `readonly: false` | Execute tools, `edit_file` and `write_file` |
+| Draft | `read_file` | `readonly: true` | `read_file`, `send_message` |
+
+See [Role sources and native files](roles.md#role-sources-and-native-files) for the limits of each client.
 
 Worktrees isolate files. They can still share databases, containers, ports, accounts, and service quotas. The coordinator queues checks that compete for these resources and uses disposable copies for audit experiments.

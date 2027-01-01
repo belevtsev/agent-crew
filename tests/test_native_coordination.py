@@ -70,11 +70,14 @@ class NativeCoordinationTests(unittest.TestCase):
 
     def test_ordinary_guides_stay_compact(self):
         # The byte ceiling is an offline proxy. The measurement tool checks tokens.
+        # The shared dispatch sentence names five clients, so only its copies may be that much longer.
+        extra = len(build.SHARED_DISPATCH) - len(build.DISPATCH_SENTENCE)
         for client in build.PLATFORMS:
+            limit = 15800 + (extra if client in build.SHARED_CLIENTS else 0)
             sizes = measure_prompts.sizes(self.files, client, lambda text: len(text.encode()))
             with self.subTest(client=client):
                 self.assertEqual(len(sizes), 7)
-                self.assertLessEqual(sum(sizes.values()), 15800)
+                self.assertLessEqual(sum(sizes.values()), limit)
                 self.assertIn("agent-crew/references/direct-git.md", sizes)
 
     def test_publication_and_isolation_handoffs(self):

@@ -95,6 +95,7 @@ class SelectionTests(unittest.TestCase):
                 self.assertEqual(self.ci("rest", *changed), " ".join(rest) + "\n")
                 self.assertEqual(self.ci("installer", *changed), installer + "\n")
                 self.assertEqual(self.ci("git", *changed), "none\n")
+                self.assertEqual(self.ci("clients", *changed), "none\n")
 
     def test_local_use_prints_the_selection_or_leaves_the_suite_to_ci(self):
         result = run("README.md", "docs/tools.md", "docs/custom-skills.md")
@@ -115,7 +116,7 @@ class SelectionTests(unittest.TestCase):
             with self.subTest(paths=paths):
                 self.assertFalse(ci_scope.documentation_only(paths))
                 self.assertIsNone(ci_scope.selection(paths))
-                for part in ("installer", "git", "rest"):
+                for part in ("installer", "git", "clients", "rest"):
                     whole = run("--part", part, "--full").stdout.decode()
                     self.assertIn("test_", whole)
                     self.assertEqual(self.ci(part, *paths), whole)
@@ -124,9 +125,10 @@ class SelectionTests(unittest.TestCase):
         expected = {
             "installer": ["test_balanced_installer", "test_archify", "test_release_evidence", "test_doctor_profiles"],
             "git": ["test_direct_git", "test_installer", "test_isolated_git", "test_release_gate", "test_doctor_mcp"],
+            "clients": ["test_multi_client"],
         }
         found = []
-        for part in ("installer", "git", "rest"):
+        for part in ("installer", "git", "clients", "rest"):
             # Changed paths must not narrow a full run.
             result = run("--part", part, "--full", paths=b"README.md\0")
             self.assertEqual(result.returncode, 0, result.stderr)
@@ -265,7 +267,7 @@ class WorkflowTests(unittest.TestCase):
             ("merge-page", "pull_request", "main", "1", False),
         ):
             git("checkout", "-q", revision)
-            for part in ("installer", "git", "rest"):
+            for part in ("installer", "git", "clients", "rest"):
                 with self.subTest(revision=revision, event=event, base=base, fail_diff=fail_diff, part=part):
                     output.write_text("existing=untouched\n")
                     result = subprocess.run([bash, "--noprofile", "--norc", "-eo", "pipefail", "-c", self.step["run"]],
@@ -409,7 +411,7 @@ class WorkflowTests(unittest.TestCase):
             self.assertNotIn("name", job)
             self.assertNotIn("if", job)
         self.assertEqual(self.job["strategy"]["matrix"], {
-            "os": ["ubuntu-latest", "macos-latest"], "part": ["installer", "git", "rest"],
+            "os": ["ubuntu-latest", "macos-latest"], "part": ["installer", "git", "clients", "rest"],
         })
         # YAML 1.1 reads the key "on" as true. No event may filter by path.
         self.assertEqual(self.workflow[True], {"pull_request": None, "push": {"branches": ["main"]}})
