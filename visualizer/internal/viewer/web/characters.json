@@ -1,0 +1,201 @@
+{
+  "seats": [[188, 510], [850, 510], [225, 753], [782, 751], [505, 813]],
+  "coordinatorLocation": [505, 516],
+  "compactCoordinatorLocation": [505, 435],
+  "coordinatorSize": [30, 30],
+  "coordinator": [
+    ["#151425", "M8 1h14v2h3v5h2v10h-4v3h3v2h3v6H1v-6h3v-2h3v-3H3V8h2V3h3z"],
+    ["#805636", "M8 3h14v2h2v5h-4V8H10v2H6V5h2z"],
+    ["#d3a367", "M9 4h12v2H9zM7 6h2v3H7zM21 6h2v3h-2z"],
+    ["#bb8b66", "M8 9h14v3h1v4h-2v3h-3v2h-6v-2H9v-3H7v-4h1z"],
+    ["#edc396", "M10 9h10v6h-1v3h-8v-3h-1z"],
+    ["#483749", "M9 12h3v3H9zM18 12h3v3h-3zM13 17h4v1h-4z"],
+    ["#46546e", "M8 21h4l3 3 3-3h4v2h4v5H4v-5h4z"],
+    ["#8495ae", "M8 22h4v2h2v2h-3v-2H8zM18 22h4v2h-3v2h-3v-2h2z"],
+    ["#ecc277", "M14 24h2v4h-2zM20 24h3v2h-3z"],
+    ["#596581", "M4 9h3v7H4zM23 9h3v8h-3zM19 17h5v1h-5z"],
+    ["#9edfec", "M4 11h2v4H4zM24 11h2v5h-2z"]
+  ],
+  "actionSize": [16, 16],
+  "actions": {
+    "working": [
+      ["#e7ab68", "M6 1h4v14H6zM2 2h3v3H2zM11 2h3v3H11zM3 4h10v8H3zM1 6h4v4H1zM11 6h4v4H11zM2 11h3v3H2zM11 11h3v3H11z"],
+      ["#ffe29a", "M6 1h4v2H6zM2 2h3v2H2zM11 2h3v2H11zM3 4h10v2H3zM1 6h2v3H1z"],
+      ["#33334e", "M6 6h4v4H6zM7 5h2v1H7zM7 10h2v1H7z"]
+    ],
+    "search": [
+      ["#7ca8d0", "M9 9h2v2H9zM10 10h2v2H10zM11 11h2v2H11zM12 12h2v2H12zM13 13h2v2H13z"],
+      ["#c5f1f4", "M4 1h5v2H4zM2 2h3v3H2zM8 2h3v3H8zM1 4h2v5H1zM10 4h2v5H10zM2 8h3v3H2zM8 8h3v3H8zM4 10h5v2H4z"]
+    ],
+    "file": [
+      ["#fff0bd", "M3 1h7v3H3zM3 4h9v2H3zM3 6h10v9H3z"],
+      ["#d6a66c", "M9 2h1v4H9zM10 3h1v3H10zM11 4h1v2H11zM12 5h1v1H12zM3 14h10v1H3z"],
+      ["#686a88", "M5 5h2v1H5zM5 8h6v1H5zM5 10h6v1H5zM5 12h4v1H5z"]
+    ],
+    "shell": [
+      ["#91b4de", "M1 2h14v3H1zM1 5h2v8H1zM13 5h2v8H13zM1 12h14v2H1z"],
+      ["#273753", "M3 3h1v1H3zM5 3h1v1H5z"],
+      ["#c9f9d5", "M4 6h2v1H4zM5 7h2v1H5zM6 8h2v1H6zM5 9h2v1H5zM4 10h2v1H4zM8 10h4v1H8z"]
+    ],
+    "web": [
+      ["#83d9dc", "M5 1h6v1H5zM3 2h10v2H3zM2 4h12v2H2zM1 6h14v4H1zM2 10h12v2H2zM3 12h10v2H3zM5 14h6v1H5z"],
+      ["#3b6f9a", "M7 2h2v1H7zM6 3h1v2H6zM9 3h1v2H9zM3 5h10v1H3zM5 6h1v4H5zM10 6h1v4H10zM3 10h10v1H3zM6 11h1v2H6zM9 11h1v2H9zM7 13h2v1H7z"],
+      ["#bff0e8", "M7 3h2v2H7zM2 7h12v2H2z"]
+    ],
+    "transfer": [
+      ["#cdb0e5", "M2 3h12v1H2zM1 4h14v8H1zM2 12h12v1H2z"],
+      ["#f2d9ed", "M3 4h10v1H3zM4 5h8v1H4zM5 6h6v1H5zM6 7h4v1H6zM7 8h2v1H7z"],
+      ["#795c96", "M2 5h2v1H2zM3 6h2v1H3zM4 7h2v1H4zM5 8h2v1H5zM6 9h4v1H6zM9 8h2v1H9zM10 7h2v1H10zM11 6h2v1H11zM12 5h2v1H12z"]
+    ],
+    "result": [
+      ["#a1f5c0", "M10 4h2v2H10zM9 5h2v2H9zM8 6h2v2H8zM7 7h2v2H7zM4 8h2v2H4zM5 9h4v2H5zM6 10h2v2H6z"]
+    ],
+    "failure": [
+      ["#ff969c", "M4 4h2v2H4zM10 4h2v2H10zM5 5h2v2H5zM9 5h2v2H9zM6 6h4v4H6zM5 9h2v2H5zM9 9h2v2H9zM4 10h2v2H4zM10 10h2v2H10z"]
+    ]
+  },
+  "characterSize": [30, 32],
+  "skinTones": ["#e4ae8d", "#bf8968", "#eecca7", "#936849", "#c99e86"],
+  "base": [
+    ["#16172a", "M8 3h15v3h3v12h-4v4h4v3h3v6H1v-6h3v-3h4v-4H4V7h4z"],
+    ["coat", "M7 23h16v2h4v5H3v-5h4z"],
+    ["trim", "M11 22h2v2h4v-2h2v2h-2v3h-4v-3h-2zM23 26h2v2h-2z"],
+    ["skin", "M9 8h12v4h2v4h-2v3h-3v3h-6v-3H9v-3H7v-4h2z"],
+    ["#534052", "M10 12h2v4h-2zM18 12h2v4h-2zM13 18h4v1h-4z"]
+  ],
+  "roles": {
+    "architect": {
+      "colors": ["#4e638e", "#efbd70"],
+      "paths": [
+        ["#78604b", "M7 2h14v2h3v6H5V6h2z"],
+        ["#efbd70", "M9 3h11v3h2v3H7V6h2zM15 2h3v6h-3z"],
+        ["#b8dff0", "M1 22h7v9H1zM2 24h5v1H2z"],
+        ["#5d84b1", "M3 25h3v4H3zM4 24h1v3H4z"]
+      ]
+    },
+    "coder": {
+      "colors": ["#396e62", "#8fdbab"],
+      "paths": [
+        ["#437a66", "M8 2h13v2h3v7H5V6h3z"],
+        ["#91c9a7", "M7 8h16v3H7zM10 4h2v3h-2zM16 4h2v3h-2z"],
+        ["#23283d", "M4 12h3v8H4zM23 12h3v8h-3z"],
+        ["#649b8f", "M3 22h8v6H3z"],
+        ["#a4eabb", "M5 24h1v2H5zM7 26h2v1H7z"]
+      ]
+    },
+    "coder_pro": {
+      "colors": ["#774575", "#fb9fce"],
+      "paths": [
+        ["#9d679c", "M6 4h17v3h3v8H3V8h3zM24 1h2v7h-2zM27 0h2v3h-2z"],
+        ["#493655", "M6 10h18v7H6z"],
+        ["#f9a6d4", "M7 11h8v2H7zM17 11h6v2h-6zM18 16h5v1h-5z"],
+        ["#d88ec9", "M20 24h8v4h-8zM23 22h3v2h-3z"]
+      ]
+    },
+    "context_explorer": {
+      "colors": ["#687247", "#dad58b"],
+      "paths": [
+        ["#af9361", "M9 2h12v2h2v6h5v3H2v-3h5V5h2z"],
+        ["#e6c680", "M9 4h12v3H9zM5 10h20v2H5z"],
+        ["#5c543a", "M8 8h14v2H8zM19 21h3v8h-3z"],
+        ["#d6cd82", "M21 22h6v2h2v5h-2v2h-6v-2h-2v-5h2z"],
+        ["#a27e53", "M24 23h1v6h-1zM22 25h5v1h-5z"]
+      ]
+    },
+    "debugger": {
+      "colors": ["#534a88", "#c3aafb"],
+      "paths": [
+        ["#5d4b8b", "M10 0h11v4h3v4h2v13h-5V10H8v11H3V8h3V4h4z"],
+        ["#a38adc", "M10 2h10v2H10zM6 7h3v2H6zM22 7h3v2h-3z"],
+        ["#8d78d2", "M0 18h6v2h2v6H6v2H0zM6 27h3v4H6z"],
+        ["#c9eaff", "M1 20h4v5H1zM5 21h1v3H5z"]
+      ]
+    },
+    "diagram_writer": {
+      "colors": ["#417988", "#9be8e5"],
+      "paths": [
+        ["#3e768a", "M5 3h17v2h4v5H4V5h1zM14 1h4v3h-4z"],
+        ["#7eb8c2", "M7 4h13v2H7zM4 8h22v2H4z"],
+        ["#a1cadd", "M19 22h11v9H19z"],
+        ["#437594", "M24 23h2v2h-2zM24 25h1v2h3v3h-2v-2h-4v2h-2v-3h4z"]
+      ]
+    },
+    "docs_writer": {
+      "colors": ["#7c596d", "#ffc7aa"],
+      "paths": [
+        ["#8f5b61", "M6 1h8v2h9v3h2v4h-5V7H7v3H4V4h2z"],
+        ["#bb8187", "M8 3h8v2H8zM20 5h3v2h-3z"],
+        ["#c28589", "M8 19h16v3h-6v6h-3v-6H8z"],
+        ["#e7bc89", "M1 23h10v8H1z"],
+        ["#9b584c", "M4 23h1v8H4zM6 25h4v1H6zM6 27h4v1H6z"]
+      ]
+    },
+    "github": {
+      "colors": ["#43547a", "#a6aff6"],
+      "paths": [
+        ["#576686", "M5 1h3v3h13V1h3v6h2v13h-4V9H8v11H4V7h1z"],
+        ["#8998c5", "M7 5h16v2H7zM6 8h2v4H6zM22 8h2v4h-2z"],
+        ["#dae2fa", "M21 24h2v2h-2zM27 21h2v2h-2zM27 28h2v2h-2zM23 24h2v-2h2v2h-1v2h1v2h-2v-2h-2z"]
+      ]
+    },
+    "jira": {
+      "colors": ["#42658e", "#a3d9f9"],
+      "paths": [
+        ["#437aa4", "M7 2h16v3h3v5h-7v3H5V5h2z"],
+        ["#84bde2", "M9 4h13v2H9zM5 9h15v2H5z"],
+        ["#c8e1f1", "M0 22h11v2H9v2h2v4H0v-3h2v-2H0z"],
+        ["#487fa6", "M4 24h2v4H4zM7 25h2v1H7z"]
+      ]
+    },
+    "jira_writer": {
+      "colors": ["#975b52", "#f9ad71"],
+      "paths": [
+        ["#a47059", "M8 1h10v2h6v3h2v5h-5V8h-9v2H5V6h3z"],
+        ["#ca9572", "M10 3h9v2h-9zM20 5h4v2h-4z"],
+        ["#ffee93", "M25 5h2v3h-1v7h-2V8h1z"],
+        ["#e5a76e", "M19 24h10v7H19z"],
+        ["#8c5348", "M20 25h8v1h-8zM21 28h6v1h-6z"]
+      ]
+    },
+    "lookup": {
+      "colors": ["#5a6955", "#c2d38a"],
+      "paths": [
+        ["#6b765b", "M8 3h4V1h7v2h4v4h4v4H2V8h6z"],
+        ["#aabe87", "M9 7h13v2H9zM3 9h24v2H3z"],
+        ["#3d5152", "M3 13h10v7H3zM17 13h10v7H17zM12 15h6v2h-6z"],
+        ["#abdeda", "M5 14h6v4H5zM19 14h6v4h-6z"]
+      ]
+    },
+    "reviewer": {
+      "colors": ["#625d89", "#d2bdf6"],
+      "paths": [
+        ["#858dba", "M8 2h14v2h3v6h-7V7h-7v3H5V6h3z"],
+        ["#4b4b70", "M5 13h19v2h-1v4h-6v-3h-4v3H7v-4H5z"],
+        ["#d8dcff", "M8 15h3v2H8zM19 15h3v2h-3z"],
+        ["#e3c6d3", "M21 22h8v9h-8zM23 21h4v2h-4z"],
+        ["#815f92", "M23 26h2v2h-2zM25 25h2v2h-2z"]
+      ]
+    },
+    "risk_reviewer": {
+      "colors": ["#79594f", "#f8c270"],
+      "paths": [
+        ["#a56d46", "M7 5h3V2h12v2h3v7H3V8h4z"],
+        ["#ffca76", "M10 4h9v3h4v3H6V8h4zM20 3h2v5h-2z"],
+        ["#663f41", "M3 10h22v2h-4v2H8v-2H3z"],
+        ["#f1a963", "M1 28h2v-3h2v-3h2v3h2v3h2v3H1z"],
+        ["#70484a", "M5 26h2v2H5zM5 29h2v1H5z"]
+      ]
+    },
+    "verifier": {
+      "colors": ["#b2c8cb", "#7adeb7"],
+      "paths": [
+        ["#659284", "M7 2h13v2h4v6H7zM4 6h4v4H4z"],
+        ["#a7cebb", "M7 5h16v3H7zM10 2h11v2H10z"],
+        ["#39686c", "M5 13h20v5h-7v-2h-6v2H5z"],
+        ["#96dfcf", "M7 14h4v2H7zM19 14h4v2h-4z"],
+        ["#5ca58f", "M23 23h5v2h2v4h-2v2h-5v-2h-2v-4h2z"],
+        ["#d7f9e5", "M23 27h2v2h-2zM25 26h3v2h-3z"]
+      ]
+    }
+  }
+}

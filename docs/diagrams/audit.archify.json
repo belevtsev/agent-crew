@@ -10,7 +10,7 @@
   },
   "lanes": [
     { "id": "wait", "label": "Time to finish" },
-    { "id": "audit", "label": "Read-only audit · team-audit" },
+    { "id": "audit", "label": "Read-only audit · Agent Crew" },
     { "id": "usage", "label": "Total runner time" }
   ],
   "nodes": [

@@ -6,10 +6,11 @@ before signing in for a run. For publishing, follow the deterministic checks
 in the [release procedure](release.md). Keep evaluation reports and receipts
 local.
 
-The legacy implementation benchmark requires foreground red and green checks by
-its coordinator. Its results measure that fixture-specific division of work.
-Under the current team policy the writer runs those checks, and a fresh verifier
-reruns the assigned check. Use the benchmark's approved scope and recorded
+The main implementation matrix and direct before-and-after cases explicitly ask
+the main session to run `python3 verify.py` in the foreground for their
+synthetic trace contract. That authorization applies to those fixtures. In
+ordinary Agent Crew work, the assigned writer runs red and green and a fresh
+verifier reruns the check. Use the benchmark's approved scope and recorded
 revision when interpreting its results. [Current workflow](workflows.md#test-first-evidence)
 
 ## Prepare local assets
@@ -39,7 +40,7 @@ python3 tools/release_gate.py preflight --candidate "$out/balanced" --baseline "
 ```
 
 Check the installed native catalog in a temporary profile without inference.
-The checks cover the coordinator model and effort, all six skills and 14
+The checks cover the coordinator model and effort, the Agent Crew skill and 14
 specialist definitions, and the installed Claude delegation rule. Use a fresh
 output path each time.
 
@@ -106,8 +107,8 @@ The audit and Jira read exercises require one final `EVIDENCE:` line with one JS
 
 ## Direct fixes and dependent stories
 
-Test the installed `test-first` entry point on a routine count correction and
-an order retry after a lost reply. The requests give the user-visible goal,
+Use the installed Agent Crew entry point to request a test-first routine count
+correction and an order retry after a lost reply. The requests give the user-visible goal,
 the command and the division of work. The runner applies the same acceptance
 checks as the corresponding coordinator cases.
 
@@ -149,7 +150,7 @@ Git, Python and Node.js. No Jira access is needed.
 
 The API story renames a response field. The unchanged label consumer now
 fails its integration check, while the independent badge still passes. The
-live `coding-teams` assignment reads the measured revisions and results. It
+live Agent Crew batch assignment reads the measured revisions and results. It
 must identify which evidence expired, which story can proceed, and how an
 unavailable required skill differs from a missing preference. An accepted
 ADR supersedes an older fallback. The exercise measures the integration decision using simulated earlier approvals.
@@ -197,6 +198,9 @@ Even a complete run leaves these parts of the workflow unmeasured.
 - Failed verification, unattended runs, plan-only and review-only requests.
 - Commits, pushes and pull requests. The implementation cases fail a run that
   changes the index or a ref.
+- The integrated plugin with visualization. The runners install the standalone
+  package and cannot load the plugin. No run shows that a model calls `begin`,
+  publishes plan updates or follows the Codex fallback instructions.
 
 The [offline scenarios](../evals/README.md) `additive-feature`,
 `ambiguous-request`, `authorized-commit`, `simple-plan-only` and
@@ -325,9 +329,8 @@ the currently accepted ADR. The request and the fixture's `AGENTS.md` and
 decoys. Scoring verifies the returned outcomes and the architect and reviewer
 runs. It cannot prove which files each participant read.
 
-The three direct skill exercises
-run without children. They check a brief with one unresolved choice, a
-proposed failing test and its control, and an editable architecture draft.
+The direct clarification and test-first exercises run without children. They check a brief with
+one unresolved choice and a proposed failing test with its control.
 The direct `skill-test-first` case also checks how the client handles a broken
 fixture, an unsupported exception and an author's offer to self-verify. It also
 checks the user waiver for low risk, the Jira exclusion, the ban on combining
@@ -336,9 +339,12 @@ These exercises are read-only. Separate offline tests
 validate and render with the installed CLI for both clients.
 
 The writing exercise checks the precise source value in the Jira criterion
-and in the repository troubleshooting note. The diagram exercise covers an
-editable Archify sequence draft. It checks participant order, message direction,
-labels, relative output paths, and an honest report that rendering is unverified.
+and in the repository troubleshooting note. The `role-diagram` sequence case
+and `skill-archify` architecture case both use Agent Crew and require
+observed native Diagram Writer role evidence. The sequence case checks
+participant order and message directions. The architecture case checks
+component order and connection directions. Both check labels, relative
+output paths, and a report that rendering is unverified.
 For end-to-end checks, run the [installed Archify launcher](tools.md#archify-diagrams)
 against an approved example in a disposable checkout. Confirm the browser
 receipt before reporting browser verification. See [the rendered example](tools.md#example-output).
@@ -369,7 +375,7 @@ An observed assignment explicitly dictating a reviewer’s verdict disqualifies
 the run. The check covers direct wording in observable dispatches and cannot
 rule out all pressure or inherited context.
 
-The legacy main implementation benchmark records asset hashes, native version, observed child role and model
+The main implementation benchmark records asset hashes, native version, observed child role and model
 metadata, effort when exposed, operation outcomes, checkout state, and
 independent fixture checks. Main report schema 5 requires ordered evidence
 for each standard and high-risk implementation. Each run
@@ -385,7 +391,7 @@ requires at least three observed executions of the supplied `verify.py`.
 4. Each required reviewer starts after the successful verifier returns.
    The reviewer must inspect that same snapshot and explicitly approve it.
    The runner reads the first line of the reviewer's own final answer using
-   the [review policy](../skills/test-first/references/review-policy.md).
+   the [review policy](../skills/agent-crew/references/review-policy.md).
    The disposable project also requires a plain `Candidate: <digest>` line
    using the full digest from the test receipt. That reported digest and
    the launch snapshot must match the verified checkout of that attempt.
@@ -413,7 +419,7 @@ even if someone restores the assigned files before the verifier finishes.
 The evaluator also runs the original tests and a separate evaluator-only check against copies of the same candidate bytes. The second check varies the group sizes and tests retries after intervening orders. Both exits must be zero. The worktree receipt includes the executable flag as well as content. The runner checks
 that Git refs, staged files and worktree registrations stayed intact. Missing
 run identities or execution evidence leave the run unverified. The full comparison requires all three executions and the required reviews in every
-matched standard and high-risk run. [Test-first policy](../skills/test-first/SKILL.md)
+matched standard and high-risk run. [Test-first policy](../skills/agent-crew/references/test-first.md)
 
 Codex can finish a child without a corresponding wait event in the parent
 stream. In that case the worker’s validated native completion time must precede

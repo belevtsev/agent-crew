@@ -42,19 +42,19 @@ if __package__:
     from . import build
     from .accounting import COST, previous_spend, reprice_codex
     from .activity import measured_peak
-    from .live_cases import correct_fixture_facts
+    from .live_cases import PUBLIC_SKILL, correct_fixture_facts
     from .provenance import COMMIT, producer
 else:
     import build
     from accounting import COST, previous_spend, reprice_codex
     from activity import measured_peak
-    from live_cases import correct_fixture_facts
+    from live_cases import PUBLIC_SKILL, correct_fixture_facts
     from provenance import COMMIT, producer
 
 
 ROOT = Path(__file__).resolve().parents[1]
 CLIENTS = {"codex": "codex", "claude": "claude-code"}
-SKILLS = {"coding-team", "coding-teams", "team-audit", "archify", "test-first", "clarify"}
+SKILLS = {PUBLIC_SKILL}
 SHA256 = re.compile(r"[0-9a-f]{64}")
 VERSION = re.compile(r"\d+\.\d+\.\d+(?:[-.][a-zA-Z0-9.-]+)?")
 BUNDLE_FILES = {"installer_sha256": "install.sh", "bundle_sha256": "agent-crew.tar.gz"}
@@ -62,7 +62,7 @@ MAX_ARCHIVE = 14_000_000
 MAX_EXPANDED = 16_000_000
 MAX_RUNTIME = 6_000_000
 MAX_MEMBER = 1_000_000
-RUNTIMES = {f"{client}/skills/archify/runtime.tar.gz" for client in CLIENTS}
+RUNTIMES = {f"{client}/skills/{PUBLIC_SKILL}/archify/runtime.tar.gz" for client in CLIENTS}
 TRIALS = {"standard": 3, "high-risk": 3, "jira-read": 1}
 COMMON_CHECKS = {
     "native_turn", "root.model", "root.effort", "checkout_scope",

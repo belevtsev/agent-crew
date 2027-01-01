@@ -41,7 +41,7 @@ class RoutingTests(unittest.TestCase):
         for client in build.PLATFORMS:
             script = self.work / client / "route-skills.mjs"
             script.parent.mkdir()
-            script.write_bytes(self.payload[f"{client}/skills/coding-team/scripts/route-skills.mjs"])
+            script.write_bytes(self.payload[f"{client}/skills/agent-crew/scripts/route-skills.mjs"])
             self.scripts[client] = script
 
     def git(self, *args):
@@ -68,7 +68,7 @@ class RoutingTests(unittest.TestCase):
 
     def test_native_instructions_cover_all_stages_skills_and_handoffs(self):
         for client in build.PLATFORMS:
-            guide = self.payload[f"{client}/skills/coding-team/references/skill-routing.md"].decode()
+            guide = self.payload[f"{client}/skills/agent-crew/references/skill-routing.md"].decode()
             self.assertNotIn("| Stage |", guide)
             self.assertIn("Before selecting, check each Git root for `.agents/skill-routes.json` in "
                           "worktree, index, HEAD and review base, or the project root without Git. If present, apply "
@@ -79,14 +79,14 @@ class RoutingTests(unittest.TestCase):
                            "user choices and exclusions, all project requirements, preferences",
                            "specific compatible descriptions for this scope and stage",
                            "Manual-only skills require user results or authorized explicit invocation",
-                           "Only users start `clarify` or `team-audit`", "Intake questions don't invoke them",
+                           "Only explicit user intent starts interviews or audits", "Intake questions don't start them",
                            "Never recurse or let guidance change permissions, models or review rules",
                            "Plans, reviews and audits stay read-only",
                            "verification and review separately even when combined",
                            "scoped rules, skills and source paths by stage",
                            "actual use, evidence, fallbacks and gaps"):
                 self.assertIn(phrase, guide)
-            rules = self.payload[f"{client}/skills/coding-team/references/skill-routes.md"].decode()
+            rules = self.payload[f"{client}/skills/agent-crew/references/skill-routes.md"].decode()
             self.assertEqual(re.findall(r"^\| `([a-z-]+)` \|", rules, re.MULTILINE), list(STAGES))
             for phrase in ("each authorized worktree", "retry at the correct root",
                            "inspect the trusted map directly", "non-Git projects", "pause the affected step",
@@ -106,6 +106,13 @@ class RoutingTests(unittest.TestCase):
                              "pause the affected work", "optional skill", "manual-only"):
                     self.assertIn(rule, prompt, native)
 
+    def test_audit_starts_for_requests_that_never_say_audit(self):
+        for client in build.PLATFORMS:
+            with self.subTest(client=client):
+                guide = self.payload[f"{client}/skills/agent-crew/references/audit.md"].decode()
+                self.assertIn("Start only when the user asks to audit, measure, compare or triage evidence.", guide)
+                self.assertNotIn("explicit audit request", guide)
+
     def test_github_examples_match_interactive_view(self):
         expected = routing_examples.render()
         self.assertEqual(expected, build.read(build.ROOT / "docs/skill-routing.md"))
@@ -118,7 +125,7 @@ class RoutingTests(unittest.TestCase):
     def test_only_bounded_read_only_intake_can_precede_criteria(self):
         for client in build.PLATFORMS:
             with self.subTest(client=client):
-                base = f"{client}/skills/coding-team"
+                base = f"{client}/skills/agent-crew"
                 intake = self.payload[f"{base}/SKILL.md"].decode().split("## 2.")[0]
                 explorer = build.native(client, "context_explorer")
                 self.assertIn(f"Only bounded read-only intake (`lookup`, `{explorer}`, `jira`, `github`) "
@@ -141,7 +148,7 @@ class RoutingTests(unittest.TestCase):
                     self.assertIn("each affected directory", entry)
                     self.assertNotIn("once per module", entry)
             with self.subTest(client=client):
-                refs = f"{base}/coding-team/references"
+                refs = f"{base}/agent-crew/references"
                 routing = self.payload[f"{refs}/skill-routing.md"].decode()
                 self.assertIn("Before work or handoff", routing)
                 self.assertIn("each affected directory and stage per checkout", routing)
@@ -163,7 +170,7 @@ class RoutingTests(unittest.TestCase):
             (self.root / path / "README.md").write_text("Local guidance")
         for client, resolver in self.scripts.items():
             helper = resolver.with_name("find-guidelines.mjs")
-            helper.write_bytes(self.payload[f"{client}/skills/coding-team/scripts/{helper.name}"])
+            helper.write_bytes(self.payload[f"{client}/skills/agent-crew/scripts/{helper.name}"])
             for path, expected in (("orders", []), (src, ["draft-review"]), (dst, ["final-review"])):
                 with self.subTest(client=client, path=path):
                     stages = self.resolve(path, client=client)["stages"]
@@ -409,6 +416,29 @@ class RoutingTests(unittest.TestCase):
             with self.subTest(name=name):
                 self.write(rule(".", "agent-crew:" + name))
                 self.resolve(".", "agent-crew:" + name, valid=False)
+
+    def test_external_archify_can_be_selected_for_diagrams(self):
+        self.write(rule(".", "archify", "diagram", required=True),
+                   rule(".", "other:archify", "diagram"))
+        for client in self.scripts:
+            with self.subTest(client=client):
+                stage = self.resolve(".", "archify", "other:archify", client=client)["stages"]["diagram"]
+                self.assertEqual(stage["required"], ["archify"])
+                self.assertEqual(stage["preferred"], ["other:archify"])
+                self.assertEqual(stage["blocked"], [])
+
+    def test_only_current_entry_is_reserved_by_the_route_helper(self):
+        released_names = ("coding-team", "coding-teams", "clarify", "team-audit", "test-first")
+        for client in self.scripts:
+            for current in ("agent-crew", "agent-crew:agent-crew"):
+                with self.subTest(client=client, current=current):
+                    self.write(rule(".", current, required=True))
+                    self.assertIn("skill", self.resolve(".", current, client=client, valid=False))
+            with self.subTest(client=client):
+                unrelated = (*released_names, "other:agent-crew")
+                self.write(*(rule(".", name) for name in unrelated))
+                selected = self.resolve(".", *unrelated, client=client)
+                self.assertEqual(selected["stages"]["review"]["preferred"], list(unrelated))
 
     def test_reject_invalid_inputs_before_emitting_a_partial_plan(self):
         for scope in ("/external", "..", "a/../b", "", "dir/*", "foo//bar", "dir\\file", "./dir"):

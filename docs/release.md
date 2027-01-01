@@ -6,10 +6,10 @@ A maintainer authorizes a release of one reviewed commit on `main`. The delivera
 
 1. Set `VERSION` to a new stable tag such as `v2.3.1`, higher than `PUBLISHED_VERSION`. Leave `PUBLISHED_VERSION` and the public examples unchanged until the new release passes public verification. Inspect the role table from `python3 tools/build.py --roster`.
 2. Review the source, publishable paths and history. Check for private paths, accounts, transcripts, issue content, credentials and build output. Use separate correctness and failure-mode reviewers for changes affecting installation, publication, permissions or shared contracts. Both assess the same final tree. Record findings and resolutions.
-3. Use a reviewed pull request. Require the **Validate** workflow to pass on both macOS and Linux for the final pull request revision and the exact release commit on `main`. A pull request into `main` that changes only `README.md`, `PRIVACY.md`, `PUBLISHED_VERSION` and `docs/*.md` runs a reduced selection in the same six jobs. Every other pull request and every push to `main` runs the whole suite.
+3. Use a reviewed pull request. Require the **Validate** workflow to pass for the final pull request revision and the exact release commit on `main`. Its six `test` jobs cover macOS and Linux, and its `webkit` job runs the browser office scenarios on macOS. A pull request into `main` that changes only `README.md`, `PRIVACY.md`, `PUBLISHED_VERSION` and `docs/*.md` runs a reduced selection in the `test` jobs and skips the WebKit scenarios. Every other pull request and every push to `main` runs everything.
 4. Confirm public visibility and immutable releases. Check the repository, workflow logs and artifacts for private data. If a tag or asset points elsewhere, preserve it and investigate.
 
-For a bundled Archify update, verify the [pinned upstream source](../skills/archify/UPSTREAM.md), licenses, launcher digest, and clean installation on both clients. Check the output with the bundled renderer and a supported browser. Verify that custom skills, locally changed files, and rollback remain safe.
+For a bundled Archify update, verify the [pinned upstream source](../skills/agent-crew/archify/UPSTREAM.md), licenses, launcher digest, and clean installation on both clients. Check the output with the bundled renderer and a supported browser. Verify that custom skills, locally changed files, and rollback remain safe.
 
 ## 2. Verify the release candidate
 
@@ -50,6 +50,14 @@ Preflight requires the exact repository root and full SHA. It checks the index, 
 
 Each archive may contain at most 500 regular members, 14,000,000 compressed bytes and 16,000,000 expanded bytes. Duplicate entries are rejected. The installer and ordinary files each have a 1,000,000-byte limit, the role table 100,000 bytes and each pinned Archify runtime 6,000,000 bytes.
 
+The integrated visualizer plugin is not part of the release, but its browser office is part of **Validate**. If the `webkit` job fails, the workflow fails and the release workflow rejects the commit. Read the log first. After a runner outage, rerun the failed job in the same run. To reproduce a failure, run the scenarios on a Mac with an unlocked GUI session.
+
+```sh
+AGENT_CREW_WEBKIT_TEST=1 go -C visualizer test -timeout 20m -count=1 ./internal/viewer
+```
+
+CI does not cover real `launchd`. When the candidate changes `visualizer/`, run one cycle on a real Mac before approval, with the maintainer's approval and an unmodified build in the maintainer's own profile: turn recording on, record a session, wait for one scheduled cleanup run, turn recording off, and confirm that the job and recording folder are gone. Also uninstall with recording on and no saved recordings, and confirm that the job removes itself. Turning off deletes that client's recordings. Record what was not run as unverified.
+
 ## 3. Publish and verify
 
 After release approval, confirm the working tree, reviewed commit and remote `main` tip still agree. Restrict dispatch and the `release` environment to trusted maintainers. Submit the full approved commit SHA.
@@ -62,7 +70,7 @@ gh workflow run release.yml --repo belevtsev/agent-crew --ref main -f commit="$c
 
 Validation pins the previous release tag from `PUBLISHED_VERSION` and both SHA-256 digests. It rejects missing, equal, newer or mismatched inputs. The draft records the previous installer source and digests in its release notes. When latest already names the candidate, a rerun must match the candidate tag commit and the previously recorded pins. Both public jobs receive the same pins and verify the previous downloads before running them.
 
-The workflow matches the approved SHA to the dispatch SHA and current `main` tip, then checks the latest push validation for that commit. Validation rebuilds both profiles and runs deterministic preflight on that full SHA. Before uploading the candidate, it downloads and checks the pinned predecessor's installer and bundle. In disposable homes it rehearses default and balanced upgrades, repeat installs, preservation of custom preferences, missing Python, failed commit recovery, retry and rollback against the local candidate. [Predecessor rehearsal](../tools/verify_public.sh)
+The workflow matches the approved SHA to the dispatch SHA and current `main` tip, then checks the latest push validation for that commit. Validation rebuilds both profiles and runs deterministic preflight on that full SHA. Before uploading the candidate, it downloads and checks the pinned predecessor's installer and bundle. In disposable homes it rehearses default and balanced upgrades, repeat installs, preservation of custom preferences, missing Python, failed commit recovery, retry and rollback against the local candidate. After rollback it compares the restored inventory and checks the installation with the pinned predecessor installer. [Predecessor rehearsal](../tools/verify_public.sh)
 
 The publishing job checks the tag and uses the draft's release ID for uploads and readback. It allows time for GitHub to expose that ID, both server digests and the latest release. A rerun can finish an incomplete draft or recheck a matching release. The workflow preserves existing assets and requires both uploaded digests before publication. Immediately before making a draft public it rereads the latest stable release and checks its tag and both digests against the pinned predecessor. Resolve any drift before retrying. Use a single release path because GitHub reads and promotion are separate calls. Rerun all jobs together so each attempt uses its own validated artifact.
 
@@ -82,7 +90,7 @@ After both public jobs pass, use a separate documentation change to set `PUBLISH
 - In the [install guide](install.md): the release page link, pinned curl command, archive name and update paragraph in [Inspect and install](install.md#inspect-and-install), the public skill inventory, the paths in [What changes](install.md#what-changes), the state directory in [Backups and recovery](install.md#backups-and-recovery) and the expected models in [Verify in fresh sessions](install.md#verify-in-fresh-sessions).
 - In the [role reference](roles.md): the Balanced package sentence and the plugin role names.
 
-Link role catalogs to the [current README catalog](../README.md#balanced-role-catalog), not to a tagged README, which is written before publication. Move newly shipped skills out of the checkout-only section. Remove wording that calls the release unpublished. Keep the latest download link stable. Finally, search the README and `docs/` for the previous version and keep only historical references.
+Link role catalogs to the [current README catalog](../README.md#balanced-role-catalog), not to a tagged README, which is written before publication. Remove wording that calls the release unpublished. Keep the latest download link stable. Finally, search the README and `docs/` for the previous version and keep only historical references.
 
 Released packages link to three install guide headings on `main`: [Match the native roles to the plugin](install.md#match-the-native-roles-to-the-plugin), [Install from a local marketplace](install.md#install-from-a-local-marketplace) and [Lightweight Claude directory plugin](install.md#lightweight-claude-directory-plugin). Keep those headings.
 

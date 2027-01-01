@@ -288,13 +288,6 @@ state_home=$(normalize_path "${XDG_STATE_HOME:-$home_dir/.local/state}")
 state_dir=$(normalize_path "$state_home/agent-crew")
 safe_dir "$state_dir"
 
-# Releases before v2.0.0 kept their receipts here. Without them the installed
-# files would look like the user's own, so stop before reading a profile.
-old_state_dir="$state_home/belevtsev-agents"
-if [ -e "$old_state_dir/pending" ] || [ -L "$old_state_dir/pending" ] || [ -s "$old_state_dir/heads.tsv" ]; then
-    die "$old_state_dir records an installation from before v2.0.0, which this release cannot update or roll back. Run the v2.2.2 installer for it first and follow its instructions: https://github.com/belevtsev/agent-crew/releases/tag/v2.2.2. No files updated."
-fi
-
 for required in awk cmp find mktemp sort tar; do
     command -v "$required" >/dev/null 2>&1 || die "$required is required"
 done
@@ -661,10 +654,26 @@ target_changed() {
     awk -v name="$1" '$0 == name {found=1} END {print found ? "yes" : "no"}' "$workspace/changed"
 }
 
+# Pass the desired digest third when it can be -, which means the file will be removed.
 check_replace() {
     if [ "$replace" = no ]; then
-        printf '%s at %s. Use --replace to back up and replace this file.\n' "$1" "$2" >> "$workspace/conflicts"
+        if [ "${3:-}" = - ]; then
+            printf '%s at %s. Use --replace to back up this file under %s and remove it.\n' \
+                "$1" "$2" "$state_dir" >> "$workspace/conflicts"
+        else
+            printf '%s at %s. Use --replace to back up and replace this file.\n' "$1" "$2" >> "$workspace/conflicts"
+        fi
+    elif [ "${3:-}" = - ]; then
+        printf '%s\n' "$2" >> "$workspace/removed-edits"
     fi
+}
+
+report_removed_edits() {
+    while IFS="$tab" read -r op_index _target op_dest _before _after; do
+        if grep -Fqx -e "$op_dest" "$workspace/removed-edits"; then
+            note "Locally changed file backed up and removed: $op_dest. Backup: $active_txn/backup/$op_index"
+        fi
+    done < "$active_txn/operations.tsv"
 }
 
 merge_settings() (
@@ -763,6 +772,7 @@ plan_install() {
     : > "$workspace/plan"
     : > "$workspace/changed"
     : > "$workspace/retired"
+    : > "$workspace/removed-edits"
     # A destination already managed by one target cannot become another
     # target's destination, even with explicit replacement.
     awk -F "$tab" '
@@ -821,9 +831,9 @@ plan_install() {
                 continue
             fi
             if [ "$old_digest" = - ]; then
-                if [ "$actual" != - ]; then check_replace "Unmanaged file differs" "$dest"; fi
+                if [ "$actual" != - ]; then check_replace "Unmanaged file differs" "$dest" "$new_digest"; fi
             elif [ "$actual" != "$old_digest" ] && [ "$actual" != - ]; then
-                check_replace "Managed file was changed locally" "$dest"
+                check_replace "Managed file was changed locally" "$dest" "$new_digest"
             fi
             planned_file "$plan_target" "$dest" "$actual" "$new_digest" "$src"
             mark_changed "$plan_target"
@@ -849,6 +859,7 @@ plan_rollback() {
     : > "$workspace/rollback-heads"
     : > "$workspace/rollback-dirs"
     : > "$workspace/rollback-results"
+    : > "$workspace/removed-edits"
     : > "$workspace/changed"
     for plan_target in $targets; do
         prev_head=$(head_for "$plan_target" "$workspace/heads")
@@ -894,7 +905,7 @@ plan_rollback() {
                 fi
             fi
             if [ "$actual" != "$current_digest" ] && [ "$actual" != - ]; then
-                check_replace "Managed file was changed locally" "$dest"
+                check_replace "Managed file was changed locally" "$dest" "$restore_digest"
             fi
             planned_file "$plan_target" "$dest" "$actual" "$restore_digest" "$src"
         done < "$workspace/restore-lines"
@@ -1318,3 +1329,4 @@ apply_transaction
 if [ "$mode" = rollback ]; then note "Previous installation restored for: $targets"
 else note "Installed $release_version for: $targets"
 fi
+report_removed_edits

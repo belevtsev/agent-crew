@@ -53,6 +53,9 @@ class ReleaseAssets(unittest.TestCase):
         (self.root / "install.sh").write_bytes(built_assets("balanced")["install.sh"])
         self.archive = self.root / "agent-crew.tar.gz"
 
+    def test_release_catalog_has_only_public_skills(self):
+        self.assertEqual(gate.SKILLS, {"agent-crew"})
+
     def test_both_real_builds_pass_release_asset_checks(self):
         for variant in ("balanced", "premium"):
             with self.subTest(variant=variant):
@@ -72,7 +75,7 @@ class ReleaseAssets(unittest.TestCase):
         with self.assertRaisesRegex(gate.InvalidEvidence, "asset_installer_digest"):
             gate.read_assets(self.root, self.settings, "balanced")
         script.write_bytes(built_assets("balanced")["install.sh"])
-        members = ["codex/skills/test-first/SKILL.md", "manifest.tsv", "roles.tsv", "LICENSE"]
+        members = ["codex/skills/agent-crew/SKILL.md", "manifest.tsv", "roles.tsv", "LICENSE"]
         for member in members:
             files = build.payload()
             files[member] = files[member].rstrip(b"\n") + b" extra text\n"
@@ -86,8 +89,9 @@ class ReleaseAssets(unittest.TestCase):
 
     def test_only_both_pinned_regular_runtime_members_get_the_larger_budget(self):
         originals = build.payload()
-        codex = "codex/skills/archify/runtime.tar.gz"
-        claude = "claude/skills/archify/runtime.tar.gz"
+        codex = "codex/skills/agent-crew/archify/runtime.tar.gz"
+        claude = "claude/skills/agent-crew/archify/runtime.tar.gz"
+        self.enterContext(patch.object(build, "payload", return_value=originals))
         for change, path, body, reason in (
             ("missing", "LICENSE", None, "asset_missing_member"),
             ("duplicate", "LICENSE", b"x", "asset_unexpected_member"),
@@ -98,7 +102,11 @@ class ReleaseAssets(unittest.TestCase):
             ("altered", codex, b"x" * len(originals[codex]), "asset_runtime_digest"),
             ("altered", claude, b"x", "asset_runtime_digest"),
             ("oversized", codex, b"x" * 6_000_001, "asset_manifest_size"),
-            ("unexpected", "other/skills/archify/runtime.tar.gz", b"x" * 1_000_001, "asset_unexpected_member"),
+            ("unexpected", "codex/skills/archify/runtime.tar.gz", b"x" * 1_000_001, "asset_unexpected_member"),
+            ("unexpected", "codex/skills/coding-team/archify/runtime.tar.gz", b"x" * 1_000_001,
+             "asset_unexpected_member"),
+            ("unexpected", "other/skills/agent-crew/archify/runtime.tar.gz", b"x" * 1_000_001,
+             "asset_unexpected_member"),
             ("unexpected", "unknown.txt", b"x", "asset_unexpected_member"),
             ("metadata", "manifest.tsv", b"x" * 1_000_001, "asset_manifest_size"),
             ("roles", "roles.tsv", b"x" * 100_001, "asset_roles_type"),
@@ -358,6 +366,32 @@ class ReleaseFixture(unittest.TestCase):
 
 
 class ReleaseEvidence(ReleaseFixture):
+    def test_gate_checks_implementation_catalog_evidence_from_native_initialization(self):
+        with patch.object(sys, "path", [str(Path(gate.__file__).parent), *sys.path]):
+            from live_eval import CASES, ReviewTrace, assess_native, implementation_observed
+
+        client = "claude"
+        policy = self.settings[client]["balanced"]
+        case = CASES["standard"]
+        for skills, accepted in (
+            (["agent-crew", "private:label"], True),
+            (["agent-crew", "agent-crew"], False),
+            (["agent-crew", "agent-crew:coding-team"], False),
+            (["agent-crew", "agent-crew:agent-crew"], False),
+        ):
+            with self.subTest(skills=skills):
+                trace = ReviewTrace()
+                trace.observe(client, {"type": "system", "subtype": "init", "session_id": "root",
+                                       "skills": skills}, ())
+                assess_native(case, client, False, {}, trace, {}, {}, {}, None, None, 0, False, 2)
+                run = json.loads(json.dumps(self.reports[client]["runs"][0]), parse_float=Decimal)
+                run["observed"]["native_skills"] = implementation_observed(client, trace, {})["native_skills"]
+                if accepted:
+                    gate.check_run(run, client, case.name, policy, 3)
+                else:
+                    with self.assertRaisesRegex(gate.InvalidEvidence, "run_native_skill_catalog"):
+                        gate.check_run(run, client, case.name, policy, 3)
+
     def test_a_verified_correction_preserves_attempts_and_disqualifies_false_blockers(self):
         for client in gate.CLIENTS:
             source = self.reports[client]["runs"][0]

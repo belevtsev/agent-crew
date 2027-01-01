@@ -1,11 +1,6 @@
----
-name: archify
-description: Draft or update an editable technical diagram from requirements, code, workflows or schemas. Use Mermaid by default. Archify rendering is optional.
----
+# Editable diagrams
 
-# Archify
-
-Follow [skill routing](../coding-team/references/skill-routing.md) for the source and output directories. A specialist reports newly discovered scope to the coordinator and never delegates.
+Check guidance for the source and output directories using [skill routing](skill-routing.md). A specialist reports newly discovered scope to the coordinator and never delegates.
 
 1. Establish the reader's question, source revision, evidence, permitted edits and requested format. Distinguish observed behavior from proposed changes.
 2. For a new diagram, draft readable Mermaid unless the user requests another format. Use a sequence diagram for ordered messages or a flowchart for branching behavior. Label the main path, boundaries and meaningful failures. For read-only work, return the source in the response.

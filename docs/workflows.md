@@ -6,7 +6,7 @@ These examples use fictional tasks and project skills. The diagrams use Codex ro
 
 ## From request to report
 
-`coding-team` takes one change through seven steps. The coordinator selects the requested mode before the Simple shortcut. `architect` writes every plan. Plan-only requests of any size stop once the coordinator reports it. Review-only requests use the existing diff and check evidence. Both modes stay read-only and skip reruns. A review-only verdict judges the diff, lists missing verification as a gap and approves no delivery.
+Agent Crew takes one change through seven steps. The coordinator selects the requested mode before the Simple shortcut. `architect` writes every plan. Plan-only requests of any size stop once the coordinator reports it. Review-only requests use the existing diff and check evidence. Both modes stay read-only and skip reruns. Requirements interviews, audits, and requests for a test proposal also stay read-only. The coordinator reports proposed tests as unrun. A review-only verdict judges the diff, lists missing verification as a gap and approves no delivery.
 
 | Step | What happens | Who does it |
 | --- | --- | --- |
@@ -18,13 +18,13 @@ These examples use fictional tasks and project skills. The diagrams use Codex ro
 | 6. Deliver | Carry out only the delivery you authorized. | The coordinator routes delivery and `github` handles authorized Git operations |
 | 7. Report | Lead with the outcome, then give the status of each behavior, checks and verdicts, delivery state and open risks. Empty parts are left out. | Coordinator |
 
-If the checkout started clean and you only changed the preview code and added its new test, the team can run the checks there. With unrelated or staged edits, ambiguous scope, or other local inputs that could affect the result, the team isolates the candidate. It confirms the approved literal paths and checks for drift through delivery. These rules apply at every review level. [See candidate and commit checks](../skills/coding-team/references/review.md).
+If the checkout started clean and you only changed the preview code and added its new test, the team can run the checks there. With unrelated or staged edits, ambiguous scope, or other local inputs that could affect the result, the team isolates the candidate. It confirms the approved literal paths and checks for drift through delivery. These rules apply at every review level. [See candidate and commit checks](../skills/agent-crew/references/review.md).
 
 **When does it ask you something?** When a missing answer would change the outcome, a shared contract or what is authorized, it asks that one question, names its default and waits. In an unattended run it proceeds only on a reversible default and reports it. Work that depends on a contract or authorization choice is held. If you ask for a review and its scope could reasonably mean different things, it offers two or three choices before assigning reviewers. A request with a clear scope continues directly. It also stops after the plan if you asked for a plan only, or if an open decision blocks the first step. If `architect` is unavailable, it stops before the plan and tells you. To continue, [install the matching roles](install.md#match-the-native-roles-to-the-plugin), restore access to the model or approve a substitute.
 
 **What does delivery include?** Only what you asked for, so name the commit, branch or pull request in your request. Without one, the approved change stays uncommitted in your working tree, or in the reported worktree if the team isolated it. Delivery waits until every changed behavior is Verified, Self-verified or Verified with exception. Pending holds it. Work with no behavior change is delivered once the checks and approvals its level requires have passed. A check the plan leaves to CI holds only the merge until it passes, not the commit, the push of a task branch or the pull request. A push to the target branch, the one the change would merge into, counts as the merge.
 
-For an ordinary commit, `github` uses the intended named branch, creating an authorized task branch when requested or needed on a default or detached checkout. It rechecks the approved path inventory, including new files, and commits only those exact literal paths. It holds the commit if a path mixes your edits with the team's work. If a hook rejects the commit, `github` inspects the resulting state and the coordinator routes any repair to the implementation owner. The commit keeps its checks and approvals only if its parent and full tree match the frozen base and tree. A hook that changes the candidate invalidates approval and holds delivery until fresh checks and reviews pass. [Candidate and commit procedures](../skills/coding-team/references/review.md)
+For an ordinary commit, `github` uses the intended named branch, creating an authorized task branch when requested or needed on a default or detached checkout. It rechecks the approved path inventory, including new files, and commits only those exact literal paths. It holds the commit if a path mixes your edits with the team's work. If a hook rejects the commit, `github` inspects the resulting state and the coordinator routes any repair to the implementation owner. The commit keeps its checks and approvals only if its parent and full tree match the frozen base and tree. A hook that changes the candidate invalidates approval and holds delivery until fresh checks and reviews pass. [Candidate and commit procedures](../skills/agent-crew/references/review.md)
 
 For isolated work, `github` commits only on a dedicated task branch you authorize. For example, if you have staged changes in `notes.md` and ask for a fix in `count.py`, the team can prepare a separate branch for the fix. Your staged notes and original branch stay as they were. The team reports where the change lives and leaves integration to the project’s normal process.
 
@@ -34,20 +34,20 @@ If you ask for a pull request, the coordinator checks the actual push destinatio
 
 ## Native delegation
 
-The main conversation is the coordinator. In Codex it asks `spawn_agent` for a named role. In Claude Code it uses `Agent`. Each client runs the [installed role](roles.md) with its own permissions, model and reasoning setting. The coordinator supplies a [bounded handoff](../skills/coding-team/references/assignments.md), waits for the actual result and decides whether the next step can start. The client manages scheduling and completion. One limit covers all stories, up to six open specialists or the client's lower limit.
+The main conversation is the coordinator. In Codex it asks `spawn_agent` for a named role. In Claude Code it uses `Agent`. Each client runs the [installed role](roles.md) with its own permissions, model and reasoning setting. The coordinator supplies a [bounded handoff](../skills/agent-crew/references/assignments.md), waits for the actual result and decides whether the next step can start. The client manages scheduling and completion. One limit covers all stories, up to six open specialists or the client's lower limit.
 
-For a small internal count fix, `architect` writes a short plan, then `coder` makes the change and records red and green. A fresh verifier reruns the check. When the Standard criteria apply, that same verifier then reviews the diff. Both the passing rerun and an approval must refer to the same candidate. A material user-visible change adds a separate reviewer. A critical retry bug also needs the risk reviewer. [Review policy](../skills/test-first/references/review-policy.md)
+For a small internal count fix, `architect` writes a short plan, then `coder` makes the change and records red and green. A fresh verifier reruns the check. When the Standard criteria apply, that same verifier then reviews the diff. Both the passing rerun and an approval must refer to the same candidate. A material user-visible change adds a separate reviewer. A critical retry bug also needs the risk reviewer. [Review policy](../skills/agent-crew/references/review-policy.md)
 
 Use the short guides first. Follow additional instructions when their conditions apply.
 
 | When | Guide |
 | --- | --- |
-| The checkout has a project skill map | [Rules and stages](../skills/coding-team/references/skill-routes.md) |
-| Other edits could affect checks | [Isolated checks](../skills/coding-team/references/isolated-git.md) |
-| A test needs a stub, red is infeasible or the user requests a waiver | [Evidence exceptions](../skills/test-first/references/exceptions.md) |
-| A reviewer reports findings or the candidate, scope, dependencies or evidence change | [Findings and reassessment](../skills/test-first/references/findings.md) |
-| The change removes material code or checks, or a workflow failure needs investigation | [Additional checks](../skills/coding-team/references/review-cases.md) |
-| The task involves GitHub, Jira, documentation or diagrams | [Integration and writing roles](../skills/coding-team/references/operations.md) |
+| The checkout has a project skill map | [Rules and stages](../skills/agent-crew/references/skill-routes.md) |
+| Other edits could affect checks | [Isolated checks](../skills/agent-crew/references/isolated-git.md) |
+| A test needs a stub, red is infeasible or the user requests a waiver | [Evidence exceptions](../skills/agent-crew/references/exceptions.md) |
+| A reviewer reports findings or the candidate, scope, dependencies or evidence change | [Findings and reassessment](../skills/agent-crew/references/findings.md) |
+| The change removes material code or checks, or a workflow failure needs investigation | [Additional checks](../skills/agent-crew/references/review-cases.md) |
+| The task involves GitHub, Jira, documentation or diagrams | [Integration and writing roles](../skills/agent-crew/references/operations.md) |
 
 These are instructions for the native clients. There is no separate scheduling service. Ordinary Git checks need no Python. The [measurement tool](live-evaluation.md#coordinator-token-budget) is optional.
 
@@ -61,7 +61,7 @@ The coordinator discovers applicable project guidelines before matching skills f
 
 ### How much help does this need?
 
-Use the same request in either client, for example `$coding-team Fix the item count in the local preview.` or `/coding-team Fix the item count in the local preview.` The coordinator chooses the [level](../skills/test-first/references/review-policy.md) from the actual work. You never need a level flag.
+Start [Agent Crew](install.md#use-the-team-by-default) in either client and ask “Fix the item count in the local preview.” The coordinator chooses the [level](../skills/agent-crew/references/review-policy.md) from the actual work. You never need a level flag.
 
 - **Simple** — If the help guide has a typo, `docs_writer` corrects it and checks the rendered text.
 - **Standard** — For a local counting bug, `architect` writes a short plan. `coder` then observes a failing example, fixes it and reruns the test. One fresh `verifier` independently reruns it, then checks the diff against empty groups and other callers. The report needs both the result and a reason to approve. This fix corrects a count the preview already showed, so one specialist covers both. A new filter has a material user-visible effect and gets a separate `reviewer` for the diff.
@@ -70,7 +70,7 @@ Use the same request in either client, for example `$coding-team Fix the item co
 
 ### A Critical change from start to finish
 
-> `$coding-team` Fix duplicate orders when a client retries after a timeout. Add a regression test, document retry behavior and keep the change local.
+> Fix duplicate orders when a client retries after a timeout. Add a regression test, document retry behavior and keep the change local.
 
 The order service saves an order, but the client never receives the reply. When it tries again, the service creates a second order. This Critical change affects persistent data, so two reviewers examine the same revision independently.
 
@@ -78,13 +78,13 @@ The coordinator first states the criteria: a retry after a lost reply returns th
 
 In this example, `CONTRIBUTING.md` requires the module checks before review. `services/orders/README.md` points the verifier to the order service’s retry suite. `docs/testing.md` gives `coder_pro` a fixture for a lost reply. An accepted `docs/adr/004-idempotency.md` requires replay to return the original order ID, which the reviewers check. The coordinator cites those paths with the applicable requirements in the handoff and report.
 
-`coding-team` pairs [test-first](../skills/test-first/SKILL.md) with the project’s `retry-tests` guidance. It includes the requested docs before freezing the candidate for green and independent verification. Once verification passes, the correctness reviewer applies `service-review` while the risk reviewer challenges the failure path independently. The coordinator records both dispositions before delivery.
+The coordinator pairs [test-first guidance](../skills/agent-crew/references/test-first.md) with the project’s `retry-tests` guidance. It includes the requested docs before freezing the candidate for green and independent verification. Once verification passes, the correctness reviewer applies `service-review` while the risk reviewer challenges the failure path independently. The coordinator records both dispositions before delivery.
 
 ![Tests pass on revision A, but the risk reviewer finds a duplicate order after a lost reply. The high-risk implementation specialist fixes it and both reviewers reassess revision B.](diagrams/review.svg)
 
 **Which review counts?** Revision A passed its original tests and independent verification. Once `coder_pro` changes the retry logic, the coordinator needs fresh checks and independent verification on revision B, followed by both reviews. A missing or blocking disposition keeps delivery pending. This task asks to keep the change local, so the approved revision stays in the working tree.
 
-[Review rules](../skills/coding-team/references/review.md) · [Skill instructions](../skills/coding-team/SKILL.md) · [Editable diagram](diagrams/review.archify.json)
+[Review rules](../skills/agent-crew/references/review.md) · [Skill instructions](../skills/agent-crew/SKILL.md) · [Editable diagram](diagrams/review.archify.json)
 
 ### Test-first evidence
 
@@ -113,40 +113,40 @@ With that justification, all required checks and accepting review dispositions r
 
 ## Several stories
 
-> `/coding-teams` Implement EX-11, EX-12, and EX-13 in separate worktrees. Report dependencies and verification for each story.
+> Implement EX-11, EX-12, and EX-13 in separate worktrees. Report dependencies and verification for each story.
 
 The CSV export needs the order ID that EX-11 adds to the API. EX-13 changes login instructions and can start immediately. Each story has its own branch and worktree. All three share the coordinator’s queue.
 
-`coding-teams` chooses a level per story. `architect` plans each story, and one `architect` sets the order between them. Every implemented Jira story needs a separate verifier and reviewer, even the EX-13 documentation update. The API story uses `service-design` and the export uses `export-checks`. The independent help update uses `guide-style` for writing and `link-checks` for verification. Each label shows an example of the guidance for that step.
+The coordinator chooses a level per story. `architect` plans each story, and one `architect` sets the order between them. Every implemented Jira story needs a separate verifier and reviewer, even the EX-13 documentation update. The API story uses `service-design` and the export uses `export-checks`. The independent help update uses `guide-style` for writing and `link-checks` for verification. Each label shows an example of the guidance for that step.
 
 ![EX-11 supplies the API revision for EX-12. EX-13 proceeds independently. The coordinator reports all three outcomes separately.](diagrams/stories.svg)
 
 **What can run in parallel?** EX-11 and EX-13 can start together. EX-12 builds against a recorded EX-11 revision. If that revision changes, the coordinator reassesses EX-12. Include each story’s requested docs before freezing its candidate. Check each behavioral implementation for [red, green and independent verification](#test-first-evidence), then record the required independent review dispositions for each implemented story before delivery. Even when EX-12 passes locally, the export depends on EX-11 reaching production.
 
-[Worktrees and dependencies](../skills/coding-teams/references/batch-execution.md) · [Skill instructions](../skills/coding-teams/SKILL.md) · [Editable diagram](diagrams/stories.archify.json)
+[Worktrees and dependencies](../skills/agent-crew/references/batch-execution.md) · [Batch guidance](../skills/agent-crew/references/batch.md) · [Editable diagram](diagrams/stories.archify.json)
 
 ## Read-only audit
 
-> `$team-audit` Compare the two CI runs. Did the change save time or reduce costs? Report only.
+> Compare the two CI runs. Did the change save time or reduce costs? Report only.
 
 The [sample CI runs](../tools/live_cases.py) measure two things. Elapsed time is how long a developer waits. Total runner time adds up the time spent by every job, including jobs running in parallel.
 
-`team-audit` uses `ci-baseline` to select comparable runs. A fresh reviewer applies the read-only parts of `service-review` to check equivalent coverage.
+The coordinator uses `ci-baseline` to select comparable runs. A fresh reviewer applies the read-only parts of `service-review` to check equivalent coverage.
 
 ![Elapsed time drops from 120 to 85 seconds, while total runner time rises from 130 to 190 seconds. A reviewer checks the comparison before the team reports that billing impact is unknown.](diagrams/audit.svg)
 
 **Can we claim savings?** Developers waited 35 seconds less, while the jobs used 60 more runner seconds. To estimate the bill, check the runner types, applicable rates, and billing rules. The audit stops at the report. It leaves the workflow and repository unchanged.
 
-To score a test suite, `team-audit` authorizes planted bugs in the disposable copies only, records which ones the tests catch and keeps none of the bugs.
+To score a test suite, the team plants bugs only in disposable copies and records which ones the tests catch.
 
-[CI audit guidance](../skills/team-audit/references/audit-playbook.md#cicd) · [Skill instructions](../skills/team-audit/SKILL.md) · [Editable diagram](diagrams/audit.archify.json)
+[CI audit guidance](../skills/agent-crew/references/audit-playbook.md#cicd) · [Audit guidance](../skills/agent-crew/references/audit.md) · [Editable diagram](diagrams/audit.archify.json)
 
 ## Edit the diagrams
 
 The [team map](diagrams/team-map.archify.json), [routing diagram](diagrams/routing.archify.json) and three examples use [Archify](tools.md#archify-diagrams). Edit the `.archify.json` file, then render it in a temporary directory. From the repository root, use the bundled launcher with Node.js 18 or newer. These commands render `review` as a sequence. Use `tree` for `team-map` and `workflow` for `routing`, `stories`, or `audit`.
 
 ```sh
-archify="$PWD/skills/archify/bin/archify.mjs"
+archify="$PWD/skills/agent-crew/archify/bin/archify.mjs"
 ```
 
 ```sh

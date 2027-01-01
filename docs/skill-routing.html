@@ -219,16 +219,16 @@
   <main class="panel" aria-labelledby="page-title">
     <header>
       <h1 id="page-title">One coordinator, different project rules</h1>
-      <p class="intro">These examples use the checkout candidate. The coordinator searches for contributing guides, module READMEs, docs and ADRs before matching skills, even when project instructions have no links.</p>
+      <p class="intro">Start with Agent Crew and describe the work. These examples show how the coordinator applies workflow guidance and project rules. The coordinator searches for contributing guides, module READMEs, docs and ADRs before matching skills, even when project instructions have no links.</p>
     </header>
 
     <div class="selections" id="controls" hidden>
       <label>
         <span class="selection-label">Workflow</span>
         <select class="selection-value" id="workflow">
-          <option value="change">coding-team · Order retry</option>
-          <option value="stories">coding-teams · Related stories</option>
-          <option value="audit">team-audit · CI vs. runner time</option>
+          <option value="change">Order retry fix</option>
+          <option value="stories">Batch of related stories</option>
+          <option value="audit">Read-only CI audit</option>
         </select>
       </label>
       <label>
@@ -257,7 +257,7 @@
     <div class="route" id="route" hidden>
       <div class="heading-row" aria-hidden="true">
         <span>Step and role</span>
-        <span class="key bundled">Bundled skill</span>
+        <span class="key bundled">Workflow guidance</span>
         <span class="key project">Project example</span>
       </div>
       <ol class="steps" id="steps" role="list" aria-label="Workflow steps"></ol>
@@ -274,33 +274,33 @@
   {
     "workflows": {
       "change": [
-        ["Define the outcome", "Coordinator", "coding-team", "State observable acceptance criteria. Ask only when a missing answer changes the outcome, a shared contract or what is authorized. Use clarify only on request."],
-        ["Trace and plan", "Coordinator · lookup · context_explorer · architect", "coding-team", "Assign the trace and inspect the findings against current decisions. The architect writes every plan. Show it and continue."],
-        ["Reproduce the bug", "coder_pro", "test-first", "Red. Record the command and the expected and actual results before the fix."],
-        ["Fix the behavior", "coder_pro", "test-first", "Implement the fix and keep the original regression assertions."],
-        ["Document the change", "docs_writer · diagram_writer", "coding-team · archify", "Include requested prose and diagrams before freezing the candidate."],
-        ["Freeze and check the candidate", "Coordinator · coder_pro", "test-first", "The coordinator records the frozen candidate. The coder_pro reruns the same assertions to green and reports the broader checks."],
-        ["Verify the revision", "fresh verifier", "test-first", "Independently rerun the focused check on the frozen candidate. Record the result."],
-        ["Review independently", "reviewer · risk_reviewer for Critical work", "coding-team", "Start after verification passes. Record each required disposition against the candidate. The coordinator assigns repairs and implementation checks to the applicable writer, then assigns fresh verification and review on the repaired candidate."],
-        ["Report and deliver", "Coordinator · github · jira", "coding-team", "Report checks, accepting dispositions and any pending gates. Assign authorized Git operations, including commits and pushes, to github. External writes need authorization."]
+        ["Define the outcome", "Coordinator", "Single change", "State observable acceptance criteria. Ask only when a missing answer changes the outcome, a shared contract or what is authorized. Use the clarification workflow on request."],
+        ["Trace and plan", "Coordinator · lookup · context_explorer · architect", "Single change", "Assign the trace and inspect the findings against current decisions. The architect writes every plan. Show it and continue."],
+        ["Reproduce the bug", "coder_pro", "Test-first", "Red. Record the command and the expected and actual results before the fix."],
+        ["Fix the behavior", "coder_pro", "Test-first", "Implement the fix and keep the original regression assertions."],
+        ["Document the change", "docs_writer · diagram_writer", "Single change", "Include requested prose and diagrams before freezing the candidate."],
+        ["Freeze and check the candidate", "Coordinator · coder_pro", "Test-first", "The coordinator records the frozen candidate. The coder_pro reruns the same assertions to green and reports the broader checks."],
+        ["Verify the revision", "fresh verifier", "Test-first", "Independently rerun the focused check on the frozen candidate. Record the result."],
+        ["Review independently", "reviewer · risk_reviewer for Critical work", "Single change", "Start after verification passes. Record each required disposition against the candidate. The coordinator assigns repairs and implementation checks to the applicable writer, then assigns fresh verification and review on the repaired candidate."],
+        ["Report and deliver", "Coordinator · github · jira", "Single change", "Report checks, accepting dispositions and any pending gates. Assign authorized Git operations, including commits and pushes, to github. External writes need authorization."]
       ],
       "stories": [
-        ["Read the stories", "Coordinator · jira", "coding-teams", "Record criteria and gaps per story. Use clarify only when requested."],
-        ["Map dependencies", "architect · context_explorer", "coding-teams", "The architect writes every plan. Identify shared contracts and the order of work."],
-        ["Assign worktrees", "Coordinator", "coding-teams", "Record each base and owned paths. Record the local rules for each assignment. Use one shared queue."],
-        ["Implement each story", "coder or coder_pro", "coding-team · test-first", "Record the intended failure before fixing each behavior."],
-        ["Document each story", "docs_writer · diagram_writer", "coding-team · archify", "Include requested docs and diagram exports in each story before freezing its candidate."],
-        ["Freeze and check each candidate", "Coordinator · coder or coder_pro", "coding-team · test-first", "The coordinator records each frozen candidate and its pinned dependencies. The assigned coder or coder_pro runs the required checks and reports green on the same assertions for each behavior."],
-        ["Verify each candidate", "fresh verifier", "coding-team · test-first", "Independently rerun each focused check on its frozen candidate with pinned dependencies."],
-        ["Review each story", "reviewer · risk_reviewer for Critical work", "coding-team", "Start after verification passes. Record each required disposition. The coordinator assigns repairs and implementation checks to the applicable writer, then assigns fresh verification and review on affected candidates."],
-        ["Report each outcome", "Coordinator · jira_writer · github", "coding-teams", "Report checks, dispositions and integration gaps per story. Assign authorized Git operations for accepted candidates to github."]
+        ["Read the stories", "Coordinator · jira", "Batch", "Record criteria and gaps per story. Use the clarification workflow on request."],
+        ["Map dependencies", "architect · context_explorer", "Batch", "The architect writes every plan. Identify shared contracts and the order of work."],
+        ["Assign worktrees", "Coordinator", "Batch", "Record each base and owned paths. Record the local rules for each assignment. Use one shared queue."],
+        ["Implement each story", "coder or coder_pro", "Batch · Test-first", "Record the intended failure before fixing each behavior."],
+        ["Document each story", "docs_writer · diagram_writer", "Batch", "Include requested docs and diagram exports in each story before freezing its candidate."],
+        ["Freeze and check each candidate", "Coordinator · coder or coder_pro", "Batch · Test-first", "The coordinator records each frozen candidate and its pinned dependencies. The assigned coder or coder_pro runs the required checks and reports green on the same assertions for each behavior."],
+        ["Verify each candidate", "fresh verifier", "Batch · Test-first", "Independently rerun each focused check on its frozen candidate with pinned dependencies."],
+        ["Review each story", "reviewer · risk_reviewer for Critical work", "Batch", "Start after verification passes. Record each required disposition. The coordinator assigns repairs and implementation checks to the applicable writer, then assigns fresh verification and review on affected candidates."],
+        ["Report each outcome", "Coordinator · jira_writer · github", "Batch", "Report checks, dispositions and integration gaps per story. Assign authorized Git operations for accepted candidates to github."]
       ],
       "audit": [
-        ["Set scope and budget", "Coordinator", "team-audit", "Start on explicit request. Record the revision and stopping point."],
-        ["Collect the baseline", "github · verifier", "team-audit", "Use authorized run records. Check that the runs are comparable."],
-        ["Measure both outcomes", "verifier · debugger if needed", "team-audit", "Measure elapsed time and sum job durations, including parallel jobs."],
-        ["Challenge the finding", "reviewer or risk_reviewer", "team-audit", "Independently check controls and alternative explanations."],
-        ["Report and stop", "Coordinator", "team-audit", "Report evidence, confidence and the next experiment. Keep the audit read-only."]
+        ["Set scope and budget", "Coordinator", "Audit", "Start on explicit request. Record the revision and stopping point."],
+        ["Collect the baseline", "github · verifier", "Audit", "Use authorized run records. Check that the runs are comparable."],
+        ["Measure both outcomes", "verifier · debugger if needed", "Audit", "Measure elapsed time and sum job durations, including parallel jobs."],
+        ["Challenge the finding", "reviewer or risk_reviewer", "Audit", "Independently check controls and alternative explanations."],
+        ["Report and stop", "Coordinator", "Audit", "Report evidence, confidence and the next experiment. Keep the audit read-only."]
       ]
     },
     "examples": {
@@ -464,7 +464,7 @@
         const heading = element("div");
         heading.append(element("h2", "", title), element("p", "role", role));
         label.append(number, heading);
-        row.append(label, detail("Bundled skill", "bundled", skill, rule), detail("Project example", "project", ...projectSteps[index]));
+        row.append(label, detail("Workflow guidance", "bundled", skill, rule), detail("Project example", "project", ...projectSteps[index]));
         return row;
       });
 

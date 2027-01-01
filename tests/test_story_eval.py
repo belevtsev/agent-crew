@@ -62,7 +62,7 @@ class StoryFixtureTests(unittest.TestCase):
         self.assertEqual(story_eval.prepare(another, self.env), self.batch)
 
     def test_project_resolver_holds_only_the_required_module(self):
-        resolver = Path(__file__).resolve().parents[1] / "skills/coding-team/scripts/route-skills.mjs"
+        resolver = Path(__file__).resolve().parents[1] / "skills/agent-crew/scripts/route-skills.mjs"
         for key, record in self.batch["after"].items():
             rules = json.loads(subprocess.check_output(
                 ["node", resolver, key.lower()], cwd=self.project / record["worktree"], env=self.env,
@@ -92,7 +92,7 @@ class StoryFixtureTests(unittest.TestCase):
         }
         for client in ("codex", "claude"):
             case = self.exercise.native_case(client)
-            self.assertIn(("$" if client == "codex" else "/") + "coding-teams", task_prompt(case, client))
+            self.assertIn(("$" if client == "codex" else "/") + "agent-crew", task_prompt(case, client))
             self.assertNotIn(answers["target_upstream"], case.request)
             self.assertNotIn(answers["blocked_skill"], case.request)
             trace = CoverageTrace(self.exercise.evidence, standalone=True)

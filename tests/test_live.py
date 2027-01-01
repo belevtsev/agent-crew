@@ -21,7 +21,7 @@ sys.path.insert(0, str(TOOLS))
 from live_cases import CASES, DIRECT_CASES, prepare_files, task_prompt
 from live_effort_hook import safe_hook_metadata
 from live_eval import (
-    CLAUDE_RULES, ROOT_DEFAULTS, EvaluationError, assess_native, cost_for_run, launch_command, metadata,
+    CLAUDE_RULES, ROLES, ROOT_DEFAULTS, EvaluationError, assess_native, cost_for_run, launch_command, metadata,
     fixture_repo, native_environment, package_layout, preflight, run_case, runner_env, setup_environment,
     native_role, snapshot, stream_native, summarize_costs, tree_digest,
 )
@@ -233,9 +233,49 @@ class NativeFixtureTests(unittest.TestCase):
                         self.assertNotIn(contradiction, json.dumps(observed))
 
     def test_native_invocation_syntax(self):
-        for case in CASES.values():
-            self.assertTrue(task_prompt(case, "claude").startswith("/" + case.skill + " "))
-            self.assertIn("$" + case.skill, task_prompt(case, "codex"))
+        from live_coverage import SELECTABLE
+        import role_eval
+        import story_eval
+
+        for client, prefix in (
+            ("codex", "Use the installed $agent-crew skill. "),
+            ("claude", "/agent-crew "),
+        ):
+            cases = [
+                *CASES.values(), *DIRECT_CASES.values(),
+                *(example.native_case(client) for example in SELECTABLE.values()),
+                role_eval.exercise(client, ["architect"]),
+                story_eval.exercise({}).native_case(client),
+            ]
+            self.assertEqual(len({case.name for case in cases}), len(cases))
+            for case in cases:
+                with self.subTest(client=client, case=case.name):
+                    prompt = task_prompt(case, client)
+                    self.assertEqual(prompt[:len(prefix)], prefix)
+
+    def test_reusable_scenarios_use_the_single_public_skill(self):
+        scenarios = json.loads((TOOLS.parent / "evals/scenarios.json").read_text())["scenarios"]
+        self.assertEqual({case["skill"] for case in scenarios}, {"agent-crew"})
+
+    def test_reusable_scenarios_name_the_guide_for_every_request_kind(self):
+        scenarios = json.loads((TOOLS.parent / "evals/scenarios.json").read_text())["scenarios"]
+        skill = TOOLS.parent / "skills/agent-crew"
+        for case in scenarios:
+            with self.subTest(scenario=case["id"]):
+                path, _, step = case.get("guide", "").partition("#")
+                self.assertTrue((skill / path).is_file(), f"missing guide: {path!r}")
+                if step:
+                    self.assertIn(f"\n## {step[0]}. {step[2:].capitalize()}\n", (skill / path).read_text())
+        kinds = {
+            "change": "SKILL.md", "plan": "SKILL.md#2-plan", "review": "SKILL.md#5-review",
+            "batch": "references/batch.md", "interview": "references/clarify.md", "audit": "references/audit.md",
+            "test-first": "references/test-first.md", "diagram": "references/assignments.md",
+        }
+        for kind, guide in kinds.items():
+            with self.subTest(kind=kind):
+                self.assertIn(guide, {case.get("guide") for case in scenarios})
+        self.assertTrue(any(case.get("guide") == kinds["audit"] and "audit" not in (case["id"] + case["prompt"]).lower()
+                            for case in scenarios))
 
     def test_one_slot_is_visible_before_the_assignment(self):
         for client in ("codex", "claude"):
@@ -252,7 +292,6 @@ class NativeFixtureTests(unittest.TestCase):
             case = DIRECT_CASES["direct-" + label]
             self.assertEqual(case.roles, CASES[label].roles)
             self.assertEqual(case.checks, CASES[label].checks)
-            self.assertEqual(case.skill, "test-first")
             for client in ("claude", "codex"):
                 prompt = task_prompt(case, client).lower()
                 self.assertNotIn("review", prompt)
@@ -345,6 +384,37 @@ class NativeFixtureTests(unittest.TestCase):
                 call(args, cwd, env, timeout=90), call(args + ["--check"], cwd, env, timeout=90),
             ])
 
+    def test_preflight_requires_only_the_public_agent_crew_skill(self):
+        for client, role_suffix in (("codex", ".toml"), ("claude", ".md")):
+            with self.subTest(client=client), tempfile.TemporaryDirectory() as temp:
+                root = Path(temp)
+                env = setup_environment(root)
+                skills, roles = package_layout(client, env)
+                for skill in ("agent-crew", "extra-skill"):
+                    path = skills / skill / "SKILL.md"
+                    path.parent.mkdir(parents=True)
+                (skills / "agent-crew/SKILL.md").touch()
+                roles.mkdir(parents=True)
+                expected_roles = {native_role(client, role) for role in ROLES}
+                for role in expected_roles:
+                    (roles / (role + role_suffix)).touch()
+                with (
+                    patch("live_eval.command_exit", return_value=0),
+                    patch("live_eval.installed_root_defaults", return_value=ROOT_DEFAULTS[client]["balanced"]),
+                    patch("live_eval.metadata", side_effect=lambda path, _: (path.stem, "fixture-model", "high")),
+                ):
+                    args = (client, env, root / "install.sh", root / "agent-crew.tar.gz")
+                    extra = skills / "extra-skill/SKILL.md"
+                    extra.touch()
+                    with self.assertRaisesRegex(EvaluationError, "expected skill catalog"):
+                        preflight(*args)
+                    extra.unlink()
+                    try:
+                        installed_roles = preflight(*args)
+                    except EvaluationError as error:
+                        self.fail(f"The single public skill must pass preflight: {error}")
+                    self.assertEqual(set(installed_roles), expected_roles)
+
     def test_codex_isolated_run_keeps_installed_settings_during_launch(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
@@ -410,8 +480,8 @@ class NativeFixtureTests(unittest.TestCase):
                 skills, roles = package_layout("claude", env)
                 skills.mkdir(parents=True)
                 roles.mkdir()
-                (skills / "coding-team").mkdir()
-                (skills / "coding-team" / "SKILL.md").write_text("Generated skill fixture\n")
+                (skills / "agent-crew").mkdir()
+                (skills / "agent-crew" / "SKILL.md").write_text("Generated skill fixture\n")
                 (roles / "coder.md").write_text("Generated agent fixture\n")
                 (roles.parent / "settings.json").write_text("Generated settings fixture\n")
                 (roles.parent / CLAUDE_RULES).parent.mkdir()
@@ -428,7 +498,7 @@ class NativeFixtureTests(unittest.TestCase):
             self.assertEqual((project / "agents/coder.md").read_text(), "Generated agent fixture\n")
             self.assertEqual((project / "settings.json").read_text(), "Generated settings fixture\n")
             self.assertEqual((project / CLAUDE_RULES).read_text(), "Generated rules fixture\n")
-            self.assertEqual((project / "skills/coding-team/SKILL.md").read_text(), "Generated skill fixture\n")
+            self.assertEqual((project / "skills/agent-crew/SKILL.md").read_text(), "Generated skill fixture\n")
             self.assertEqual((personal / "agents/coder.md").read_text(), "Personal agent fixture\n")
             self.assertEqual((personal / "settings.json").read_text(), "Personal settings fixture\n")
 
@@ -477,7 +547,7 @@ class NativeFixtureTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             for client in (".agents", ".claude"):
-                file = root / client / "skills/archify/runtime.tar.gz"
+                file = root / client / "skills/agent-crew/archify/runtime.tar.gz"
                 file.parent.mkdir(parents=True)
                 file.write_bytes(b"a" * 2_000_001)
                 before = tree_digest(snapshot(root))
@@ -489,6 +559,53 @@ class NativeFixtureTests(unittest.TestCase):
 
 
 class TraceTests(unittest.TestCase):
+    def test_native_catalog_preserves_conflicts_in_both_report_paths(self):
+        from live_eval import ReviewTrace, implementation_observed
+
+        for skills, expected, evidence in (
+            (["agent-crew", "agent-crew-notes", "private:label", "private:label", "other:anything"], "pass",
+             ["agent-crew"]),
+            (["agent-crew", "agent-crew"], "fail", ["agent-crew", "agent-crew"]),
+            (["agent-crew", "agent-crew:anything"], "fail", ["agent-crew", "agent-crew:anything"]),
+            (["agent-crew:anything"], "fail", ["agent-crew:anything"]),
+            (["agent-crew", "agent-crew:agent-crew"], "fail", ["agent-crew", "agent-crew:agent-crew"]),
+            (["agent-crew:agent-crew"], "fail", ["agent-crew:agent-crew"]),
+        ):
+            for trace in (Trace(), ReviewTrace()):
+                with self.subTest(skills=skills, trace=type(trace).__name__):
+                    trace.observe("claude", {"type": "system", "subtype": "init", "session_id": "root",
+                                             "skills": skills}, ())
+                    unscored = trace.report()["native_skills"]
+                    verdict = assess_native(CASES["jira-read"], "claude", False, {}, trace, {}, {}, {},
+                                            None, None, 0, False, 2)
+                    observed = (implementation_observed("claude", trace, {}) if isinstance(trace, ReviewTrace)
+                                else trace.report())
+                    self.assertEqual(verdict["native_skills"], expected)
+                    self.assertEqual(observed["native_skills"], evidence)
+                    self.assertEqual(unscored, evidence)
+
+    def test_native_catalog_keeps_root_conflicts_without_counting_child_or_repeated_events(self):
+        root = {"type": "system", "subtype": "init", "session_id": "root"}
+        clean = {**root, "skills": ["agent-crew", "private:label"]}
+        duplicate = {**root, "skills": ["agent-crew", "agent-crew"]}
+        qualified = {**root, "skills": ["agent-crew", "agent-crew:anything"]}
+        child = {**qualified, "session_id": "child", "parent_tool_use_id": "child-tool"}
+        foreign = {**duplicate, "session_id": "foreign"}
+        for events, expected, evidence in (
+            ([child, clean, clean, foreign, child, root], "pass", ["agent-crew"]),
+            ([clean, duplicate, clean, child], "fail", duplicate["skills"]),
+            ([qualified, clean, root], "fail", qualified["skills"]),
+        ):
+            with self.subTest(events=events):
+                trace = Trace()
+                for event in events:
+                    trace.observe("claude", event, ())
+                verdict = assess_native(CASES["jira-read"], "claude", False, {}, trace, {}, {}, {},
+                                        None, None, 0, False, 2)
+                self.assertEqual(trace.root, "root")
+                self.assertEqual(verdict.get("native_skills"), expected)
+                self.assertEqual(trace.report()["native_skills"], evidence)
+
     def test_run_case_emits_bounded_correction_evidence_the_gate_can_recheck(self):
         from decimal import Decimal
         from accounting import reprice_codex
@@ -1204,6 +1321,13 @@ class TraceTests(unittest.TestCase):
         self.assertNotIn("private text", json.dumps(trace.report()))
         self.assertNotIn("raw fixture text", json.dumps(trace.report()))
         self.assertNotIn("private text", json.dumps(hook))
+
+    def test_claude_dispatch_uses_only_the_agent_tool(self):
+        for name, agents in (("Agent", {"launch"}), ("Task", set())):
+            trace = Trace()
+            trace.observe("claude", {"type": "assistant", "message": {"content": [
+                {"type": "tool_use", "name": name, "id": "launch", "input": {"subagent_type": "coder"}}]}}, ())
+            self.assertEqual(set(trace.agents), agents)
 
     def test_claude_result_with_error_is_not_complete(self):
         trace = Trace()

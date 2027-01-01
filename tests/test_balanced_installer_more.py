@@ -167,24 +167,13 @@ class BalancedInstallerMoreTests(BalancedFixture):
         self.install("--rollback", target="claude", release=release)
         self.assertEqual(self.claude_rule.read_bytes(), edited)
 
-    def test_balanced_leaves_a_rule_from_before_v2_0_0_alone(self) -> None:
-        old_rule = self.claude_rule.with_name("belevtsev-agents.md")
-        self.install(target="claude", balanced=False)
-        self.put(old_rule, "# Rule from an earlier release\n")
-        before = path_snapshot(self.home)
-        self.install(target="claude")
-        self.install("--check", target="claude")
-        self.assertTrue(self.claude_rule.is_file())
-        self.assertEqual(old_rule.read_bytes(), b"# Rule from an earlier release\n")
-        self.install("--rollback", target="claude")
-        self.assertEqual(path_snapshot(self.home), before)
-
-        # A record that names that rule cannot be rolled back, and nothing changes.
+    def test_rollback_refuses_a_recorded_rule_outside_the_profile(self) -> None:
+        other_rule = self.claude_rule.with_name("other-rule.md")
         self.install(target="claude")
         head = self.heads.read_text().split()[1]
         operations = self.heads.parent / head / "operations.tsv"
-        operations.write_text(operations.read_text().replace(str(self.claude_rule), str(old_rule)))
-        self.assertIn(f"Managed path is outside the current Claude profile: {old_rule}",
+        operations.write_text(operations.read_text().replace(str(self.claude_rule), str(other_rule)))
+        self.assertIn(f"Managed path is outside the current Claude profile: {other_rule}",
                       self.refused_rollback("--replace", "--target", "claude"))
 
     def test_claude_only_does_not_access_unselected_codex_profile(self) -> None:

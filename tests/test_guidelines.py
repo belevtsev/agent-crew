@@ -18,7 +18,7 @@ class GuidelineTests(unittest.TestCase):
 
     def test_coordinator_contract_reaches_both_clients(self):
         for client in build.PLATFORMS:
-            base = f"{client}/skills/coding-team"
+            base = f"{client}/skills/agent-crew"
             guide = self.payload[f"{base}/references/skill-routing.md"].decode()
             self.assertIn("find-guidelines.mjs", guide)
             self.assertIn(f"{base}/scripts/find-guidelines.mjs", self.payload)
@@ -50,7 +50,7 @@ class GuidelineTests(unittest.TestCase):
         if not node:
             self.skipTest("Node.js is required for the optional inventory helper")
         script = self.work / f"{client}.mjs"
-        script.write_bytes(self.payload[f"{client}/skills/coding-team/scripts/find-guidelines.mjs"])
+        script.write_bytes(self.payload[f"{client}/skills/agent-crew/scripts/find-guidelines.mjs"])
         result = subprocess.run([node, str(script), module], cwd=cwd or self.root, env=env,
                                 text=True, capture_output=True, timeout=15)
         if not valid:

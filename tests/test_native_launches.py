@@ -430,7 +430,7 @@ class NativeLaunchTests(unittest.TestCase):
         for prior, expected in (("model", "pass"), ("wrong", "fail")):
             trace = observe(launch(subagent_type="risk-reviewer"), reply(model=prior, effort="high"),
                             reply(effort="high"), result())
-            criteria = assess_native(Case("probe", "coding-team", "", ()), "claude", False,
+            criteria = assess_native(Case("probe", "", ()), "claude", False,
                                      {"risk-reviewer": ("model", "high")}, trace, {}, {}, {},
                                      None, None, 0, False, 1)
             self.assertEqual(criteria["risk-reviewer.model"], expected)

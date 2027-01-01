@@ -22,13 +22,13 @@ from typing import Any, Callable
 from accounting import CODEX_TOKEN_FIELDS, COST, codex_credits
 from activity import measured_peak
 from fixture_state import sha256, snapshot, tree_digest
-from live_cases import CASES, DIRECT_CASES, READ_ONLY_FACTS, Case, correct_fixture_facts, prepare_files, task_prompt
+from live_cases import CASES, DIRECT_CASES, PUBLIC_SKILL, READ_ONLY_FACTS, Case, correct_fixture_facts, prepare_files, task_prompt
 from live_trace import Trace, enrich_claude_effort, enrich_codex, effort, token
 from provenance import producer
 from report_output import development_run
 
 
-SKILLS = {"coding-team", "coding-teams", "team-audit", "archify", "test-first", "clarify"}
+SKILLS = {PUBLIC_SKILL}
 ROLES = {
     "architect", "coder", "coder_pro", "debugger", "reviewer",
     "risk_reviewer", "lookup", "context_explorer", "verifier", "jira",
@@ -929,8 +929,7 @@ def assess_native(
         verdict["native_catalog"] = "pass" if set(roles) <= trace.catalog else "fail"
         trace.catalog &= set(roles)
     if trace.skills is not None:
-        verdict["native_skills"] = "pass" if SKILLS <= trace.skills else "fail"
-        trace.skills &= SKILLS
+        verdict["native_skills"] = "pass" if trace.skills == [PUBLIC_SKILL] else "fail"
     return verdict
 
 

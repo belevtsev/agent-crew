@@ -13,13 +13,13 @@ else:
 
 
 ORDINARY = (
-    "coding-team/SKILL.md",
-    "coding-team/references/skill-routing.md",
-    "coding-team/references/assignments.md",
-    "coding-team/references/review.md",
-    "coding-team/references/direct-git.md",
-    "test-first/SKILL.md",
-    "test-first/references/review-policy.md",
+    "agent-crew/SKILL.md",
+    "agent-crew/references/skill-routing.md",
+    "agent-crew/references/assignments.md",
+    "agent-crew/references/review.md",
+    "agent-crew/references/direct-git.md",
+    "agent-crew/references/test-first.md",
+    "agent-crew/references/review-policy.md",
 )
 # Same files in the last Git-first revision of PR #8 (a849d85).
 BASELINE = {"codex": 8102, "claude": 8111}

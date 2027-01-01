@@ -308,8 +308,14 @@ def _check_install(client, roots, kind, expected, report):
     if missing and scanned:
         report("WARN", kind + "_MISSING", ", ".join(missing) + " missing from managed locations.")
     elif clean:
-        label = "role assignments match" if kind == "ROLE" else "skill entry points found"
-        report("PASS", kind + "S", f"{len(expected)} {label}.")
+        count = len(expected)
+        if kind == "ROLE":
+            label = "role assignments match"
+        elif count == 1:
+            label = "skill entry point found"
+        else:
+            label = "skill entry points found"
+        report("PASS", kind + "S", f"{count} {label}.")
 
 
 def diagnose(client, home, root, expected, balanced, report):
