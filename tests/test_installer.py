@@ -581,6 +581,23 @@ class InstallerTests(unittest.TestCase):
         installed = self.install(current)
         self.assertNotIn("Breaking change:", installed.stderr)
 
+    def test_roles_only_retirement_notice_names_the_plugin_as_the_skill_source(self) -> None:
+        self.install(self.skill_predecessor(), target="codex")
+        current = self.build_release(SECOND, "upgraded release")
+        retired = "coding-team, coding-teams, team-audit, archify, test-first, clarify"
+        for arguments, action in ((("--dry-run",), "this update will retire"), ((), "retired")):
+            with self.subTest(arguments=arguments):
+                result = self.install(current, "--roles-only", *arguments, target="codex")
+                self.assertIn(f"Breaking change: {action} separate v2 skills ({retired})", result.stderr)
+                self.assertIn(
+                    "This --roles-only run does not install the unified agent-crew skill. "
+                    "The Agent Crew plugin supplies it.",
+                    result.stderr,
+                )
+        self.assertFalse((self.skill_base("codex") / "agent-crew/SKILL.md").exists())
+        repeat = self.install(current, "--roles-only", target="codex")
+        self.assertNotIn("Breaking change:", repeat.stderr)
+
     def test_retiring_skills_protects_local_edits_and_rolls_back_replace(self) -> None:
         previous = self.skill_predecessor()
         current = self.build_release(SECOND, "upgraded release")

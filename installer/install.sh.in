@@ -679,8 +679,12 @@ report_removed_edits() {
 report_retired_skills() {
     [ "$mode" = install ] || return 0
     [ -s "$workspace/retired" ] || return 0
-    if [ ! -f "$extracted/codex/skills/agent-crew/SKILL.md" ] &&
-        [ ! -f "$extracted/claude/skills/agent-crew/SKILL.md" ]; then
+    # The archive always contains the skill, so check what this run installs.
+    if grep -Fq "/skills/agent-crew/SKILL.md$tab" "$workspace/wanted"; then
+        replacement=" in favor of the unified agent-crew skill."
+    elif [ "$roles_only" = yes ]; then
+        replacement=". This --roles-only run does not install the unified agent-crew skill. The Agent Crew plugin supplies it. Add the plugin if you have not."
+    else
         return 0
     fi
     retired_skill_names=$(awk -F "$tab" '
@@ -705,9 +709,9 @@ report_retired_skills() {
     ' "$workspace/retired")
     [ -n "$retired_skill_names" ] || return 0
     if [ "$dry_run" = yes ]; then
-        note "Breaking change: this update will retire separate v2 skills ($retired_skill_names) in favor of the unified agent-crew skill. Update saved prompts and AGENTS.md or CLAUDE.md references to use agent-crew."
+        note "Breaking change: this update will retire separate v2 skills ($retired_skill_names)$replacement Update saved prompts and AGENTS.md or CLAUDE.md references to use agent-crew."
     else
-        note "Breaking change: retired separate v2 skills ($retired_skill_names) in favor of the unified agent-crew skill. Update saved prompts and AGENTS.md or CLAUDE.md references to use agent-crew."
+        note "Breaking change: retired separate v2 skills ($retired_skill_names)$replacement Update saved prompts and AGENTS.md or CLAUDE.md references to use agent-crew."
     fi
 }
 
