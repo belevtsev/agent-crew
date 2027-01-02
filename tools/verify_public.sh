@@ -61,10 +61,8 @@ fetch() {
 check_layout() {
     codex_skills="$HOME/.agents/skills"
     claude_skills="$CLAUDE_CONFIG_DIR/skills"
-    for file in references/archify.md; do
-        test -s "$codex_skills/agent-crew/$file"
-        cmp "$codex_skills/agent-crew/$file" "$claude_skills/agent-crew/$file"
-    done
+    test -s "$codex_skills/agent-crew/references/archify.md"
+    cmp "$codex_skills/agent-crew/references/archify.md" "$claude_skills/agent-crew/references/archify.md"
     for skill_root in "$codex_skills" "$claude_skills"; do
         entry="$skill_root/agent-crew/SKILL.md"
         test -s "$entry"

@@ -455,6 +455,7 @@ temp_root=${TMPDIR:-/tmp}
 workspace=$(mktemp -d "${temp_root%/}/agent-crew.XXXXXXXX") || die "Cannot create a temporary directory"
 workspace=$(cd -P "$workspace" && pwd -P) || die "Cannot resolve the temporary directory"
 
+# shellcheck disable=SC2329 # Invoked via trap cleanup 0.
 cleanup() {
     result=$?
     trap - 0
