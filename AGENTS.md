@@ -32,6 +32,10 @@ The release test modules never check the value in this repository's own `PUBLISH
 
 Review levels, independent verification and full review stay the same.
 
+## Changing tests
+
+Many tests here pin wording on purpose: sentences of skill, role and documentation text, installer messages, packaged file lists and prompt size. They are contracts. Do not delete or loosen one because it looks brittle. Change it in the same change as the text it pins.
+
 ## Skill and role text
 
 This applies when a change adds or rewrites instructions under `skills/` or `roles/`.
