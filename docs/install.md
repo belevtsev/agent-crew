@@ -2,7 +2,24 @@
 
 [Overview](../README.md) · [Tools and permissions](tools.md) · [Release downloads](https://github.com/belevtsev/agent-crew/releases/latest)
 
-Install for Codex, Claude Code, or both on macOS or Linux. Builds from a checkout also support [Gemini CLI, Cursor and Antigravity](#additional-clients-in-checkout-builds). The public downloads require no repository clone, GitHub token, or administrator access. You need a signed-in client with access to the selected models to run the skills. Codex users can also install the skills from the [release marketplace](#codex-release-marketplace). A checkout can be installed through [a local marketplace](#install-from-a-local-marketplace) for either client.
+Install for Codex, Claude Code, or both on macOS or Linux. Builds from a checkout add experimental support for [Gemini CLI, Cursor (now Grok Build) and Antigravity](#additional-clients-in-checkout-builds). The public downloads require no repository clone, GitHub token, or administrator access. You need a signed-in client with access to the selected models to run the skills. Codex users can also install the skills from the [release marketplace](#codex-release-marketplace). A checkout can be installed through [a local marketplace](#install-from-a-local-marketplace) for either client.
+
+The latest release is **v2.3.0**, for Codex and Claude Code, with 6 skills. This checkout holds **3.0.0**, which is not released yet and has 1 skill. Sections that say "checkout" describe 3.0.0.
+
+## Choose a setup
+
+Most people need only the first row.
+
+| You want | Use | Version |
+| --- | --- | --- |
+| Codex, Claude Code or both | [Standalone installer](#inspect-and-install) | v2.3.0 |
+| Codex, with updates through the plugin manager | [Codex release marketplace](#codex-release-marketplace) and its [matching roles](#match-the-native-roles-to-the-plugin) | v2.3.0 |
+| To try 3.0.0 in Codex or Claude Code | [Checkout build](#try-a-checkout) | 3.0.0 |
+| Gemini CLI, Cursor or Antigravity | [Checkout build for additional clients](#additional-clients-in-checkout-builds) | 3.0.0 |
+| The plugin with the pixel office, on an Apple silicon Mac | [Agent Crew with visualization](#agent-crew-with-visualization) | 3.0.0 |
+| To test the plugin packages from a checkout | [Local marketplace](#install-from-a-local-marketplace) | 3.0.0 |
+
+Use one setup per client. Two at once give the client duplicate skills. The [Claude directory plugin](#lightweight-claude-directory-plugin) is not listed yet.
 
 ## Inspect and install
 
@@ -11,6 +28,8 @@ Download the published v2.3.0 installer to an empty directory. The [release page
 ```sh
 curl -fsSL https://github.com/belevtsev/agent-crew/releases/download/v2.3.0/install.sh -o install.sh
 ```
+
+Read it, and optionally [check where it came from](#verify-the-download), before you run it.
 
 ```sh
 less install.sh
@@ -35,6 +54,22 @@ sh install.sh --target both --balanced --list-roles
 ```
 
 The script verifies the SHA-256 digest of its versioned `agent-crew.tar.gz` before installation. Use [the latest release command](../README.md#install-or-update) to track updates, or keep this script and its matching archive to reproduce a specific setup.
+
+### Verify the download
+
+The installer checks the archive, but not itself. To check that `install.sh` belongs to the v2.3.0 release, before you run it, use a recent [GitHub CLI](https://cli.github.com/manual/gh_release_verify-asset) that is signed in.
+
+```sh
+gh release verify v2.3.0 --repo belevtsev/agent-crew
+```
+
+```sh
+gh release verify-asset v2.3.0 install.sh --repo belevtsev/agent-crew
+```
+
+Both commands exit `0` on success. If the second one fails, do not run the file. The check shows that the file is unchanged since the release. It cannot show that the release account was not misused.
+
+### Update a standalone setup
 
 An older installer can downgrade a newer installation without warning. Before applying it to an existing profile, compare its `--version` with the version you previously installed.
 
@@ -86,7 +121,7 @@ The doctor command exits `0` when it reports no warnings or errors. Findings, un
 
 ## Try a checkout
 
-From the checked-out branch, use Python 3.11 or newer to build and inspect the local package. The `--bundle` option keeps installation offline, including the Archify runtime.
+From the checked-out branch, use Python 3.11 or newer to build and inspect the local package. The `--bundle` option keeps installation offline, including the Archify runtime. The commands below install for Codex and Claude Code. For other clients, replace `both` with their [target names](#additional-clients-in-checkout-builds), for example `antigravity`.
 
 ```sh
 python3 -m venv .venv
@@ -112,7 +147,7 @@ After reviewing the preview, run the same command without `--dry-run`. Append `-
 
 ### Additional clients in checkout builds
 
-Checkout builds also support standalone installations for **Gemini CLI** (`gemini`), **Cursor** (`cursor`) and **Antigravity** (`antigravity`). Name each one you want, alone or in a comma-separated list such as `--target claude,cursor`, or use `--target all`. Without `--target`, the installer does not select them, even when their executables are on `PATH`. The published v2.3.0 installer supports only Codex and Claude Code.
+Checkout builds also support standalone installations for **Gemini CLI** (`gemini`), **Cursor**, now named Grok Build, (`cursor`) and **Antigravity** (`antigravity`). Build the package as shown above, then use the target in the preview, install and check commands. This support is experimental. We have not yet confirmed it in live sessions of these clients. Name each one you want, alone or in a comma-separated list such as `--target claude,cursor`, or use `--target all`. Without `--target`, the installer does not select them, even when their executables are on `PATH`. The published v2.3.0 installer supports only Codex and Claude Code.
 
 | Target | Profile folder | Managed paths | With `--balanced` |
 | --- | --- | --- | --- |
@@ -141,6 +176,10 @@ If you roll back only one of the clients, the installer tells you when another c
 The installer also tells you when a client that you just rolled back is still installed and can still load such a copy. Repeat its rollback to go back further, or install it together with the client that owns the folder, using the `--target` list in the message. If no client's installation writes to that folder, the message says to move it out of the skills directory instead.
 
 #### Client limits
+
+Gemini CLI needs a Gemini Code Assist Standard or Enterprise license or a paid API key. Google [stopped serving](https://developers.googleblog.com/an-important-update-transitioning-gemini-cli-to-antigravity-cli/) individual accounts there on 18 June 2026, so with such an account choose `antigravity`.
+
+Cursor was [renamed Grok Build](https://grok.com/news/cursor-is-now-grok-build) on 30 November 2026. The `cursor` target covers the desktop app. The new `grok` terminal client reads [its own role folder](https://docs.grok.com/build/agents-window/subagents), `~/.grok/agents`, which the installer does not write. It also reads `~/.agents/skills`, so it can show the Codex copy of the skill without its specialists.
 
 The Cursor roles load in the editor and on self-hosted workers. The `cursor-agent` command line and hosted Cloud Agents do not read roles from your home folder. To use the roles there, commit them to `.cursor/agents/` in your repository.
 
@@ -540,6 +579,22 @@ For this conflict, the installer names the affected file and identifies the veri
 2. Undo only your later edits in place so the file matches its installed state. Keep the pre-install backup untouched. If you cannot reconstruct the installed state, stop and keep both copies.
 3. Retry the rollback preview and then the rollback with the same targets and state directory.
 4. Selectively reapply the changes you still want from your private copy.
+
+### Uninstall a standalone setup
+
+A rollback undoes one installation or update. After a single installation, one rollback removes everything the installer added and restores the files it replaced. Do this for each client, here with `claude`. Use the installer version you installed last, with the same profile and state directories.
+
+```sh
+sh install.sh --target claude --rollback --dry-run
+```
+
+```sh
+sh install.sh --target claude --rollback
+```
+
+If you also installed updates, repeat both commands until the installer reports "There is no managed claude installation to roll back". For Codex, use `--target codex`. If a rollback stops at a settings file or the Claude delegation rule, follow the steps above. If it stops at a skill or role file that you edited, save a copy of that file and repeat the command with `--replace`.
+
+The receipts and backups stay in the state directory, normally `~/.local/state/agent-crew`. They can hold copies of your earlier settings. Once every client that uses this directory is rolled back and you have checked your settings, you can delete it. Plugins have [their own removal steps](#replace-or-remove-the-plugin).
 
 ### Multiple profiles
 

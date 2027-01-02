@@ -132,6 +132,26 @@ exit "$result"
                                  list(self.paths))
                 self.assertEqual(self.git("status", "--porcelain"), "")
 
+    def test_review_diff_shows_text_that_repository_attributes_hide(self):
+        for client in self.once:
+            with self.subTest(client=client):
+                self.fixture(client)
+                (self.repo / ".gitattributes").write_text("app -diff\n")
+                self.git("add", ".gitattributes")
+                self.git("commit", "-qm", "attributes")
+                self.env["base"] = self.git("rev-parse", "HEAD").strip()
+                (self.repo / "app").write_text("approved")
+                hidden = self.git("diff", "--binary")
+                self.assertIn("GIT binary patch", hidden)
+                self.assertNotIn("+approved", hidden)
+                shown = self.diff(client, self.command("freeze"))
+                version = re.search(r"(\d+)\.(\d+)", self.git("version")).groups()
+                if tuple(map(int, version)) < (2, 41):
+                    self.skipTest("Git before 2.41 ignores GIT_ATTR_SOURCE and still hides the text")
+                self.assertIn("-base\n", shown)
+                self.assertIn("+approved\n", shown)
+                self.assertNotIn("GIT binary patch", shown)
+
     def test_exact_file_and_directory_transitions(self):
         for client in self.once:
             for to_directory in (False, True):
