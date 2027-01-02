@@ -171,6 +171,7 @@ class InstallerTests(unittest.TestCase):
         duplicate: str | None = None,
         corrupt: str | None = None,
         extra: dict[str, bytes] | None = None,
+        links: dict[str, tuple[bytes, str]] | None = None,
         label: str = "",
     ) -> tuple[Path, Path, dict[str, bytes]]:
         files = self.payload(version, skills)
@@ -190,6 +191,12 @@ class InstallerTests(unittest.TestCase):
                 member.mode = 0o644
                 member.mtime = 0
                 member.size = len(data)
+                if name in (links or {}):
+                    # The manifest keeps the digest of the bytes that the link resolves to.
+                    member.type, member.linkname = links[name]
+                    member.size = 0
+                    archive.addfile(member)
+                    continue
                 archive.addfile(member, io.BytesIO(data))
                 if name == duplicate:
                     archive.addfile(member, io.BytesIO(data))
@@ -1384,6 +1391,26 @@ exec "$AGENTS_TEST_REAL_AWK" "$@"
         truncated.write_bytes(content[:len(content) // 2])
         self.install((newer[0], truncated, newer[2]), success=False)
         self.assertEqual(path_snapshot(self.home), before)
+
+    def test_symbolic_and_hard_links_in_the_bundle_are_refused_without_changes(self) -> None:
+        skill = "claude/skills/team-audit"
+        linked = f"{skill}/linked.md"
+        extra = {linked: self.payload(FIRST, SKILLS)[f"{skill}/SKILL.md"]}
+        # Each link resolves to a byte-identical SKILL.md, so only the entry type is wrong.
+        for label, link in (
+            ("symbolic", (tarfile.SYMTYPE, "SKILL.md")),
+            ("hard", (tarfile.LNKTYPE, f"{skill}/SKILL.md")),
+        ):
+            with self.subTest(link=label):
+                release = self.fixture(FIRST, extra=extra, links={linked: link}, label=label)
+                result = self.install(release, success=False)
+                self.assertIn("The archive must contain only regular files", result.stderr)
+                self.assertEqual(path_snapshot(self.home), {})
+                self.assertEqual(path_snapshot(self.state), {})
+        # Control: the same path and bytes as a regular file are installed.
+        release = self.fixture(FIRST, extra=extra, label="regular")
+        self.install(release)
+        self.assert_installed(release[2], "claude")
 
     def test_only_one_manifest_checked_root_license_is_accepted_as_metadata(self) -> None:
         for label, options in (
