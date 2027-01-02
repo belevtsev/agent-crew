@@ -13,6 +13,7 @@ from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
 
+import compare_reports
 from live_eval import ROLES, launch_command, native_role
 from live_trace import Agent
 from role_eval import CASES, RoleTrace, assignment, exercise, load_cases, main, score
@@ -274,7 +275,8 @@ class RoleCommandTests(unittest.TestCase):
                 if role != "github":
                     trace.record_child_answer(role, answer + json.dumps(CASES[role]["expected"]))
             return {"accepted": True, "checks": {"native_turn": "pass"}, "duration_seconds": 1,
-                    "expected_roles": {name: {} for name in trace.names}, "observed": {"private": "Sensitive"}}
+                    "expected_roles": {name: {} for name in trace.names}, "observed": {"private": "Sensitive"},
+                    "cost": {"unit": "USD", "source": "client_estimate", "amount": 0.5}}
         self.run_case.side_effect = run
         self.assertEqual(main([*self.args, "--live"]), 2)
         report = json.loads(self.output.read_text())
@@ -311,7 +313,31 @@ class RoleCommandTests(unittest.TestCase):
         trace.record_child_answer(
             "id", "Sensitive example.\nROLE_RESULT " + json.dumps(CUSTOM[identity]["expected"]))
         return {"accepted": True, "checks": {"native_turn": "pass"}, "duration_seconds": 1,
-                "expected_roles": {name: {} for name in trace.names}}
+                "expected_roles": {name: {} for name in trace.names},
+                "cost": {"unit": "USD", "source": "client_estimate", "amount": 0.25}}
+
+    def test_each_group_records_the_cost_of_its_session(self):
+        costs = [{"unit": "USD", "source": "client_estimate", "amount": amount} for amount in (0.25, None)]
+        remaining = iter(costs)
+        self.run_case.side_effect = lambda *args, **options: {
+            **self.answer_custom(*args, **options), "cost": next(remaining)}
+        code, message = self.command("--cases", self.case_file(CUSTOM), "--role", "reviewer", "--live")
+        self.assertEqual((code, message), (0, ""))
+        report = json.loads(self.output.read_text())
+        self.assertEqual([group.get("cost") for group in report["groups"]], costs)
+
+    def test_a_live_report_can_be_compared_with_itself(self):
+        self.run_case.side_effect = self.answer_custom
+        self.assertEqual(self.command("--cases", self.case_file(CUSTOM), "--live"), (0, ""))
+        printed = io.StringIO()
+        with redirect_stdout(printed):
+            code = compare_reports.main(["--a", str(self.output), "--b", str(self.output), "--json"])
+        self.assertEqual(code, 0)
+        self.assertTrue(printed.getvalue(), "nothing was printed")
+        result = json.loads(printed.getvalue())
+        self.assertEqual(result["delta"], 0)
+        self.assertEqual(list(result["cases"]), sorted(CUSTOM))
+        self.assertEqual(result["cost"]["a"], {"unit": "USD", "source": "client_estimate", "amount": 0.75})
 
     def test_custom_cases_run_one_per_session_and_are_identified_in_the_report(self):
         self.run_case.side_effect = self.answer_custom
