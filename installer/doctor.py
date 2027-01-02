@@ -7,6 +7,7 @@ import json
 import os
 from pathlib import Path
 import re
+import shutil
 import stat
 import tomllib
 
@@ -30,7 +31,7 @@ def _directory(path):
         os.close(fd)
 
 
-def _read_profile_file(path):
+def _read_profile_bytes(path, limit=16 * 1024 * 1024):
     with _directory(path.parent) as parent:
         if not stat.S_ISREG(os.stat(path.name, dir_fd=parent, follow_symlinks=False).st_mode):
             raise ValueError
@@ -38,11 +39,14 @@ def _read_profile_file(path):
         with os.fdopen(os.open(path.name, flags, dir_fd=parent), "rb") as stream:
             if not stat.S_ISREG(os.fstat(stream.fileno()).st_mode):
                 raise ValueError
-            limit = 16 * 1024 * 1024
             data = stream.read(limit + 1)
             if len(data) > limit:
                 raise ValueError
-            return data.decode()
+            return data
+
+
+def _read_profile_file(path):
+    return _read_profile_bytes(path).decode()
 
 
 def _mapping(value):
@@ -470,3 +474,73 @@ def diagnose(client, home, roots, expected, balanced, report):
     _check_shared_skills(client, home, roots, expected, emit)
     _check_install(client, [root / "agents"], "ROLE", expected["roles"], emit, has_effort=has_effort)
     return set() if failed else enabled
+
+
+def diagnose_addons(home, report):
+    """Inspect installed addons under XDG_DATA_HOME/agent-crew/addons offline."""
+    data_home = Path(os.environ.get("XDG_DATA_HOME") or str(home / ".local/share"))
+    addons_root = data_home / "agent-crew" / "addons"
+    try:
+        with _directory(addons_root) as fd, os.scandir(fd) as entries:
+            names = sorted(entry.name for entry in entries if not entry.name.startswith("."))
+    except FileNotFoundError:
+        report("addons", "INFO", "ADDONS_NONE", "No optional addons installed.")
+        return
+    except OSError:
+        report("addons", "ERROR", "ADDONS_DIR", "Cannot safely inspect the installed addons directory.")
+        return
+
+    if not names:
+        report("addons", "INFO", "ADDONS_NONE", "No optional addons installed.")
+        return
+
+    for addon_id in names:
+        tag = f"addon:{addon_id}"
+        addon_dir = addons_root / addon_id
+        try:
+            manifest_toml = tomllib.loads(_read_profile_file(addon_dir / "addon.toml"))
+            if manifest_toml.get("api_version") != 1 or manifest_toml.get("id") != addon_id:
+                raise ValueError
+        except (OSError, ValueError):
+            report(tag, "ERROR", "ADDON_MANIFEST", f"Invalid or unreadable addon.toml for {addon_id}.")
+            continue
+
+        try:
+            digest_rows = _read_profile_file(addon_dir / "manifest.tsv").splitlines()
+        except (OSError, ValueError):
+            report(tag, "ERROR", "ADDON_MANIFEST", f"Missing or unreadable manifest.tsv for {addon_id}.")
+            continue
+
+        corrupted = False
+        for row in digest_rows:
+            parts = row.split("\t")
+            if len(parts) != 2 or not re.fullmatch(r"[0-9a-f]{64}", parts[0]):
+                corrupted = True
+                break
+            expected_sha, rel = parts
+            if rel.startswith("/") or ".." in Path(rel).parts:
+                corrupted = True
+                break
+            try:
+                actual_sha = hashlib.sha256(_read_profile_bytes(addon_dir / rel)).hexdigest()
+            except (OSError, ValueError):
+                corrupted = True
+                break
+            if actual_sha != expected_sha:
+                corrupted = True
+                break
+
+        if corrupted:
+            report(tag, "ERROR", "ADDON_CORRUPT", f"Installed files for {addon_id} failed checksum verification.")
+            continue
+
+        if addon_id == "archify":
+            if shutil.which("node") is None:
+                report(tag, "WARN", "NODE_MISSING", "Node.js 18+ is required to run the Archify addon.")
+            else:
+                report(tag, "PASS", "ADDON_OK", "Archify addon verified and Node.js available.")
+        elif addon_id == "learning":
+            report(tag, "PASS", "ADDON_OK", "Learning addon verified (opt-in per repository).")
+        else:
+            report(tag, "PASS", "ADDON_OK", f"{addon_id} addon verified.")
+
