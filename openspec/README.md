@@ -2,6 +2,7 @@
 
 | Feature | Planning documents |
 | --- | --- |
+| [Modular Core and addon reliability](modular-addon-reliability/README.md) | [PR #34 reviews](modular-addon-reliability/findings.md) · [32 stories](modular-addon-reliability/stories/README.md) · [Verification](modular-addon-reliability/verification.md) |
 | [Agent Crew reliability and fresh installs](crew-reliability/README.md) | [Review findings](crew-reliability/findings.md) · [Stories](crew-reliability/stories/README.md) · [Verification](crew-reliability/verification.md) |
 | [Evaluations and failure prevention](evaluations-and-failure-prevention/README.md) | [Stories](evaluations-and-failure-prevention/stories/README.md) · [Engineering guide](evaluations-and-failure-prevention/delivery.md) · [Pilot protocol](evaluations-and-failure-prevention/pilot.md) |
 

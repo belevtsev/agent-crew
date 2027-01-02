@@ -31,6 +31,7 @@ import importlib
 import json
 from math import isfinite
 from pathlib import Path
+import re
 import stat
 import sys
 from tempfile import TemporaryDirectory
@@ -180,7 +181,14 @@ def report_strings(report: dict, client: str, policies: dict, supplemental: dict
             and check_evidence.VERSION.fullmatch(version) is not None, "report_version")
     keys(report.get("assets"), "balanced premium")
     for assets in report["assets"].values():
-        keys(assets, "installer_sha256 bundle_sha256 installed_roles installed_skills")
+        keys(assets, "installer_sha256 bundle_sha256 installed_roles installed_skills addons")
+        if "addons" in assets:
+            addon_digests = assets["addons"]
+            require(isinstance(addon_digests, dict), "report_fields")
+            for addon_id, addon_sha in addon_digests.items():
+                require(isinstance(addon_id, str) and re.fullmatch(r"[a-z][a-z0-9-]*", addon_id) is not None,
+                        "report_fields")
+                require(check_evidence.has_digest(addon_sha), "report_hash")
     for row in array(report.get("cost_per_accepted_by_case", [])):
         keys(row, "configuration case attempts accepted unit total per_accepted status")
     for run in array(report.get("runs")):
@@ -244,8 +252,8 @@ def report_strings(report: dict, client: str, policies: dict, supplemental: dict
     def walk(value, field=""):
         if isinstance(value, dict):
             for name, item in value.items():
-                # Both dictionaries are matched against closed, typed domains above.
-                if name not in {"checks", "reported_fixture_facts"} and not (value is report and name == "prior_attempts"):
+                # These dictionaries are matched against closed, typed domains above.
+                if name not in {"checks", "reported_fixture_facts", "addons"} and not (value is report and name == "prior_attempts"):
                     walk(item, name)
         elif isinstance(value, list):
             for item in value:

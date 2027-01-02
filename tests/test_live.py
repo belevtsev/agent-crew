@@ -547,7 +547,7 @@ class NativeFixtureTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             for client in (".agents", ".claude"):
-                file = root / client / "skills/agent-crew/archify/runtime.tar.gz"
+                file = root / client / "addons/archify/runtime.tar.gz"
                 file.parent.mkdir(parents=True)
                 file.write_bytes(b"a" * 2_000_001)
                 before = tree_digest(snapshot(root))

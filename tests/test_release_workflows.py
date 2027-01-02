@@ -360,6 +360,27 @@ class ContextTests(unittest.TestCase):
                     self.assertEqual(self.context.main(["published"]), 2)
             del latest["immutable"]
             self.assertEqual(self.context.main(["published"]), 2)
+        latest["immutable"] = True
+        addon_digest = "e" * 64
+        latest["assets"].append(dict(
+            name="agent-crew-addon-archify.tar.gz", state="uploaded", digest="sha256:" + addon_digest,
+        ))
+        with patch.dict(
+            os.environ,
+            VERSION="v1.10.0",
+            INSTALLER_SHA="b" * 64,
+            ARCHIVE_SHA="c" * 64,
+            ADDON_ASSETS=f"agent-crew-addon-archify.tar.gz:{addon_digest}",
+        ):
+            self.assertEqual(self.context.main(["published"]), 0)
+        with patch.dict(
+            os.environ,
+            VERSION="v1.10.0",
+            INSTALLER_SHA="b" * 64,
+            ARCHIVE_SHA="c" * 64,
+            ADDON_ASSETS=f"agent-crew-addon-archify.tar.gz:{'f' * 64}",
+        ):
+            self.assertEqual(self.context.main(["published"]), 2)
 
     def test_missing_newer_or_mismatched_predecessor_stops(self):
         for source, key, value in (
@@ -523,6 +544,35 @@ gh() {
         result, _, writes = self.publish(self.candidate)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertEqual(writes, [])
+
+    def test_addon_archives_are_verified_in_notes_and_release_assets(self):
+        dist = self.root / "dist"
+        addon_specs = []
+        for addon_name in ("agent-crew-addon-archify.tar.gz", "agent-crew-addon-learning.tar.gz"):
+            data = f"payload:{addon_name}".encode()
+            (dist / addon_name).write_bytes(data)
+            digest = sha256(data).hexdigest()
+            addon_specs.append(f"{addon_name}:{digest}")
+            self.candidate["assets"].append(dict(name=addon_name, state="uploaded", digest="sha256:" + digest))
+            self.previous["assets"].append(dict(name=addon_name, state="uploaded", digest="sha256:" + sha256(b"old:" + data).hexdigest()))
+        self.env["ADDON_ASSETS"] = ",".join(addon_specs)
+
+        result, _, writes = self.publish(self.previous, new=True)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual(len(writes), 2)
+        notes = (self.root / "created").read_text()
+        self.assertNotIn("bundled Archify renderer", notes)
+        for spec in addon_specs:
+            aname, asha = spec.split(":")
+            self.assertIn(f"    {asha}  {aname}", notes)
+
+        # Missing or mismatched addon digest on the candidate blocks promotion.
+        tampered = deepcopy(self.candidate)
+        tampered["assets"][-1]["digest"] = "sha256:" + "0" * 64
+        with patch.object(self, "candidate", tampered):
+            bad, _, bad_writes = self.publish(self.previous)
+            self.assertNotEqual(bad.returncode, 0)
+            self.assertNotIn("make_latest=true", str(bad_writes))
 
 
 class DirectoryPublicationTests(unittest.TestCase):

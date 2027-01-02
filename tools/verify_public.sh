@@ -37,9 +37,10 @@ mkdir "$root/bin"
 new_profile() {
     HOME="$root/$1"
     XDG_STATE_HOME="$HOME/.local/state"
+    XDG_DATA_HOME="$HOME/.local/share"
     CODEX_HOME="$HOME/codex-profile"
     CLAUDE_CONFIG_DIR="$HOME/claude-profile"
-    export HOME XDG_STATE_HOME CODEX_HOME CLAUDE_CONFIG_DIR
+    export HOME XDG_STATE_HOME XDG_DATA_HOME CODEX_HOME CLAUDE_CONFIG_DIR
     mkdir "$HOME"
     heads="$XDG_STATE_HOME/agent-crew/heads.tsv"
 }
@@ -61,10 +62,8 @@ fetch() {
 check_layout() {
     codex_skills="$HOME/.agents/skills"
     claude_skills="$CLAUDE_CONFIG_DIR/skills"
-    for file in archify/bin/archify.mjs archify/runtime.tar.gz archify/UPSTREAM.md references/archify.md; do
-        test -s "$codex_skills/agent-crew/$file"
-        cmp "$codex_skills/agent-crew/$file" "$claude_skills/agent-crew/$file"
-    done
+    test -s "$codex_skills/agent-crew/references/archify.md"
+    cmp "$codex_skills/agent-crew/references/archify.md" "$claude_skills/agent-crew/references/archify.md"
     for skill_root in "$codex_skills" "$claude_skills"; do
         entry="$skill_root/agent-crew/SKILL.md"
         test -s "$entry"
@@ -73,7 +72,7 @@ check_layout() {
         # Retirement may leave empty directories in these disposable profiles.
         leftovers=$(find "$skill_root" ! -type d ! -path "$skill_root/agent-crew/*" -print)
         test -z "$leftovers"
-        test ! -e "$skill_root/agent-crew/archify/agents/openai.yaml"
+        test ! -e "$skill_root/agent-crew/archify"
         for guide in direct-git isolated-git skill-routing skill-routes batch clarify audit test-first; do
             test -s "$skill_root/agent-crew/references/$guide.md"
         done
@@ -227,6 +226,39 @@ check_classic
 
 new_profile all
 check_all_clients
+
+if [ -n "$local_assets" ]; then
+    new_profile addons
+    for addon_arc in "$local_assets"/agent-crew-addon-*.tar.gz; do
+        [ -f "$addon_arc" ] || continue
+        addon_base=${addon_arc##*/}
+        addon_id=${addon_base#agent-crew-addon-}
+        addon_id=${addon_id%.tar.gz}
+        sh -c "$installer" install.sh --target both --addon "$addon_id" --addon-bundle "$addon_arc"
+        sh -c "$installer" install.sh --target both --addon "$addon_id" --addon-bundle "$addon_arc" --check
+        sh "$root/latest.sh" --target both --addon "$addon_id" --rollback
+        test ! -e "$XDG_DATA_HOME/agent-crew/addons/$addon_id"
+    done
+elif [ -n "${ADDON_ASSETS:-}" ]; then
+    new_profile addons
+    rem="$ADDON_ASSETS"
+    while [ -n "$rem" ]; do
+        case $rem in
+            *,*) item=${rem%%,*}; rem=${rem#*,} ;;
+            *) item=$rem; rem= ;;
+        esac
+        aname=${item%%:*}
+        asha=${item#*:}
+        fetch "$base/download/$version/$aname" "$root/$aname"
+        [ "$(digest "$root/$aname")" = "$asha" ]
+        addon_id=${aname#agent-crew-addon-}
+        addon_id=${addon_id%.tar.gz}
+        sh -c "$installer" install.sh --target both --bundle "$root/agent-crew.tar.gz" --addon "$addon_id"
+        sh -c "$installer" install.sh --target both --bundle "$root/agent-crew.tar.gz" --addon "$addon_id" --check
+        sh "$root/latest.sh" --target both --addon "$addon_id" --rollback
+        test ! -e "$XDG_DATA_HOME/agent-crew/addons/$addon_id"
+    done
+fi
 test ! -e "$AGENTS_PUBLIC_FORBIDDEN_EXEC"
 
 # Rehearse recovery and custom settings only before inference. The separate
