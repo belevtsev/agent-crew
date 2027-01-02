@@ -476,8 +476,25 @@ def diagnose(client, home, roots, expected, balanced, report):
     return set() if failed else enabled
 
 
-def diagnose_addons(home, report):
-    root = Path(os.environ.get("XDG_DATA_HOME") or str(home / ".local/share")) / "agent-crew/addons"
+_ARCHIFY_SHA = "5a50e2d3e0dff35dda30d6926e6fbb7439e30546ab9a8088fee0c3edc514febd"
+
+
+def diagnose_addons(home, report, data_home=None):
+    if data_home is None:
+        raw = os.environ.get("XDG_DATA_HOME", "")
+        if raw:
+            if not raw.startswith("/"):
+                report("addons", "ERROR", "ADDONS_DIR", "XDG_DATA_HOME must be an absolute path.")
+                return
+            base = Path(raw)
+        else:
+            base = home / ".local/share"
+    elif not data_home:
+        report("addons", "ERROR", "ADDONS_DIR", "XDG_DATA_HOME must be an absolute path.")
+        return
+    else:
+        base = Path(data_home)
+    root = base / "agent-crew/addons"
     try:
         with _directory(root) as fd, os.scandir(fd) as entries:
             names = sorted(e.name for e in entries if not e.name.startswith("."))
@@ -500,20 +517,24 @@ def diagnose_addons(home, report):
         except (OSError, ValueError):
             report(tag, "ERROR", "ADDON_MANIFEST", f"Invalid or unreadable manifest for {aid}.")
             continue
-        bad = False
+        bad, seen, digests = not rows, set(), {}
         for row in rows:
             parts = row.split("\t")
-            if len(parts) != 2 or not re.fullmatch(r"[0-9a-f]{64}", parts[0]) or parts[1].startswith("/") or ".." in Path(parts[1]).parts:
+            if (len(parts) != 2 or not re.fullmatch(r"[0-9a-f]{64}", parts[0])
+                    or parts[1].startswith("/") or ".." in Path(parts[1]).parts or parts[1] in seen):
                 bad = True
                 break
+            seen.add(parts[1])
             try:
-                if hashlib.sha256(_read_profile_bytes(adir / parts[1])).hexdigest() != parts[0]:
+                actual = hashlib.sha256(_read_profile_bytes(adir / parts[1])).hexdigest()
+                if actual != parts[0]:
                     bad = True
                     break
+                digests[parts[1]] = actual
             except (OSError, ValueError):
                 bad = True
                 break
-        if bad:
+        if bad or "addon.toml" not in seen or (aid == "archify" and digests.get("runtime.tar.gz") != _ARCHIFY_SHA):
             report(tag, "ERROR", "ADDON_CORRUPT", f"Installed files for {aid} failed checksum verification.")
         elif aid == "archify" and shutil.which("node") is None:
             report(tag, "WARN", "NODE_MISSING", "Node.js 18+ is required to run the Archify addon.")

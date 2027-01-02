@@ -12,6 +12,7 @@ import json
 import posixpath
 import re
 import tarfile
+import tokenize
 import tomllib
 from pathlib import Path
 from typing import NamedTuple
@@ -440,17 +441,91 @@ def doctor_catalog(files: dict[str, bytes]) -> dict:
     return clients
 
 
+def _compact_shell(text: str) -> str:
+    """Strip non-directive comments, blank lines, and leading indent outside quotes/heredocs."""
+    out: list[str] = []
+    heredoc: str | None = None
+    in_single = False
+    in_double = False
+    for index, line in enumerate(text.splitlines()):
+        if heredoc is not None:
+            out.append(line)
+            if line == heredoc:
+                heredoc = None
+            continue
+        if in_single or in_double:
+            out.append(line)
+        else:
+            stripped = line.lstrip(" \t")
+            if not stripped:
+                continue
+            if stripped.startswith("#") and index != 0 and "shellcheck" not in stripped:
+                continue
+            out.append(stripped)
+            line = stripped
+        pos, length = 0, len(line)
+        while pos < length:
+            ch = line[pos]
+            if in_single:
+                if ch == "'":
+                    in_single = False
+            elif in_double:
+                if ch == "\\" and pos + 1 < length:
+                    pos += 1
+                elif ch == '"':
+                    in_double = False
+            else:
+                if ch == "\\" and pos + 1 < length:
+                    pos += 1
+                elif ch == "'":
+                    in_single = True
+                elif ch == '"':
+                    in_double = True
+                elif ch == "#":
+                    break
+                elif ch == "<" and line[pos:pos + 3] == "<<'":
+                    match = re.match(r"<<'([A-Za-z_][A-Za-z0-9_]*)'", line[pos:])
+                    if match:
+                        heredoc = match.group(1)
+                        pos += match.end() - 1
+            pos += 1
+    if in_single or in_double or heredoc is not None:
+        raise ValueError("unterminated shell quote or heredoc in installer template")
+    return "\n".join(out) + "\n"
+
+
+def _compact_python(text: str) -> str:
+    """Compact embedded Python doctor code while keeping multiline strings intact."""
+    continuation_lines: set[int] = set()
+    for tok in tokenize.generate_tokens(io.StringIO(text).readline):
+        if tok.type == tokenize.STRING and tok.start[0] != tok.end[0]:
+            continuation_lines.update(range(tok.start[0] + 1, tok.end[0] + 1))
+    out: list[str] = []
+    for lineno, line in enumerate(text.splitlines(), 1):
+        if lineno in continuation_lines:
+            out.append(line)
+            continue
+        stripped = line.lstrip(" ")
+        if not stripped or stripped.startswith("#"):
+            continue
+        leading = len(line) - len(stripped)
+        out.append(" " * ((leading // 4) + (leading % 4)) + stripped)
+    result = "\n".join(out) + "\n"
+    compile(result, "<doctor>", "exec")
+    return result
+
+
 def render(version: str, files: dict[str, bytes], addons_catalog: str | None = None) -> tuple[bytes, bytes]:
     if not VERSION.fullmatch(version):
         raise ValueError("expected vMAJOR.MINOR.PATCH")
     if addons_catalog is None:
         _, addons_catalog = addon_assets()
     bundle = archive(files)
-    source = read(ROOT / "installer/install.sh.in")
+    source = _compact_shell(read(ROOT / "installer/install.sh.in"))
     for marker in ("@VERSION@", "@SHA256@", "@DOCTOR@", "@DOCTOR_CATALOG@", "@ADDONS_CATALOG@"):
         if source.count(marker) != 1:
             raise ValueError(f"expected one {marker} marker in the installer")
-    doctor = "\n".join(read(ROOT / "installer" / module) for module in ("doctor.py", "doctor_mcp.py"))
+    doctor = "\n".join(_compact_python(read(ROOT / "installer" / module)) for module in ("doctor.py", "doctor_mcp.py"))
     if "AGENTS_DOCTOR" in doctor.splitlines():
         raise ValueError("doctor source collides with the installer heredoc")
     if "AGENTS_ADDONS" in addons_catalog.splitlines():

@@ -5,7 +5,11 @@ LC_ALL=C
 export LC_ALL
 
 expected='5a50e2d3e0dff35dda30d6926e6fbb7439e30546ab9a8088fee0c3edc514febd'
-addon_dir=$(CDPATH='' cd -P "${0%/*}/.." && pwd -P)
+case $0 in
+    */*) script_dir=${0%/*} ;;
+    *) script_dir=. ;;
+esac
+addon_dir=$(CDPATH='' cd -P "$script_dir/.." && pwd -P)
 runtime="$addon_dir/runtime.tar.gz"
 
 if [ ! -f "$runtime" ] || [ -L "$runtime" ]; then
@@ -29,7 +33,10 @@ if ! command -v node >/dev/null 2>&1; then
     exit 2
 fi
 
-major=$(node -p 'process.versions.node.split(".")[0]' 2>/dev/null || printf '0')
+major=$(node -p 'process.versions.node.split(".")[0]' 2>/dev/null || printf '')
+case $major in
+    ''|*[!0-9]*) major=0 ;;
+esac
 if [ "$major" -lt 18 ]; then
     echo "WARN [addon:archify] NODE_VERSION - Node.js 18+ is required (found v$major)." >&2
     exit 2

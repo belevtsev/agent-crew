@@ -150,6 +150,8 @@ class ReleaseFixture(unittest.TestCase):
         for folder in ("addons", "tools", "evals", "installer", "platforms", "roles", "skills"):
             shutil.copytree(gate.ROOT / folder, cls.checkout / folder,
                             ignore=shutil.ignore_patterns("__pycache__"))
+        (cls.checkout / "visualizer").mkdir()
+        shutil.copyfile(gate.ROOT / "visualizer/go.mod", cls.checkout / "visualizer/go.mod")
         env = {"PATH": os.environ["PATH"], "HOME": temp.name, "GIT_CONFIG_NOSYSTEM": "1"}
         for args in (
             ["init", "-q"], ["add", "--", "."],

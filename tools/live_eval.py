@@ -14,6 +14,7 @@ import shutil
 import signal
 import subprocess
 import sys
+import tarfile
 import tempfile
 import time
 import tomllib
@@ -167,6 +168,7 @@ def setup_environment(root: Path) -> dict[str, str]:
         "CODEX_HOME": str(home / ".codex"),
         "CLAUDE_CONFIG_DIR": str(home / ".claude"),
         "XDG_CONFIG_HOME": str(home / ".config"),
+        "XDG_DATA_HOME": str(home / ".local" / "share"),
         "XDG_STATE_HOME": str(home / ".local" / "state"),
         "XDG_CACHE_HOME": str(home / ".cache"),
         "TMPDIR": str(tmp),
@@ -224,6 +226,25 @@ def installed_root_defaults(client: str, profile: Path) -> tuple[Any, Any]:
     return model, entry.get("effortLevel") if isinstance(entry, dict) else None
 
 
+def _addon_expected_skills(client: str, addon_bundles: tuple[tuple[str, Path], ...]) -> set[str]:
+    expected: set[str] = set()
+    for _, bundle_path in addon_bundles:
+        try:
+            with tarfile.open(bundle_path, "r:gz") as arc:
+                member = arc.extractfile("addon.toml")
+                if member is None:
+                    raise EvaluationError("Addon bundle is missing addon.toml")
+                meta = tomllib.loads(member.read().decode("utf-8"))
+        except (OSError, tarfile.TarError, UnicodeError, tomllib.TOMLDecodeError):
+            raise EvaluationError("Cannot read addon.toml from addon bundle") from None
+        install = meta.get("install", {})
+        clients = meta.get("clients", [])
+        skill_dir = install.get("skill_dir") if isinstance(install, dict) else None
+        if isinstance(skill_dir, str) and client in clients and skill_dir.startswith("skills/"):
+            expected.add(skill_dir.split("/", 1)[1])
+    return expected
+
+
 def preflight(
     client: str, env: dict[str, str], installer: Path, bundle: Path, variant: str = "balanced",
     addon_bundles: tuple[tuple[str, Path], ...] = (),
@@ -244,10 +265,8 @@ def preflight(
     if defaults != ROOT_DEFAULTS[client][variant]:
         raise EvaluationError("The scratch installation has unexpected coordinator defaults")
     seen = {p.parent.name for p in skill_dir.glob("*/SKILL.md")}
-    if addon_bundles:
-        if not SKILLS.issubset(seen):
-            raise EvaluationError("The isolated installation did not expose the expected core skill catalog")
-    elif seen != SKILLS:
+    expected_skills = SKILLS | _addon_expected_skills(client, addon_bundles)
+    if seen != expected_skills:
         raise EvaluationError("The isolated installation did not expose the expected skill catalog")
     roles = {}
     for path in agent_dir.glob("*.toml" if client == "codex" else "*.md"):
@@ -952,11 +971,15 @@ def run_case(
     args: argparse.Namespace, label: str, root: Path, binary: str, case: Case,
     index: int, installer: Path, bundle: Path, *, trace: Trace | None = None, read_only: bool = False,
     prepare: Callable[[Path, dict[str, str]], None] | None = None,
+    addon_bundles: tuple[tuple[str, Path], ...] = (),
 ) -> dict[str, Any]:
     start = time.monotonic()
     run_root = root / f"{label}-{case.name}-{index}"
     env = setup_environment(run_root)
-    roles = preflight(args.client, env, installer, bundle, label)
+    if addon_bundles:
+        roles = preflight(args.client, env, installer, bundle, label, addon_bundles=addon_bundles)
+    else:
+        roles = preflight(args.client, env, installer, bundle, label)
     baseline = label == "premium"
     workspace = run_root / "project"
     fixture_repo(workspace, env, case)
@@ -1183,10 +1206,11 @@ def evaluate(args: argparse.Namespace, report: dict[str, Any]) -> int:
     with tempfile.TemporaryDirectory(prefix="agent-crew-live-") as temp:
         root = Path(temp)
         for name, installer, bundle in variants:
-            roles = preflight(
-                args.client, setup_environment(root / f"preflight-{name}"), installer, bundle, name,
-                addon_bundles=addon_pairs if name == "balanced" else (),
-            )
+            env = setup_environment(root / f"preflight-{name}")
+            if name == "balanced" and addon_pairs:
+                roles = preflight(args.client, env, installer, bundle, name, addon_bundles=addon_pairs)
+            else:
+                roles = preflight(args.client, env, installer, bundle, name)
             asset_entry = {
                 "installer_sha256": sha256(installer), "bundle_sha256": sha256(bundle),
                 "installed_skills": sorted(SKILLS), "installed_roles": sorted(roles),
@@ -1201,7 +1225,11 @@ def evaluate(args: argparse.Namespace, report: dict[str, Any]) -> int:
         packages = {name: (installer, bundle) for name, installer, bundle in variants}
         for case_name, repeat, name in trials(args.suite, args.case, list(packages)):
             installer, bundle = packages[name]
-            run = run_case(args, name, root, binary, (CASES | DIRECT_CASES)[case_name], repeat, installer, bundle)
+            case_obj = (CASES | DIRECT_CASES)[case_name]
+            if name == "balanced" and addon_pairs:
+                run = run_case(args, name, root, binary, case_obj, repeat, installer, bundle, addon_bundles=addon_pairs)
+            else:
+                run = run_case(args, name, root, binary, case_obj, repeat, installer, bundle)
             report["runs"].append(run)
             # Preserve observations when a later native session is interrupted.
             # A checkpoint never carries the completed matrix status.

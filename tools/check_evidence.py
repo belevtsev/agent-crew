@@ -618,6 +618,12 @@ def assess_report(client: str, report: dict, assets: dict, settings: dict) -> di
                 "report_asset_hash")
         require(list_matches(observed.get("installed_roles"), set(settings[variant][1]))
                 and list_matches(observed.get("installed_skills"), SKILLS), "report_install_catalog")
+        if "addons" in observed:
+            addon_digests = observed["addons"]
+            require(isinstance(addon_digests, dict), "report_asset_schema")
+            for addon_id, addon_sha in addon_digests.items():
+                require(isinstance(addon_id, str) and re.fullmatch(r"[a-z][a-z0-9-]*", addon_id) is not None
+                        and has_digest(addon_sha), "report_asset_hash")
 
     matrix = {
         (variant, case, repeat)

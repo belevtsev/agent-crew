@@ -146,7 +146,7 @@ To score a test suite, the team plants bugs only in disposable copies and record
 The [team map](diagrams/team-map.archify.json), [routing diagram](diagrams/routing.archify.json) and three examples use [Archify](tools.md#archify-diagrams). Edit the `.archify.json` file, then render it in a temporary directory. From the repository root, use the bundled launcher with Node.js 18 or newer. These commands render `review` as a sequence. Use `tree` for `team-map` and `workflow` for `routing`, `stories`, or `audit`.
 
 ```sh
-archify="$PWD/skills/agent-crew/archify/bin/archify.mjs"
+archify="$PWD/addons/archify/bin/archify.mjs"
 ```
 
 ```sh

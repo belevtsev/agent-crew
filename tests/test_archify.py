@@ -186,8 +186,33 @@ class ArchifyInstallerTests(unittest.TestCase):
         self.assertEqual(edges, [(item["from"], item["to"]) for item in spec["messages"]])
         self.assertEqual((project / SPEC).read_bytes(), source)
 
-        doctor = self.install_core("--doctor")
+        doctor_env = dict(self.env)
+        py_bin = self.root / "doctor-python"
+        py_bin.mkdir(exist_ok=True)
+        py_link = py_bin / "python3"
+        if not py_link.exists():
+            py_link.symlink_to(sys.executable)
+        doctor_env["PATH"] = f"{self.commands}:{py_bin}:{SYSTEM_PATH}"
+        doctor = subprocess.run(
+            [SH, str(self.release / "install.sh"), "--target", "both", "--doctor"],
+            cwd=self.root, env=doctor_env, text=True, capture_output=True, timeout=INSTALLER_TIMEOUT,
+        )
+        self.assertEqual(doctor.returncode, 0, doctor.stdout + doctor.stderr)
         self.assertIn("PASS [addon:archify] ADDON_OK", doctor.stdout)
+
+        # Standalone doctor.sh handles bare invocation (no slash in $0) and non-numeric node output.
+        doctor_sh = self.addon_dir / "bin/doctor.sh"
+        bare = self.run_command([SH, "doctor.sh"], cwd=doctor_sh.parent)
+        self.assertIn("PASS [addon:archify] ARCHIFY_READY", bare.stdout)
+        fake_node_dir = self.root / "bad-node"
+        fake_node_dir.mkdir()
+        executable(fake_node_dir / "node", "#!/bin/sh\necho non-numeric\n")
+        bad_node_env = {**self.env, "PATH": f"{fake_node_dir}:{SYSTEM_PATH}"}
+        bad_node = subprocess.run(
+            [SH, str(doctor_sh)], cwd=self.root, env=bad_node_env, text=True, capture_output=True, timeout=20,
+        )
+        self.assertEqual(bad_node.returncode, 2, bad_node.stdout + bad_node.stderr)
+        self.assertIn("WARN [addon:archify] NODE_VERSION", bad_node.stderr)
 
         guide = (ROOT / "docs/tools.md").read_text(encoding="utf-8")
         self.assertIn('archify="${XDG_DATA_HOME:-$HOME/.local/share}/agent-crew/addons/archify/bin/archify.mjs"', guide)

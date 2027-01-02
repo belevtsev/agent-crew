@@ -97,11 +97,13 @@ Install an addon alongside Core (or onto an existing Core installation) using a 
 sh install.sh --target claude --addon archify --addon-bundle dist/agent-crew-addon-archify.tar.gz
 ```
 
-Check installed Core and addons offline:
+Check installed Core and addons offline (verifies manifests, checksums, and `PATH` availability without executing addon binaries):
 
 ```sh
 sh install.sh --target claude --doctor
 ```
+
+For deeper per-addon runtime checks, run an addon's standalone `[doctor].command` directly (for example, `sh "${XDG_DATA_HOME:-$HOME/.local/share}/agent-crew/addons/archify/bin/doctor.sh"` or `python3 "${XDG_DATA_HOME:-$HOME/.local/share}/agent-crew/addons/learning/bin/crew-lessons.py" doctor --repo <dir>`).
 
 Roll back a single addon without touching Core:
 
@@ -111,6 +113,6 @@ sh install.sh --target claude --addon archify --rollback
 
 ## Available Addons
 
-- **`archify`** (`addons/archify/`): Bundled Node.js runtime and launcher for rendering rich Excalidraw and PNG architecture diagrams. Core defaults to lightweight editable Mermaid diagrams when `archify` is not installed.
+- **`archify`** (`addons/archify/`): Bundled Node.js runtime and launcher for rendering HTML and SVG architecture diagrams (no native PNG export). Core defaults to lightweight editable Mermaid diagrams when `archify` is not installed.
 - **`pixel-office`** (`addons/pixel-office/`): Optional macOS (`darwin-arm64`) local MCP server and desktop visualizer packaged as integrated Codex and Claude Code plugins.
-- **`learning`** (`addons/learning/`): Opt-in, governed per-project lesson store with immutable versioned drafts, executable verification binding, risk-tiered approval, and outcome tracking. Never mutates Core prompts.
+- **`learning`** (`addons/learning/`): Opt-in, governed per-project lesson store with immutable content and full-row lifecycle digests, externally verified receipt binding, risk-tiered approval, and outcome tracking. Never mutates Core prompts.

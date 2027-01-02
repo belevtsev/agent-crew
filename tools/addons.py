@@ -118,10 +118,18 @@ def validate_manifest(data: dict, root: Path, *, repo_root: Path = ROOT) -> Addo
 
     name = data["name"]
     description = data["description"]
-    if not isinstance(name, str) or not name.strip():
-        raise ValueError("addon name must be a non-empty string")
-    if not isinstance(description, str) or not description.strip() or "\n" in description or "\t" in description:
-        raise ValueError("addon description must be a non-empty single-line string")
+    if not isinstance(name, str) or not name.strip() or re.search(r"[\x00-\x1f\x7f]", name):
+        raise ValueError("addon name must be a non-empty single-line string without control characters")
+    if not isinstance(description, str) or not description.strip() or re.search(r"[\x00-\x1f\x7f]", description):
+        raise ValueError("addon description must be a non-empty single-line string without control characters")
+
+    def _check_no_symlinks(base: Path, rel: str) -> Path:
+        current = base
+        for part in Path(rel).parts:
+            current = current / part
+            if current.is_symlink():
+                raise ValueError(f"refusing symlink path component in addon manifest: {rel!r}")
+        return current
 
     clients = _check_unique_strings(data["clients"], VALID_CLIENTS, "clients")
     platforms = _check_unique_strings(data["platforms"], VALID_PLATFORMS, "platforms")
@@ -151,15 +159,16 @@ def validate_manifest(data: dict, root: Path, *, repo_root: Path = ROOT) -> Addo
         parts = Path(skill_dir).parts
         if len(parts) != 2 or parts[0] != "skills" or not ADDON_ID_RE.fullmatch(parts[1]):
             raise ValueError(f"install.skill_dir must be 'skills/<skill-name>', got {skill_dir!r}")
-        skill_md = root / skill_dir / "SKILL.md"
-        if skill_md.is_symlink() or not skill_md.is_file():
+        skill_md = _check_no_symlinks(root, f"{skill_dir}/SKILL.md")
+        if not skill_md.is_file():
             raise ValueError(f"missing companion skill file: {skill_md}")
 
     source_dir = ""
     if "source_dir" in install:
         source_dir = _check_relative_subpath(install["source_dir"], "install.source_dir")
-        resolved_source = (repo_root / source_dir).resolve()
-        if not resolved_source.is_relative_to(repo_root.resolve()):
+        source_path = _check_no_symlinks(repo_root, source_dir)
+        resolved_source = source_path.resolve()
+        if not resolved_source.is_relative_to(repo_root.resolve()) or not source_path.is_dir():
             raise ValueError(f"invalid install.source_dir: {source_dir!r}")
 
     doctor = data.get("doctor", {})
@@ -168,8 +177,8 @@ def validate_manifest(data: dict, root: Path, *, repo_root: Path = ROOT) -> Addo
     doctor_command = ""
     if "command" in doctor:
         doctor_command = _check_relative_subpath(doctor["command"], "doctor.command")
-        doctor_path = root / doctor_command
-        if doctor_path.is_symlink() or not doctor_path.is_file():
+        doctor_path = _check_no_symlinks(root, doctor_command)
+        if not doctor_path.is_file():
             raise ValueError(f"missing doctor command: {doctor_path}")
 
     return AddonSpec(
@@ -283,7 +292,7 @@ def archive(files: dict[str, bytes]) -> bytes:
     with gzip.GzipFile(filename="", mode="wb", fileobj=data, mtime=0, compresslevel=9) as gz:
         with tarfile.open(mode="w|", fileobj=gz, format=tarfile.USTAR_FORMAT) as tar:
             for name, contents in sorted(files.items()):
-                if not SAFE_MEMBER_RE.fullmatch(name) or ".." in name or name.startswith("/"):
+                if not SAFE_MEMBER_RE.fullmatch(name) or ".." in Path(name).parts or name.startswith("/"):
                     raise ValueError(f"unexpected addon payload path {name}")
                 member = tarfile.TarInfo(name)
                 member.size = len(contents)

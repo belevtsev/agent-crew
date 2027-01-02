@@ -50,16 +50,40 @@ def version(tag):
     return tuple(map(int, tag[1:].split(".")))
 
 
-def digests(release):
+ADDON_ASSET = re.compile(r"agent-crew-addon-[a-z][a-z0-9-]*\.tar\.gz")
+
+
+def _asset_pins(release):
     require(release["draft"] is False and release["prerelease"] is False)
     require(release["immutable"] is True)
     assets = release["assets"]
-    require(len(assets) == 2)
+    require(isinstance(assets, list) and len(assets) >= 2)
     pins = {}
     for asset in assets:
+        name = asset["name"]
+        require(isinstance(name, str) and name not in pins)
+        require(name in ("install.sh", "agent-crew.tar.gz") or ADDON_ASSET.fullmatch(name) is not None)
         require(asset["state"] == "uploaded" and re.fullmatch("sha256:[0-9a-f]{64}", asset["digest"]))
-        pins[asset["name"]] = asset["digest"][7:]
+        pins[name] = asset["digest"][7:]
+    require("install.sh" in pins and "agent-crew.tar.gz" in pins)
+    return pins
+
+
+def digests(release):
+    pins = _asset_pins(release)
     return pins["install.sh"], pins["agent-crew.tar.gz"]
+
+
+def _parse_addon_assets(raw):
+    expected = {}
+    if not raw:
+        return expected
+    for item in raw.split(","):
+        name, sep, sha = item.partition(":")
+        require(sep == ":" and ADDON_ASSET.fullmatch(name) is not None and name not in expected)
+        require(re.fullmatch("[0-9a-f]{64}", sha) is not None)
+        expected[name] = sha
+    return expected
 
 
 def previous():
@@ -92,7 +116,13 @@ def verify_published():
     require(api("")["visibility"] == "public")
     release = api("/releases/latest")
     require(release["tag_name"] == tag and bool(release["published_at"]))
-    require(digests(release) == (os.environ["INSTALLER_SHA"], os.environ["ARCHIVE_SHA"]))
+    pins = _asset_pins(release)
+    require((pins["install.sh"], pins["agent-crew.tar.gz"]) == (os.environ["INSTALLER_SHA"], os.environ["ARCHIVE_SHA"]))
+    addon_raw = os.environ.get("ADDON_ASSETS", "")
+    if addon_raw:
+        expected_addons = _parse_addon_assets(addon_raw)
+        actual_addons = {k: v for k, v in pins.items() if k not in ("install.sh", "agent-crew.tar.gz")}
+        require(actual_addons == expected_addons)
     require(api(f"/git/ref/tags/{tag}")["object"]["sha"] == commit)
 
 
