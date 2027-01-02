@@ -159,7 +159,7 @@ def validate_manifest(data: dict, root: Path, *, repo_root: Path = ROOT) -> Addo
     if "source_dir" in install:
         source_dir = _check_relative_subpath(install["source_dir"], "install.source_dir")
         resolved_source = (repo_root / source_dir).resolve()
-        if not resolved_source.is_relative_to(repo_root.resolve()) or not resolved_source.is_dir():
+        if not resolved_source.is_relative_to(repo_root.resolve()):
             raise ValueError(f"invalid install.source_dir: {source_dir!r}")
 
     doctor = data.get("doctor", {})

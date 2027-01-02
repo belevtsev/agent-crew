@@ -79,7 +79,7 @@ class IntegratedPluginContents(unittest.TestCase):
         cls.temp = Path(temp.name)
         cls.source = cls.temp / "source checkout"
         cls.source.mkdir()
-        for name in ("installer", "platforms", "roles", "skills", "tools"):
+        for name in ("addons", "installer", "platforms", "roles", "skills", "tools"):
             shutil.copytree(ROOT / name, cls.source / name, ignore=shutil.ignore_patterns("__pycache__"))
         for name in ("LICENSE", "VERSION"):
             shutil.copyfile(ROOT / name, cls.source / name)

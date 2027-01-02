@@ -141,7 +141,21 @@ class AddonManifestAndBuildTests(unittest.TestCase):
 
     def test_repo_addons_discover_cleanly(self):
         specs = addons.discover_addons()
-        self.assertIsInstance(specs, dict)
+        self.assertIn("archify", specs)
+        self.assertIn("pixel-office", specs)
+        archify = specs["archify"]
+        self.assertEqual(archify.install_kind, "archive")
+        self.assertFalse(archify.opt_in_required)
+        self.assertFalse(archify.mcp_server)
+
+        pixel = specs["pixel-office"]
+        self.assertEqual(pixel.install_kind, "plugin-bundle")
+        self.assertEqual(pixel.source_dir, "visualizer")
+        self.assertEqual(pixel.platforms, ("darwin-arm64",))
+        self.assertEqual(pixel.clients, ("codex", "claude"))
+        self.assertTrue(pixel.opt_in_required)
+        self.assertTrue(pixel.mcp_server)
+        self.assertEqual(pixel.hooks, ("workflow.enrolled", "plan.published"))
         for addon_id, spec in specs.items():
             self.assertEqual(addon_id, spec.id)
             self.assertEqual(spec.api_version, 1)
