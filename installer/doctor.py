@@ -477,70 +477,46 @@ def diagnose(client, home, roots, expected, balanced, report):
 
 
 def diagnose_addons(home, report):
-    """Inspect installed addons under XDG_DATA_HOME/agent-crew/addons offline."""
-    data_home = Path(os.environ.get("XDG_DATA_HOME") or str(home / ".local/share"))
-    addons_root = data_home / "agent-crew" / "addons"
+    root = Path(os.environ.get("XDG_DATA_HOME") or str(home / ".local/share")) / "agent-crew/addons"
     try:
-        with _directory(addons_root) as fd, os.scandir(fd) as entries:
-            names = sorted(entry.name for entry in entries if not entry.name.startswith("."))
+        with _directory(root) as fd, os.scandir(fd) as entries:
+            names = sorted(e.name for e in entries if not e.name.startswith("."))
     except FileNotFoundError:
         report("addons", "INFO", "ADDONS_NONE", "No optional addons installed.")
         return
     except OSError:
         report("addons", "ERROR", "ADDONS_DIR", "Cannot safely inspect the installed addons directory.")
         return
-
     if not names:
         report("addons", "INFO", "ADDONS_NONE", "No optional addons installed.")
         return
-
-    for addon_id in names:
-        tag = f"addon:{addon_id}"
-        addon_dir = addons_root / addon_id
+    for aid in names:
+        tag, adir = f"addon:{aid}", root / aid
         try:
-            manifest_toml = tomllib.loads(_read_profile_file(addon_dir / "addon.toml"))
-            if manifest_toml.get("api_version") != 1 or manifest_toml.get("id") != addon_id:
+            meta = tomllib.loads(_read_profile_file(adir / "addon.toml"))
+            if meta.get("api_version") != 1 or meta.get("id") != aid:
                 raise ValueError
+            rows = _read_profile_file(adir / "manifest.tsv").splitlines()
         except (OSError, ValueError):
-            report(tag, "ERROR", "ADDON_MANIFEST", f"Invalid or unreadable addon.toml for {addon_id}.")
+            report(tag, "ERROR", "ADDON_MANIFEST", f"Invalid or unreadable manifest for {aid}.")
             continue
-
-        try:
-            digest_rows = _read_profile_file(addon_dir / "manifest.tsv").splitlines()
-        except (OSError, ValueError):
-            report(tag, "ERROR", "ADDON_MANIFEST", f"Missing or unreadable manifest.tsv for {addon_id}.")
-            continue
-
-        corrupted = False
-        for row in digest_rows:
+        bad = False
+        for row in rows:
             parts = row.split("\t")
-            if len(parts) != 2 or not re.fullmatch(r"[0-9a-f]{64}", parts[0]):
-                corrupted = True
-                break
-            expected_sha, rel = parts
-            if rel.startswith("/") or ".." in Path(rel).parts:
-                corrupted = True
+            if len(parts) != 2 or not re.fullmatch(r"[0-9a-f]{64}", parts[0]) or parts[1].startswith("/") or ".." in Path(parts[1]).parts:
+                bad = True
                 break
             try:
-                actual_sha = hashlib.sha256(_read_profile_bytes(addon_dir / rel)).hexdigest()
+                if hashlib.sha256(_read_profile_bytes(adir / parts[1])).hexdigest() != parts[0]:
+                    bad = True
+                    break
             except (OSError, ValueError):
-                corrupted = True
+                bad = True
                 break
-            if actual_sha != expected_sha:
-                corrupted = True
-                break
-
-        if corrupted:
-            report(tag, "ERROR", "ADDON_CORRUPT", f"Installed files for {addon_id} failed checksum verification.")
-            continue
-
-        if addon_id == "archify":
-            if shutil.which("node") is None:
-                report(tag, "WARN", "NODE_MISSING", "Node.js 18+ is required to run the Archify addon.")
-            else:
-                report(tag, "PASS", "ADDON_OK", "Archify addon verified and Node.js available.")
-        elif addon_id == "learning":
-            report(tag, "PASS", "ADDON_OK", "Learning addon verified (opt-in per repository).")
+        if bad:
+            report(tag, "ERROR", "ADDON_CORRUPT", f"Installed files for {aid} failed checksum verification.")
+        elif aid == "archify" and shutil.which("node") is None:
+            report(tag, "WARN", "NODE_MISSING", "Node.js 18+ is required to run the Archify addon.")
         else:
-            report(tag, "PASS", "ADDON_OK", f"{addon_id} addon verified.")
+            report(tag, "PASS", "ADDON_OK", f"{aid} addon verified.")
 

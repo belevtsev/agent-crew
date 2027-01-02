@@ -143,6 +143,7 @@ class AddonManifestAndBuildTests(unittest.TestCase):
         specs = addons.discover_addons()
         self.assertIn("archify", specs)
         self.assertIn("pixel-office", specs)
+        self.assertIn("learning", specs)
         archify = specs["archify"]
         self.assertEqual(archify.install_kind, "archive")
         self.assertFalse(archify.opt_in_required)
@@ -156,6 +157,13 @@ class AddonManifestAndBuildTests(unittest.TestCase):
         self.assertTrue(pixel.opt_in_required)
         self.assertTrue(pixel.mcp_server)
         self.assertEqual(pixel.hooks, ("workflow.enrolled", "plan.published"))
+
+        learning = specs["learning"]
+        self.assertEqual(learning.install_kind, "archive")
+        self.assertTrue(learning.opt_in_required)
+        self.assertFalse(learning.mcp_server)
+        self.assertEqual(learning.skill_dir, "skills/agent-crew-learning")
+        self.assertEqual(learning.hooks, ("review.completed", "repair.succeeded"))
         for addon_id, spec in specs.items():
             self.assertEqual(addon_id, spec.id)
             self.assertEqual(spec.api_version, 1)

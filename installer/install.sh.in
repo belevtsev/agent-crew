@@ -1734,13 +1734,16 @@ run_core_main() {
     case $mode in
         list)
             list_roles
-            report_conflicts
-            return $?
+            report_conflicts || overall_rc=1
+            return 0
             ;;
         check)
             report_check
             list_roles
-            if [ "$check_failed" = yes ]; then return 1; fi
+            if [ "$check_failed" = yes ]; then
+                overall_rc=1
+                return 0
+            fi
             note "Installed files match $release_version for: $targets"
             return 0
             ;;
@@ -1781,423 +1784,236 @@ run_core_main() {
 }
 
 acquire_addon_lock() {
-    addon_lock_dir="$1/locks"
-    safe_dir "$addon_lock_dir"
-    mkdir -p "$addon_lock_dir"
-    addon_lock_file=$(mktemp "$addon_lock_dir/pid.$$.XXXXXXXX") || die "Cannot lock $1"
-    for owner_marker in "$addon_lock_dir"/pid.*; do
-        [ -e "$owner_marker" ] || continue
-        [ "$owner_marker" != "$addon_lock_file" ] || continue
-        safe_file "$owner_marker"
-        owner_name=${owner_marker##*/}
-        owner_pid=${owner_name#pid.}
-        owner_pid=${owner_pid%%.*}
-        case $owner_pid in ''|*[!0-9]*|0|1) die "Invalid addon lock marker: $owner_name" ;; esac
-        if kill -0 "$owner_pid" 2>/dev/null; then
-            die "Another addon installer is running (PID $owner_pid)"
-        fi
-        rm -f "$owner_marker"
-    done
+  ld="$1/locks"
+  safe_dir "$ld"
+  mkdir -p "$ld"
+  addon_lock_file=$(mktemp "$ld/pid.$$.XXXXXXXX") || die "Cannot lock $1"
+  for m in "$ld"/pid.*; do
+    [ -e "$m" ] && [ "$m" != "$addon_lock_file" ] || continue
+    safe_file "$m"
+    p=${m##*/pid.}; p=${p%%.*}
+    case $p in ''|*[!0-9]*|0|1) die "Invalid addon lock: $m" ;; esac
+    kill -0 "$p" 2>/dev/null && die "Another addon installer is running (PID $p)"
+    rm -f "$m"
+  done
 }
-
-release_addon_lock() {
-    if [ -n "$addon_lock_file" ]; then
-        rm -f "$addon_lock_file" || :
-        addon_lock_file=
-    fi
-}
-
-addon_lookup_row() {
-    addon_catalog | awk -F "$tab" -v id="$1" '$1 == id {print; found=1; exit} END {exit !found}'
-}
-
+release_addon_lock() { [ -z "$addon_lock_file" ] || { rm -f "$addon_lock_file" || :; addon_lock_file=; }; }
+addon_lookup_row() { addon_catalog | awk -F "$tab" -v id="$1" '$1==id{print;f=1;exit}END{exit !f}'; }
 addon_resolve_bundle() {
-    wanted_id=$1
-    expected_name="agent-crew-addon-$wanted_id.tar.gz"
-    [ -n "$addon_bundles" ] || return 1
-    printf '%s\n' "$addon_bundles" > "$workspace/addon-bundles.list"
-    matched=
-    bundle_count=0
-    first_bundle=
-    while IFS= read -r bpath; do
-        [ -n "$bpath" ] || continue
-        bundle_count=$((bundle_count + 1))
-        if [ -z "$first_bundle" ]; then first_bundle=$bpath; fi
-        bname=${bpath##*/}
-        if [ "$bname" = "$expected_name" ]; then
-            matched=$bpath
-            break
-        fi
-    done < "$workspace/addon-bundles.list"
-    if [ -n "$matched" ]; then
-        printf '%s\n' "$matched"
-        return 0
-    fi
-    case $addons_arg in
-        *' '*) return 1 ;;
-    esac
-    if [ "$bundle_count" -eq 1 ]; then
-        printf '%s\n' "$first_bundle"
-        return 0
-    fi
-    return 1
+  [ -n "$addon_bundles" ] || return 1
+  printf '%s\n' "$addon_bundles" > "$workspace/ab.list"
+  m=; n=0; first=
+  while IFS= read -r bp; do
+    [ -n "$bp" ] || continue
+    n=$((n + 1)); [ -n "$first" ] || first=$bp
+    if [ "${bp##*/}" = "agent-crew-addon-$1.tar.gz" ]; then m=$bp; break; fi
+  done < "$workspace/ab.list"
+  if [ -n "$m" ]; then printf '%s\n' "$m"; return 0; fi
+  case $addons_arg in *' '*) return 1 ;; esac
+  [ "$n" -eq 1 ] && printf '%s\n' "$first"
 }
-
 addon_target_skills_dir() {
-    case $1 in
-        codex) printf '%s\n' "$codex_skills" ;;
-        claude) printf '%s\n' "$claude_home/skills" ;;
-        gemini) printf '%s\n' "$gemini_home/skills" ;;
-        cursor) printf '%s\n' "$cursor_home/skills" ;;
-        antigravity) printf '%s\n' "$antigravity_home/skills" ;;
-        *) return 1 ;;
-    esac
+  case $1 in
+    codex) printf '%s\n' "$codex_skills" ;;
+    claude) printf '%s\n' "$claude_home/skills" ;;
+    gemini) printf '%s\n' "$gemini_home/skills" ;;
+    cursor) printf '%s\n' "$cursor_home/skills" ;;
+    antigravity) printf '%s\n' "$antigravity_home/skills" ;;
+    *) return 1 ;;
+  esac
 }
-
 run_single_addon() {
-    addon_id=$1
-    addon_row=$(addon_lookup_row "$addon_id") || die "Unknown addon: $addon_id. Run --list-addons to see available addons."
-    addon_kind=$(printf '%s\n' "$addon_row" | awk -F "$tab" '{print $2}')
-    addon_sha=$(printf '%s\n' "$addon_row" | awk -F "$tab" '{print $3}')
-    addon_clients=$(printf '%s\n' "$addon_row" | awk -F "$tab" '{print $4}')
-    [ "$addon_kind" = archive ] ||
-        die "Addon $addon_id uses install kind '$addon_kind' and is installed via its plugin bundle rather than --addon."
-    check_hash "$addon_sha" || die "Installer has no pinned digest for addon: $addon_id"
-
-    data_home=$(normalize_path "${XDG_DATA_HOME:-$home_dir/.local/share}")
-    addon_dest=$(normalize_path "$data_home/agent-crew/addons/$addon_id")
-    addon_state=$(normalize_path "$state_dir/addons/$addon_id")
-    safe_dir "$addon_dest"
-    safe_dir "$addon_state"
-
-    addon_work="$workspace/addon-$addon_id"
-    mkdir -p "$addon_work"
-
-    if [ "$mode" = rollback ]; then
-        if [ "$dry_run" = no ]; then acquire_addon_lock "$addon_state"; fi
-        safe_file "$addon_state/head"
-        [ -f "$addon_state/head" ] || die "There is no managed $addon_id addon installation to roll back"
-        addon_head=$(cat "$addon_state/head")
-        valid_txn "$addon_head" || die "Invalid addon transaction reference: $addon_head"
-        addon_txn="$addon_state/$addon_head"
-        safe_dir "$addon_txn"
-        [ -d "$addon_txn" ] || die "Cannot find addon transaction: $addon_head"
-        safe_file "$addon_txn/operations.tsv"
-        safe_file "$addon_txn/before"
-        safe_file "$addon_txn/created-dirs"
-
-        : > "$addon_work/conflicts"
-        : > "$addon_work/plan"
-        while IFS="$tab" read -r op_idx op_dest op_before op_after op_mode; do
-            actual=$(file_hash "$op_dest")
-            if [ "$actual" = "$op_before" ]; then continue; fi
-            if [ "$actual" != "$op_after" ] && [ "$actual" != - ] && [ "$replace" = no ]; then
-                printf 'Managed file was changed locally at %s. Use --replace to restore the backup.\n' \
-                    "$op_dest" >> "$addon_work/conflicts"
-            fi
-            printf '%s\t%s\t%s\t%s\t%s\n' "$op_idx" "$op_dest" "$actual" "$op_before" "$op_mode" >> "$addon_work/plan"
-        done < "$addon_txn/operations.tsv"
-
-        if [ -s "$addon_work/conflicts" ]; then
-            while IFS= read -r c_line; do note "$c_line"; done < "$addon_work/conflicts"
-            release_addon_lock
-            die "Resolve the reported addon conflicts before continuing."
-        fi
-        if [ "$dry_run" = yes ]; then
-            note "Dry run for addon rollback ($addon_id):"
-            while IFS="$tab" read -r _idx p_dest p_before p_after _pmode; do
-                if [ "$p_after" = - ]; then p_act=remove; else p_act=replace; fi
-                printf '%s\t%s\n' "$p_act" "$p_dest"
-            done < "$addon_work/plan"
-            note "No files updated."
-            return 0
-        fi
-        while IFS="$tab" read -r op_idx op_dest op_actual op_restore op_mode; do
-            stage_f=$(staging_name "$op_dest" "$addon_head" "rb$op_idx")
-            if [ "$op_restore" = - ]; then
-                write_managed "$op_dest" - - "$stage_f" "$op_actual"
-            else
-                backup_f="$addon_txn/backup/$op_idx"
-                require_file_hash "$backup_f" "$op_restore" "Addon backup differs from checksum" ||
-                    die "Cannot verify addon backup: $backup_f"
-                write_managed "$op_dest" "$backup_f" "$op_restore" "$stage_f" "$op_actual"
-                chmod "$op_mode" "$op_dest"
-            fi
-        done < "$addon_work/plan"
-        if [ -s "$addon_txn/created-dirs" ]; then
-            while IFS= read -r c_dir; do
-                [ -n "$c_dir" ] || continue
-                safe_dir "$c_dir"
-                if [ -d "$c_dir" ]; then rmdir "$c_dir" 2>/dev/null || :; fi
-            done < "$addon_txn/created-dirs"
-        fi
-        prev_addon_head=$(cat "$addon_txn/before")
-        if [ -n "$prev_addon_head" ]; then
-            valid_txn "$prev_addon_head" || die "Invalid previous addon transaction: $prev_addon_head"
-            head_tmp=$(mktemp "$addon_state/head.XXXXXXXX")
-            printf '%s\n' "$prev_addon_head" > "$head_tmp"
-            mv -f "$head_tmp" "$addon_state/head"
-        else
-            rm -f "$addon_state/head"
-        fi
-        release_addon_lock
-        note "Previous addon installation restored for: $addon_id"
-        return 0
+  aid=$1
+  row=$(addon_lookup_row "$aid") || die "Unknown addon: $aid. Run --list-addons."
+  akind=$(printf '%s\n' "$row" | awk -F "$tab" '{print $2}')
+  asha=$(printf '%s\n' "$row" | awk -F "$tab" '{print $3}')
+  aclients=$(printf '%s\n' "$row" | awk -F "$tab" '{print $4}')
+  [ "$akind" = archive ] || die "Addon $aid uses install kind '$akind' rather than --addon."
+  check_hash "$asha" || die "No pinned digest for addon: $aid"
+  dh=$(normalize_path "${XDG_DATA_HOME:-$home_dir/.local/share}")
+  adest=$(normalize_path "$dh/agent-crew/addons/$aid")
+  astate=$(normalize_path "$state_dir/addons/$aid")
+  safe_dir "$adest"; safe_dir "$astate"
+  aw="$workspace/addon-$aid"; mkdir -p "$aw"
+  if [ "$mode" = rollback ]; then
+    [ "$dry_run" = yes ] || acquire_addon_lock "$astate"
+    safe_file "$astate/head"; [ -f "$astate/head" ] || die "No managed $aid addon to roll back"
+    ahead=$(cat "$astate/head"); valid_txn "$ahead" || die "Invalid addon txn: $ahead"
+    atxn="$astate/$ahead"; safe_dir "$atxn"; [ -d "$atxn" ] || die "Missing addon txn: $ahead"
+    safe_file "$atxn/operations.tsv"; safe_file "$atxn/before"; safe_file "$atxn/created-dirs"
+    : > "$aw/conflicts"; : > "$aw/plan"
+    while IFS="$tab" read -r oi od ob oa om; do
+      act=$(file_hash "$od"); [ "$act" = "$ob" ] && continue
+      if [ "$act" != "$oa" ] && [ "$act" != - ] && [ "$replace" = no ]; then
+        printf 'Managed file was changed locally at %s. Use --replace to restore.\n' "$od" >> "$aw/conflicts"
+      fi
+      printf '%s\t%s\t%s\t%s\t%s\n' "$oi" "$od" "$act" "$ob" "$om" >> "$aw/plan"
+    done < "$atxn/operations.tsv"
+    if [ -s "$aw/conflicts" ]; then
+      while IFS= read -r cl; do note "$cl"; done < "$aw/conflicts"
+      release_addon_lock; die "Resolve addon conflicts before continuing."
     fi
-
-    addon_archive="$addon_work/agent-crew-addon-$addon_id.tar.gz"
-    if [ -n "$addon_bundles" ]; then
-        local_addon_bundle=$(addon_resolve_bundle "$addon_id") ||
-            die "No --addon-bundle provided for addon: $addon_id"
-        case $local_addon_bundle in /*) ;; *) local_addon_bundle="./$local_addon_bundle" ;; esac
-        [ -f "$local_addon_bundle" ] || die "Cannot find addon bundle: $local_addon_bundle"
-        cp "$local_addon_bundle" "$addon_archive" || die "Cannot copy addon bundle: $local_addon_bundle"
-    else
-        command -v curl >/dev/null 2>&1 || die "curl is required to download addon $addon_id"
-        curl -fsSL --retry 2 --proto '=https' --proto-redir '=https' -o "$addon_archive" \
-            "$release_base_url/agent-crew-addon-$addon_id.tar.gz" ||
-            die "Could not download addon $addon_id for $release_version"
-    fi
-    [ "$(sha256 "$addon_archive")" = "$addon_sha" ] ||
-        die "Addon archive SHA-256 does not match this release: $addon_id"
-
-    tar -tzf "$addon_archive" > "$addon_work/members" || die "Cannot list addon archive: $addon_id"
-    tar -tvzf "$addon_archive" > "$addon_work/types" || die "Cannot inspect addon archive: $addon_id"
-    awk '
-        substr($0, 1, 1) != "-" || / link to / || / -> / {bad=1}
-        END {exit (bad || NR == 0)}
-    ' "$addon_work/types" || die "Addon archive must contain only regular files: $addon_id"
-    awk '
-        function ok(path) {
-            return path == "addon.toml" || path == "LICENSE" || path == "UPSTREAM.md" ||
-                path == "runtime.tar.gz" || path == "manifest.tsv" ||
-                path ~ /^(bin|references|skills)\/[A-Za-z0-9_][A-Za-z0-9_.-]*(\/[A-Za-z0-9_][A-Za-z0-9_.-]*)*$/
-        }
-        !ok($0) || seen[$0]++ {bad=1}
-        END {exit (bad || !seen["addon.toml"] || !seen["LICENSE"] || !seen["manifest.tsv"])}
-    ' "$addon_work/members" || die "Addon archive has invalid or missing entries: $addon_id"
-
-    addon_ext="$addon_work/extracted"
-    mkdir "$addon_ext"
-    tar -xzf "$addon_archive" --no-same-owner --no-same-permissions -C "$addon_ext" ||
-        die "Cannot extract addon archive: $addon_id"
-    awk -F "$tab" '
-        FNR == NR {members[$0]=1; next}
-        NF != 2 || length($1) != 64 || $1 ~ /[^a-f0-9]/ ||
-            $2 == "manifest.tsv" || !members[$2] || seen[$2]++ {bad=1}
-        END {
-            for (name in members) if (name != "manifest.tsv" && !seen[name]) bad=1
-            exit bad
-        }
-    ' "$addon_work/members" "$addon_ext/manifest.tsv" || die "Addon manifest does not match archive: $addon_id"
-
-    while IFS="$tab" read -r exp_sha a_member; do
-        safe_file "$addon_ext/$a_member"
-        [ -f "$addon_ext/$a_member" ] && [ "$(sha256 "$addon_ext/$a_member")" = "$exp_sha" ] ||
-            die "Invalid addon payload checksum: $addon_id/$a_member"
-    done < "$addon_ext/manifest.tsv"
-
-    : > "$addon_work/wanted.raw"
-    manifest_sha=$(sha256 "$addon_ext/manifest.tsv")
-    printf '%s\t%s\t%s\t%s\n' "$addon_dest/manifest.tsv" "manifest.tsv" "$manifest_sha" "644" >> "$addon_work/wanted.raw"
-    while IFS="$tab" read -r exp_sha a_member; do
-        case $a_member in
-            bin/*) fmode=755 ;;
-            *) fmode=644 ;;
-        esac
-        printf '%s\t%s\t%s\t%s\n' "$addon_dest/$a_member" "$a_member" "$exp_sha" "$fmode" >> "$addon_work/wanted.raw"
-        case $a_member in
-            skills/*)
-                if [ "$roles_only" = no ] && [ -n "$targets" ]; then
-                    skill_rel=${a_member#skills/}
-                    for a_target in $targets; do
-                        case ",$addon_clients," in
-                            *",$a_target,"*)
-                                t_skills=$(addon_target_skills_dir "$a_target") || continue
-                                t_dest=$(normalize_path "$t_skills/$skill_rel")
-                                safe_file "$t_dest"
-                                printf '%s\t%s\t%s\t%s\n' "$t_dest" "$a_member" "$exp_sha" "644" >> "$addon_work/wanted.raw"
-                                ;;
-                        esac
-                    done
-                fi
-                ;;
-        esac
-    done < "$addon_ext/manifest.tsv"
-    sort "$addon_work/wanted.raw" > "$addon_work/wanted"
-
-    : > "$addon_work/old.managed"
-    prev_addon_head=
-    safe_file "$addon_state/head"
-    if [ -f "$addon_state/head" ]; then
-        prev_addon_head=$(cat "$addon_state/head")
-        valid_txn "$prev_addon_head" || die "Invalid addon transaction reference: $prev_addon_head"
-        safe_file "$addon_state/$prev_addon_head/managed.tsv"
-        if [ -f "$addon_state/$prev_addon_head/managed.tsv" ]; then
-            sort "$addon_state/$prev_addon_head/managed.tsv" > "$addon_work/old.managed"
-        fi
-    fi
-
-    if [ "$mode" = check ]; then
-        addon_chk_fail=no
-        while IFS="$tab" read -r w_dest _w_mem w_sha _w_mode; do
-            obs=$(file_hash "$w_dest")
-            if [ "$obs" = - ]; then
-                note "addon:$addon_id: missing $w_dest"
-                addon_chk_fail=yes
-            elif [ "$obs" != "$w_sha" ]; then
-                note "addon:$addon_id: differs from release $w_dest"
-                addon_chk_fail=yes
-            fi
-        done < "$addon_work/wanted"
-        while IFS="$tab" read -r o_dest _o_mem _o_sha _o_mode; do
-            if ! awk -F "$tab" -v p="$o_dest" '$1 == p {f=1} END {exit !f}' "$addon_work/wanted"; then
-                note "addon:$addon_id: retired managed file $o_dest"
-                addon_chk_fail=yes
-            fi
-        done < "$addon_work/old.managed"
-        if [ "$addon_chk_fail" = yes ]; then return 1; fi
-        note "Installed addon $addon_id matches $release_version"
-        return 0
-    fi
-
-    if [ "$dry_run" = no ]; then acquire_addon_lock "$addon_state"; fi
-    awk -F "$tab" '
-        FILENAME == ARGV[1] { old[$1]=$3; next }
-        {
-            print $1 "\t" ($1 in old ? old[$1] : "-") "\t" $3 "\t" $2 "\t" $4
-            delete old[$1]
-        }
-        END { for (p in old) print p "\t" old[p] "\t-\t-\t644" }
-    ' "$addon_work/old.managed" "$addon_work/wanted" | sort > "$addon_work/diff"
-
-    : > "$addon_work/conflicts"
-    : > "$addon_work/plan"
-    addon_changed=no
-    if [ -z "$prev_addon_head" ] || ! cmp -s "$addon_work/old.managed" "$addon_work/wanted"; then
-        addon_changed=yes
-    fi
-    while IFS="$tab" read -r d_dest d_old d_new d_mem d_mode; do
-        actual=$(file_hash "$d_dest")
-        if [ "$actual" = "$d_new" ]; then
-            if [ "$d_old" != - ] && [ "$actual" != "$d_old" ]; then
-                printf '%s\t%s\t%s\t%s\t%s\n' "$d_dest" "$actual" "$d_new" "$d_mem" "$d_mode" >> "$addon_work/plan"
-            fi
-            continue
-        fi
-        if [ "$d_old" = - ]; then
-            if [ "$actual" != - ] && [ "$replace" = no ]; then
-                printf 'Unmanaged file differs at %s. Use --replace to back up and replace this file.\n' \
-                    "$d_dest" >> "$addon_work/conflicts"
-            fi
-        elif [ "$actual" != "$d_old" ] && [ "$actual" != - ] && [ "$replace" = no ]; then
-            printf 'Managed file was changed locally at %s. Use --replace to back up and replace this file.\n' \
-                "$d_dest" >> "$addon_work/conflicts"
-        fi
-        printf '%s\t%s\t%s\t%s\t%s\n' "$d_dest" "$actual" "$d_new" "$d_mem" "$d_mode" >> "$addon_work/plan"
-        addon_changed=yes
-    done < "$addon_work/diff"
-
-    if [ -s "$addon_work/conflicts" ]; then
-        while IFS= read -r c_line; do note "$c_line"; done < "$addon_work/conflicts"
-        release_addon_lock
-        die "Resolve the reported addon conflicts before continuing."
-    fi
-
-    if [ "$addon_changed" = no ]; then
-        release_addon_lock
-        note "Addon $addon_id is already up to date"
-        return 0
-    fi
-
     if [ "$dry_run" = yes ]; then
-        note "Dry run for addon install ($addon_id, $release_version):"
-        while IFS="$tab" read -r p_dest p_before p_after _pmem _pmode; do
-            if [ "$p_before" = "$p_after" ]; then continue; fi
-            if [ "$p_after" = - ]; then p_act=remove
-            elif [ "$p_before" = - ]; then p_act=install
-            else p_act=replace
-            fi
-            printf '%s\t%s\n' "$p_act" "$p_dest"
-        done < "$addon_work/plan"
-        note "No files updated."
-        return 0
+      note "Dry run for addon rollback ($aid):"
+      while IFS="$tab" read -r _i pd _pb pa _pm; do
+        if [ "$pa" = - ]; then act=remove; else act=replace; fi
+        printf '%s\t%s\n' "$act" "$pd"
+      done < "$aw/plan"
+      note "No files updated."; return 0
     fi
-
-    mkdir -p "$addon_state"
-    addon_txn=$(mktemp -d "$addon_state/txn.XXXXXXXX") || die "Cannot create addon transaction"
-    addon_txn_id=${addon_txn##*/}
-    mkdir -p "$addon_txn/backup"
-    printf '%s\n' "$prev_addon_head" > "$addon_txn/before"
-    printf '%s\n' "$release_version" > "$addon_txn/version"
-    cp "$addon_work/wanted" "$addon_txn/managed.tsv"
-    : > "$addon_txn/operations.tsv"
-    : > "$addon_txn/new-dirs"
-
-    op_idx=0
-    while IFS="$tab" read -r op_dest op_before op_after op_mem op_mode; do
-        op_idx=$((op_idx + 1))
-        if [ "$op_before" != - ]; then
-            cp -p "$op_dest" "$addon_txn/backup/$op_idx"
-            [ "$(sha256 "$addon_txn/backup/$op_idx")" = "$op_before" ] ||
-                die "File changed while making addon backup: $op_dest"
-        fi
-        if [ "$op_after" != - ]; then
-            p_dir=${op_dest%/*}
-            while [ -n "$p_dir" ] && [ "$p_dir" != / ] && [ ! -d "$p_dir" ]; do
-                printf '%s\n' "$p_dir" >> "$addon_txn/new-dirs"
-                p_dir=${p_dir%/*}
-            done
-        fi
-        printf '%s\t%s\t%s\t%s\t%s\n' "$op_idx" "$op_dest" "$op_before" "$op_after" "$op_mode" >> "$addon_txn/operations.tsv"
-    done < "$addon_work/plan"
-    sort -ru "$addon_txn/new-dirs" > "$addon_txn/created-dirs"
-
-    op_idx=0
-    while IFS="$tab" read -r op_dest op_before op_after op_mem op_mode; do
-        op_idx=$((op_idx + 1))
-        if [ "$op_before" = "$op_after" ]; then continue; fi
-        stage_f=$(staging_name "$op_dest" "$addon_txn_id" "$op_idx")
-        if [ "$op_after" = - ]; then
-            write_managed "$op_dest" - - "$stage_f" "$op_before"
-        else
-            write_managed "$op_dest" "$addon_ext/$op_mem" "$op_after" "$stage_f" "$op_before"
-            chmod "$op_mode" "$op_dest"
-        fi
-    done < "$addon_work/plan"
-
-    head_tmp=$(mktemp "$addon_state/head.XXXXXXXX")
-    printf '%s\n' "$addon_txn_id" > "$head_tmp"
-    mv -f "$head_tmp" "$addon_state/head"
-    release_addon_lock
-    note "Installed addon $addon_id ($release_version) to $addon_dest"
-    return 0
+    while IFS="$tab" read -r oi od oa or_ om; do
+      sf=$(staging_name "$od" "$ahead" "rb$oi")
+      if [ "$or_" = - ]; then write_managed "$od" - - "$sf" "$oa"
+      else
+        bf="$atxn/backup/$oi"
+        require_file_hash "$bf" "$or_" "Addon backup mismatch" || die "Bad backup: $bf"
+        write_managed "$od" "$bf" "$or_" "$sf" "$oa"; chmod "$om" "$od"
+      fi
+    done < "$aw/plan"
+    while IFS= read -r cd_; do
+      [ -n "$cd_" ] && safe_dir "$cd_" && [ -d "$cd_" ] && { rmdir "$cd_" 2>/dev/null || :; }
+    done < "$atxn/created-dirs"
+    prev=$(cat "$atxn/before")
+    if [ -n "$prev" ]; then
+      valid_txn "$prev" || die "Invalid previous addon txn: $prev"
+      ht=$(mktemp "$astate/head.XXXXXXXX"); printf '%s\n' "$prev" > "$ht"; mv -f "$ht" "$astate/head"
+    else rm -f "$astate/head"
+    fi
+    release_addon_lock; note "Previous addon restored for: $aid"; return 0
+  fi
+  aarc="$aw/agent-crew-addon-$aid.tar.gz"
+  if [ -n "$addon_bundles" ]; then
+    lb=$(addon_resolve_bundle "$aid") || die "No --addon-bundle for addon: $aid"
+    case $lb in /*) ;; *) lb="./$lb" ;; esac
+    [ -f "$lb" ] && cp "$lb" "$aarc" || die "Cannot read addon bundle: $lb"
+  else
+    command -v curl >/dev/null 2>&1 || die "curl is required to download addon $aid"
+    curl -fsSL --retry 2 --proto '=https' --proto-redir '=https' -o "$aarc" "$release_base_url/agent-crew-addon-$aid.tar.gz" ||
+      die "Could not download addon $aid"
+  fi
+  [ "$(sha256 "$aarc")" = "$asha" ] || die "Addon archive SHA-256 mismatch: $aid"
+  tar -tzf "$aarc" > "$aw/members" && tar -tvzf "$aarc" > "$aw/types" || die "Cannot read addon archive: $aid"
+  awk 'substr($0,1,1)!="-"||/ link to /||/ -> /{b=1}END{exit(b||NR==0)}' "$aw/types" || die "Addon archive must hold only regular files: $aid"
+  awk 'function ok(p){return p=="addon.toml"||p=="LICENSE"||p=="UPSTREAM.md"||p=="runtime.tar.gz"||p=="manifest.tsv"||p~/^(bin|references|skills)\/[A-Za-z0-9_][A-Za-z0-9_.-]*(\/[A-Za-z0-9_][A-Za-z0-9_.-]*)*$/}!ok($0)||s[$0]++{b=1}END{exit(b||!s["addon.toml"]||!s["LICENSE"]||!s["manifest.tsv"])}' "$aw/members" || die "Invalid addon entries: $aid"
+  aext="$aw/ext"; mkdir "$aext"
+  tar -xzf "$aarc" --no-same-owner --no-same-permissions -C "$aext" || die "Cannot extract addon: $aid"
+  awk -F "$tab" 'FNR==NR{m[$0]=1;next}NF!=2||length($1)!=64||$1~/[^a-f0-9]/||$2=="manifest.tsv"||!m[$2]||s[$2]++{b=1}END{for(n in m)if(n!="manifest.tsv"&&!s[n])b=1;exit b}' "$aw/members" "$aext/manifest.tsv" || die "Addon manifest mismatch: $aid"
+  while IFS="$tab" read -r es am; do
+    safe_file "$aext/$am"
+    [ -f "$aext/$am" ] && [ "$(sha256 "$aext/$am")" = "$es" ] || die "Bad addon checksum: $aid/$am"
+  done < "$aext/manifest.tsv"
+  : > "$aw/wanted.raw"
+  printf '%s\tmanifest.tsv\t%s\t644\n' "$adest/manifest.tsv" "$(sha256 "$aext/manifest.tsv")" >> "$aw/wanted.raw"
+  while IFS="$tab" read -r es am; do
+    case $am in bin/*) fm=755 ;; *) fm=644 ;; esac
+    printf '%s\t%s\t%s\t%s\n' "$adest/$am" "$am" "$es" "$fm" >> "$aw/wanted.raw"
+    case $am in
+      skills/*)
+        if [ "$roles_only" = no ] && [ -n "$targets" ]; then
+          sr=${am#skills/}
+          for at in $targets; do
+            case ",$aclients," in *",$at,"*)
+              ts=$(addon_target_skills_dir "$at") || continue
+              td=$(normalize_path "$ts/$sr"); safe_file "$td"
+              printf '%s\t%s\t%s\t644\n' "$td" "$am" "$es" >> "$aw/wanted.raw"
+            ;; esac
+          done
+        fi ;;
+    esac
+  done < "$aext/manifest.tsv"
+  sort "$aw/wanted.raw" > "$aw/wanted"
+  : > "$aw/old.managed"; prev=; safe_file "$astate/head"
+  if [ -f "$astate/head" ]; then
+    prev=$(cat "$astate/head"); valid_txn "$prev" || die "Invalid addon txn: $prev"
+    safe_file "$astate/$prev/managed.tsv"
+    [ -f "$astate/$prev/managed.tsv" ] && sort "$astate/$prev/managed.tsv" > "$aw/old.managed"
+  fi
+  if [ "$mode" = check ]; then
+    af=no
+    while IFS="$tab" read -r wd _wm ws _wmode; do
+      obs=$(file_hash "$wd")
+      if [ "$obs" = - ]; then note "addon:$aid: missing $wd"; af=yes
+      elif [ "$obs" != "$ws" ]; then note "addon:$aid: differs from release $wd"; af=yes
+      fi
+    done < "$aw/wanted"
+    while IFS="$tab" read -r od _om _os _omode; do
+      awk -F "$tab" -v p="$od" '$1==p{f=1}END{exit !f}' "$aw/wanted" || { note "addon:$aid: retired $od"; af=yes; }
+    done < "$aw/old.managed"
+    if [ "$af" = yes ]; then overall_rc=1; return 0; fi
+    note "Installed addon $aid matches $release_version"; return 0
+  fi
+  [ "$dry_run" = yes ] || acquire_addon_lock "$astate"
+  awk -F "$tab" 'FILENAME==ARGV[1]{o[$1]=$3;next}{print $1"\t"($1 in o?o[$1]:"-")"\t"$3"\t"$2"\t"$4;delete o[$1]}END{for(p in o)print p"\t"o[p]"\t-\t-\t644"}' "$aw/old.managed" "$aw/wanted" | sort > "$aw/diff"
+  : > "$aw/conflicts"; : > "$aw/plan"; achg=no
+  if [ -z "$prev" ] || ! cmp -s "$aw/old.managed" "$aw/wanted"; then achg=yes; fi
+  while IFS="$tab" read -r dd do_ dn dm dmode; do
+    act=$(file_hash "$dd")
+    if [ "$act" = "$dn" ]; then
+      if [ "$do_" != - ] && [ "$act" != "$do_" ]; then printf '%s\t%s\t%s\t%s\t%s\n' "$dd" "$act" "$dn" "$dm" "$dmode" >> "$aw/plan"; fi
+      continue
+    fi
+    if [ "$do_" = - ]; then
+      [ "$act" != - ] && [ "$replace" = no ] && printf 'Unmanaged file differs at %s. Use --replace to back up and replace this file.\n' "$dd" >> "$aw/conflicts"
+    elif [ "$act" != "$do_" ] && [ "$act" != - ] && [ "$replace" = no ]; then
+      printf 'Managed file was changed locally at %s. Use --replace to back up and replace this file.\n' "$dd" >> "$aw/conflicts"
+    fi
+    printf '%s\t%s\t%s\t%s\t%s\n' "$dd" "$act" "$dn" "$dm" "$dmode" >> "$aw/plan"; achg=yes
+  done < "$aw/diff"
+  if [ -s "$aw/conflicts" ]; then
+    while IFS= read -r cl; do note "$cl"; done < "$aw/conflicts"
+    release_addon_lock; die "Resolve addon conflicts before continuing."
+  fi
+  if [ "$achg" = no ]; then release_addon_lock; note "Addon $aid is already up to date"; return 0; fi
+  if [ "$dry_run" = yes ]; then
+    note "Dry run for addon install ($aid, $release_version):"
+    while IFS="$tab" read -r pd pb pa _pm _pmode; do
+      [ "$pb" = "$pa" ] && continue
+      if [ "$pa" = - ]; then act=remove; elif [ "$pb" = - ]; then act=install; else act=replace; fi
+      printf '%s\t%s\n' "$act" "$pd"
+    done < "$aw/plan"
+    note "No files updated."; return 0
+  fi
+  mkdir -p "$astate"
+  atxn=$(mktemp -d "$astate/txn.XXXXXXXX") || die "Cannot create addon txn"
+  atid=${atxn##*/}; mkdir -p "$atxn/backup"
+  printf '%s\n' "$prev" > "$atxn/before"; printf '%s\n' "$release_version" > "$atxn/version"
+  cp "$aw/wanted" "$atxn/managed.tsv"; : > "$atxn/operations.tsv"; : > "$atxn/new-dirs"
+  oi=0
+  while IFS="$tab" read -r od ob oa om omode; do
+    oi=$((oi + 1))
+    if [ "$ob" != - ]; then
+      cp -p "$od" "$atxn/backup/$oi"
+      [ "$(sha256 "$atxn/backup/$oi")" = "$ob" ] || die "File changed during addon backup: $od"
+    fi
+    if [ "$oa" != - ]; then
+      pd=${od%/*}
+      while [ -n "$pd" ] && [ "$pd" != / ] && [ ! -d "$pd" ]; do
+        printf '%s\n' "$pd" >> "$atxn/new-dirs"; pd=${pd%/*}
+      done
+    fi
+    printf '%s\t%s\t%s\t%s\t%s\n' "$oi" "$od" "$ob" "$oa" "$omode" >> "$atxn/operations.tsv"
+  done < "$aw/plan"
+  sort -ru "$atxn/new-dirs" > "$atxn/created-dirs"
+  oi=0
+  while IFS="$tab" read -r od ob oa om omode; do
+    oi=$((oi + 1)); [ "$ob" = "$oa" ] && continue
+    sf=$(staging_name "$od" "$atid" "$oi")
+    if [ "$oa" = - ]; then write_managed "$od" - - "$sf" "$ob"
+    else write_managed "$od" "$aext/$om" "$oa" "$sf" "$ob"; chmod "$omode" "$od"
+    fi
+  done < "$aw/plan"
+  ht=$(mktemp "$astate/head.XXXXXXXX"); printf '%s\n' "$atid" > "$ht"; mv -f "$ht" "$astate/head"
+  release_addon_lock; note "Installed addon $aid ($release_version) to $adest"
 }
-
-run_addons() {
-    addon_rc=0
-    for req_addon in $addons_arg; do
-        if ! run_single_addon "$req_addon"; then
-            addon_rc=1
-        fi
-    done
-    return "$addon_rc"
-}
+run_addons() { for req_addon in $addons_arg; do run_single_addon "$req_addon"; done; }
 
 run_core=yes
 if [ -n "$addons_arg" ]; then
-    if [ "$mode" = rollback ]; then
-        run_core=no
-    elif [ -z "$bundle_arg" ] && [ -n "$addon_bundles" ]; then
-        run_core=no
+    if [ "$mode" = rollback ]; then run_core=no
+    elif [ -z "$bundle_arg" ] && [ -n "$addon_bundles" ]; then run_core=no
     fi
 fi
-
 overall_rc=0
-if [ "$run_core" = yes ]; then
-    if ! run_core_main; then overall_rc=1; fi
-fi
-if [ -n "$addons_arg" ]; then
-    if ! run_addons; then overall_rc=1; fi
-fi
+if [ "$run_core" = yes ]; then run_core_main; fi
+if [ -n "$addons_arg" ]; then run_addons; fi
 exit "$overall_rc"
