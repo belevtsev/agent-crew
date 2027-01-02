@@ -2,7 +2,7 @@
 
 [Overview](../README.md) · [Install and verify](install.md) · [Models and reasoning](../README.md#balanced-role-catalog)
 
-Start with a signed-in Codex or Claude Code session in a repository, or a Gemini CLI, Cursor or Antigravity session if you installed a checkout build. For a local review you can use the client’s own file reader and search. The standalone installer supplies the skills and role definitions in each selected client and bundles Archify for Diagram Writer. Global commands, service logins, and repository permissions come from your environment.
+Start with a signed-in Codex or Claude Code session in a repository, or a Gemini CLI, Cursor or Antigravity session if you installed a checkout build, where support for these three is experimental. For a local review you can use the client’s own file reader and search. The standalone installer supplies the skills and role definitions in each selected client and bundles Archify for Diagram Writer. Global commands, service logins, and repository permissions come from your environment.
 
 ## Choose tools by task
 
@@ -191,7 +191,7 @@ The [shared catalog](../roles/catalog.toml) assigns one capability to each role.
 | Edit | `coder`, `coder_pro`, `docs_writer`, `diagram_writer` | `Read`, `Glob`, `Grep`, `Bash`, `Write`, `Edit` |
 | Draft | `jira_writer` | `Read` |
 
-In Codex, roles follow the session’s available tools, sandbox, and approval settings. The [builder](../tools/build.py) also disables the shell, apps, and plugins for the Jira writer. The other assignments rely on role instructions and the client’s permission controls. Shell access can change files or remote state. Only the requested action is in scope.
+In Codex, roles follow the session’s available tools, sandbox, and approval settings. [A role file cannot override the session's permissions](https://learn.chatgpt.com/docs/agent-configuration/subagents). If the main session can write, so can `reviewer` and the other inspect roles. For a plan-only or review-only request, you can start Codex with `codex --sandbox read-only`, so that the client enforces the limit. The [builder](../tools/build.py) also disables the shell, apps, and plugins for the Jira writer. The other assignments rely on role instructions and the client’s permission controls. Shell access can change files or remote state. Only the requested action is in scope.
 
 Checkout builds set these permissions for the other clients.
 
