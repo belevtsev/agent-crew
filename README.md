@@ -6,9 +6,16 @@
 
 **Build, verify, and review changes with a team of specialist agents.**
 
+| Version | Clients | What you get |
+| --- | --- | --- |
+| **v2.3.0**, the latest release | Codex and Claude Code | 6 skills and 14 roles. The download below installs this version. |
+| **3.0.0**, not released yet | Codex and Claude Code. Experimental: Gemini CLI, Cursor (now Grok Build) and Antigravity | 1 skill and 14 roles. [Build it from a checkout](docs/install.md#try-a-checkout). |
+
+Experimental means that we have not yet confirmed the package in a live session of that client. This page describes 3.0.0 unless it names v2.3.0.
+
 Use the main session to coordinate a single change, run several Jira stories in separate worktrees, or audit a repository in read-only mode.
 
-[Install](#install-or-update) · [Try a command](#try-it-in-a-repository) · [How the team works](#how-the-team-works) · [Models and roles](#balanced-role-catalog) · [Latest release](https://github.com/belevtsev/agent-crew/releases/latest)
+[When to use it](#when-to-use-it) · [Install](#install-or-update) · [Try a command](#try-it-in-a-repository) · [How the team works](#how-the-team-works) · [Models and roles](#balanced-role-catalog) · [Latest release](https://github.com/belevtsev/agent-crew/releases/latest)
 
 [![Validate](https://github.com/belevtsev/agent-crew/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/belevtsev/agent-crew/actions/workflows/ci.yml)
 
@@ -16,7 +23,20 @@ Use the main session to coordinate a single change, run several Jira stories in 
 
 Describe what you want the team to do. The coordinator chooses the workflow and assigns specialists for a change, a review, several stories, a read-only audit, requirements clarification, test-first work, or a diagram.
 
-Builds from this checkout include **1 skill and 14 roles** per client. Checkout builds support Codex, Claude Code, Gemini CLI, Cursor, and Antigravity. The standalone installer and full plugins bundle Archify for Diagram Writer. The [lightweight Claude directory package](docs/install.md#lightweight-claude-directory-plugin) drafts diagrams in Mermaid by default. The published [v2.3.0 release](https://github.com/belevtsev/agent-crew/releases/tag/v2.3.0) includes **6 skills and 14 roles** per client.
+Builds from this checkout include **1 skill and 14 roles** per client. Checkout builds support Codex and Claude Code, with experimental support for Gemini CLI, Cursor, and Antigravity. The standalone installer and full plugins bundle Archify for Diagram Writer. The [lightweight Claude directory package](docs/install.md#lightweight-claude-directory-plugin) drafts diagrams in Mermaid by default. The published [v2.3.0 release](https://github.com/belevtsev/agent-crew/releases/tag/v2.3.0) includes **6 skills and 14 roles** per client.
+
+## When to use it
+
+Your client alone is enough for a small fix, a quick plan or a single look at a diff. Claude Code has `/plan` and `/code-review`, and Codex has `/plan` and `/review`.
+
+Consider Agent Crew when a mistake would be costly or the work spans several stories. Its instructions add these steps:
+
+- An agent that did not write the change reruns the checks.
+- Each check and approval belongs to one exact version of the files. Any later edit needs new ones.
+- Critical changes get two independent reviews, one for correctness and one for risk.
+- Project rules and skills are matched to each step.
+
+This takes [several model sessions per change](#verification-and-review). We have not yet measured whether the result is better than the client alone.
 
 ## Install or update
 
@@ -27,18 +47,22 @@ On macOS or Linux, download the latest published installer from an empty directo
 If you use the Agent Crew plugin in Codex, use `--target claude` for a standalone Claude Code setup to avoid duplicate skills in Codex. Update the published Codex plugin through the [Codex release marketplace](docs/install.md#codex-release-marketplace) instead.
 
 ```sh
-curl -fsSL https://github.com/belevtsev/agent-crew/releases/latest/download/install.sh -o agent-crew-install.sh
+curl -fsSL https://github.com/belevtsev/agent-crew/releases/latest/download/install.sh -o install.sh
 ```
+
+Before you run it, you can [check that it belongs to the release](docs/install.md#verify-the-download).
 
 Run the installer to set up Codex and Claude Code with the balanced profile. Without `--target`, the installer selects only Codex and Claude Code, when it finds their executables.
 
 ```sh
-sh agent-crew-install.sh --target both --balanced
+sh install.sh --target both --balanced
 ```
 
-Use `--target codex`, `--target claude`, `--target gemini`, `--target cursor`, `--target antigravity`, `--target all`, or a comma-separated list (such as `--target claude,cursor,antigravity`) in checkout builds. In the published v2.3.0 installer, `--balanced` sets the main session to **Terra 6.1 High** in Codex and **Sonnet 5.6 High** in Claude Code. Omit it to keep your current main session settings. It takes Python 3.11 or newer to merge existing custom settings.
+For one client, use `--target codex` or `--target claude`. Checkout builds also accept `--target gemini`, `--target cursor`, `--target antigravity`, `--target all`, or a comma-separated list (such as `--target claude,cursor,antigravity`). In the published v2.3.0 installer, `--balanced` sets the main session to **Terra 6.1 High** in Codex and **Sonnet 5.6 High** in Claude Code. Omit it to keep your current main session settings. It takes Python 3.11 or newer to merge existing custom settings.
 
-Start a fresh session after installing. The [install guide](docs/install.md) covers pinned downloads, dry runs, verification, rollback, [installing from a checkout](docs/install.md#try-a-checkout), and how the [Codex marketplace](docs/install.md#codex-release-marketplace) tracks verified releases.
+Gemini CLI needs a Gemini Code Assist Standard or Enterprise license or a paid API key. Google [stopped serving](https://developers.googleblog.com/an-important-update-transitioning-gemini-cli-to-antigravity-cli/) individual accounts there on 18 June 2026, so with such an account choose `antigravity`. The `cursor` target covers the desktop app. It does not cover the `grok` terminal client, which reads other folders.
+
+Start a fresh session after installing. The [install guide](docs/install.md) covers [which setup to choose](docs/install.md#choose-a-setup), pinned downloads, dry runs, rollback, [uninstalling](docs/install.md#uninstall-a-standalone-setup), [installing from a checkout](docs/install.md#try-a-checkout), and how the [Codex marketplace](docs/install.md#codex-release-marketplace) tracks verified releases.
 
 Use [`--doctor`](docs/install.md#diagnose-a-local-setup) to inspect settings, skills, roles, and MCP configuration. Use [`--roles-only`](docs/install.md#match-the-native-roles-to-the-plugin) to install the named Codex specialists alongside the release marketplace plugin.
 
@@ -46,11 +70,12 @@ Use [`--doctor`](docs/install.md#diagnose-a-local-setup) to inspect settings, sk
 
 Open a fresh chat in your repository and select Agent Crew for the package you installed.
 
-| Checkout package | Codex | Claude Code | Gemini CLI | Cursor | Antigravity |
+| Package | Codex | Claude Code | Gemini CLI | Cursor | Antigravity |
 | --- | --- | --- | --- | --- | --- |
-| Standalone installer | `$agent-crew` | `/agent-crew` | `/agent-crew` (or auto-discovered skill) | `/agent-crew` (or auto-discovered skill) | `/agent-crew` |
-| Local marketplace or integrated plugin | Select **Agent Crew** in the `$` picker, or use `$agent-crew:agent-crew` | `/agent-crew` (qualified `/agent-crew:agent-crew`) | | | |
-| Lightweight directory plugin | | `/agent-crew` | | | |
+| Published v2.3.0 installer, for one change | `$coding-team` | `/coding-team` | | | |
+| Checkout: standalone installer | `$agent-crew` | `/agent-crew` | `/agent-crew` (or auto-discovered skill) | `/agent-crew` (or auto-discovered skill) | `/agent-crew` |
+| Checkout: local marketplace or integrated plugin | Select **Agent Crew** in the `$` picker, or use `$agent-crew:agent-crew` | `/agent-crew` (qualified `/agent-crew:agent-crew`) | | | |
+| Checkout: lightweight directory plugin | | `/agent-crew` | | | |
 
 Then describe the work in your own words. Replace the sample Jira keys with your own.
 
@@ -70,7 +95,7 @@ The [published v2.3.0 installer and Codex marketplace](docs/install.md#published
 
 ## How the team works
 
-The main session coordinates work and reads evidence. It assigns edits, implementation checks, reviews and authorized delivery to native specialists with their own permissions and, where the client supports it, their own model and reasoning effort. Cursor roles use the session's model. Each file has one writer at a time. Up to six specialists can be open across the batch, subject to your client’s limit. [Native delegation](docs/workflows.md#native-delegation)
+The main session coordinates work and reads evidence. It assigns edits, implementation checks, reviews and authorized delivery to native specialists. Where the client supports it, each has its own model and reasoning effort. Cursor roles use the session's model. Claude Code, Gemini CLI and Antigravity limit the tools of each role. Cursor makes only the inspect and draft roles read-only. Codex specialists share the permissions of the main session, so there a read-only role is [read-only by instruction](docs/tools.md#native-tool-access). Each file has one writer at a time. Up to six specialists can be open across the batch, subject to your client’s limit. [Native delegation](docs/workflows.md#native-delegation)
 
 **Understand → Plan → Implement → Verify → Review → Deliver → Report**
 
@@ -89,12 +114,14 @@ You authorize external actions separately, including opening a pull request, mer
 
 The coordinator selects the [highest applicable level](skills/agent-crew/references/review-policy.md) and reassesses it if scope changes. `architect` writes every plan. Simple edits can skip planning. Plan-only and review-only requests stay read-only. The skill instructions guide the clients, and you can check agent compliance against the evidence each run returns.
 
-| Level | Example | Checks |
-| --- | --- | --- |
-| **Simple** | Fix a broken link | The assigned writer checks the link. |
-| **Standard** | Correct a local count | A fresh verifier reruns the test. Eligible low-risk changes can use the same specialist for review. |
-| **Complex** | Fix a bug across modules | A verifier reruns the checks, then a reviewer examines the diff. |
-| **Critical** | Prevent duplicate orders on retry | A verifier reruns the checks, then the reviewer and risk reviewer assess the diff independently. |
+| Level | Example | Checks | Specialists |
+| --- | --- | --- | --- |
+| **Simple** | Fix a broken link | The assigned writer checks the link. | 1 |
+| **Standard** | Correct a local count | A fresh verifier reruns the test. Eligible low-risk changes can use the same specialist for review. | 3, or 4 with a separate reviewer |
+| **Complex** | Fix a bug across modules | A verifier reruns the checks, then a reviewer examines the diff. | 4 |
+| **Critical** | Prevent duplicate orders on retry | A verifier reruns the checks, then the reviewer and risk reviewer assess the diff independently. | 5 |
+
+The last column counts the planner, writer, verifier and reviewers for one change without repairs. Research, documentation, delivery and each repair round add more. Each specialist is a separate model session, so expect more tokens and time than with one agent. We have not measured how much, or how much the result improves. Offline tests check the instructions, the scripts and simulated reports. They do not show what a model does. See [what has not been evaluated](docs/live-evaluation.md#what-has-not-been-evaluated).
 
 - **Behavior changes need evidence.** The test-first workflow records a failing assertion, a passing rerun, and independent verification on the final candidate. A permitted red exception still needs independent evidence.
 - **A waiver is narrow.** Only you can waive the independent rerun for a bounded, low-risk change outside an implemented Jira story. Real red, green, and a fresh review are still required. The result is **Self-verified**.
@@ -120,7 +147,7 @@ The coordinator looks for project instructions, READMEs, and architecture decisi
 
 ### Balanced role catalog
 
-The Codex and Claude Code columns show the Balanced model and reasoning effort for the published v2.3.0 release and builds from this checkout. The Gemini CLI, Cursor and Antigravity columns apply only to builds from this checkout and show a model or tier without a reasoning effort. The Codex roles `context_explorer`, `verifier` and `github` use high effort. Claude Code, Gemini CLI, Cursor, and Antigravity use hyphens in compound role names, such as `coder-pro`.
+The Codex and Claude Code columns show the Balanced model and reasoning effort for the published v2.3.0 release and builds from this checkout. The Gemini CLI, Cursor and Antigravity columns are experimental, apply only to builds from this checkout and show a model or tier without a reasoning effort. The Codex roles `context_explorer`, `verifier` and `github` use high effort. Claude Code, Gemini CLI, Cursor, and Antigravity use hyphens in compound role names, such as `coder-pro`.
 
 <details>
 <summary>Show model assignments for all clients</summary>
@@ -206,9 +233,9 @@ CI checks the role table against the [role catalog](roles/catalog.toml) and the 
 
 [Offline scenarios](evals/README.md) · [Optional live evaluation](docs/live-evaluation.md) · [Release procedure](docs/release.md)
 
-## Privacy
+## Privacy and security
 
-See how the [plugins handle project data](PRIVACY.md).
+See how the [plugins handle project data](PRIVACY.md) and how to [report a vulnerability](SECURITY.md).
 
 ## License
 

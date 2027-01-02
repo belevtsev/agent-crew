@@ -184,6 +184,11 @@ Record the exact revision, comparison assets and cases whenever sharing conclusi
 
 Even a complete run leaves these parts of the workflow unmeasured.
 
+- Whether the team gives a better result than the client alone, and how many more
+  tokens and how much more time it takes.
+- Whether a role ignores instructions planted in repository files, tickets, pull
+  request text or tool output. The prompts tell it to, and offline tests check
+  only the wording of that rule.
 - Whether a client starts a skill when the request does not name it.
 - Whether the coordinator states criteria, asks the right question and shows
   a plan. The implementation cases supply the goal, the check and the division

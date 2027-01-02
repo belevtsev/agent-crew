@@ -1008,7 +1008,7 @@ class BundleTests(unittest.TestCase):
                 self.assert_checkout_guide(stale_readme, stale_guide)
 
     def test_documentation_links(self):
-        pages = [build.ROOT / "README.md", *(build.ROOT / "docs").glob("*.md")]
+        pages = [build.ROOT / "README.md", build.ROOT / "SECURITY.md", *(build.ROOT / "docs").glob("*.md")]
         for page in pages:
             for rel in re.findall(r"\]\((?!https?://)([^)#]+)", build.read(page)):
                 with self.subTest(page=page.name, link=rel):
