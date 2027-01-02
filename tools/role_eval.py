@@ -298,6 +298,7 @@ def evaluate(args: argparse.Namespace, report: dict[str, Any]) -> int:
                 installer, bundle, trace=trace, read_only=True,
             )
             group = trace.result(run)
+            group["cost"] = run["cost"]
             if args.custom:
                 (group["case"],) = batch
             report["groups"].append(group)

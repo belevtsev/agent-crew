@@ -171,7 +171,7 @@ Linux CI runs this check separately from the offline suite. The first use of the
 
 The count covers the entry point, routing, handoffs, candidate rules, the commands for ordinary Git checks, test-first and review policy. The clients execute the installed shell script directly. Its source is outside this instruction count. Reading that source during diagnosis or inspecting tool output adds to actual usage. The count also excludes specialist prompts, project context, batch coordination and [conditional references](workflows.md#native-delegation). The offline tests check the reference list, conditions and byte budget without downloading a tokenizer.
 
-For live comparisons, keep the client, model settings, fixture input digest, command, concurrency limit and evaluation harness fixed. Record failures and incomplete evidence alongside usage. Run the unchanged version twice, and treat a difference no larger than the gap between those runs as no result. Compare ordinary direct work separately from cases where the fixture mandates extra specialists. A solo run omits independent verification and review.
+For live comparisons, keep the client, model settings, fixture input digest, command, concurrency limit and evaluation harness fixed. Record failures and incomplete evidence alongside usage. Run the unchanged version twice, and treat a difference no larger than the gap between those runs as no result. [Compare two sets of role reports](#compare-two-sets-of-role-reports) applies this rule to role report pass rates, not to tokens. Compare ordinary direct work separately from cases where the fixture mandates extra specialists. A solo run omits independent verification and review.
 
 - For Codex sum input and output once per coordinator and child in `observed.codex_thread_usage`. Subtract cached input for the uncached comparison. Do not add the root turn again.
 - For Claude Code use the final result counters once. Add input, cache creation and output, then add cache reads for total traffic. Do not add child counters to the result.
@@ -276,7 +276,9 @@ model and effort, and an unchanged checkout. The runner rejects recorded
 specialist commands and corrected follow-up answers. A failed or unverified
 check makes the run exit nonzero.
 The JSON report contains the selected roles, asset and case hashes, check
-results and field-level scores. It omits raw answers and transcripts.
+results and field-level scores. Each group also records the session's cost
+estimate as `cost`, with a unit, source and amount. The amount is null when the
+client supplied none. It omits raw answers and transcripts.
 
 The [judge cases](../evals/judge_cases.json) test whether a reviewer or
 verifier can tell sound work from flawed work. Each asks for a true or false
@@ -292,13 +294,64 @@ IDs to the file's hash, and names the case in each group. A live run is paid and
 needs [explicit approval](#optional-local-native-client-evaluation) first. Each
 selected case is a separate session, and `--budget` limits each Claude Code
 session, not the whole run. It sets no limit for Codex. Without `--live` the
-command checks the installation and the case file without inference. No model
-results are recorded for these cases, so their difficulty is unmeasured.
+command checks the installation and the case file without inference.
+
+In the recorded baseline, the balanced package built from commit
+`ce5e4f2725a24014bbf470aab59ef2d461849ef4` passed all 36 sessions and all 252
+scored criteria on Claude Code 2.1.358. These were three repeats of the 12 judge
+cases with `--auth project`. No case varied between repeats. On that client the
+cases therefore do not discriminate. They cannot show an improvement and can
+only expose a regression. No Codex run is recorded, so their difficulty there is
+unmeasured.
 
 These exercises measure decisions on supplied facts. They cannot establish
 which instructions caused an answer or assess writing quality in general.
 Use the implementation and supplemental exercises for actual edits, test
 execution, diagrams and workflow routing.
+
+### Compare two sets of role reports
+
+This command compares the reports of two conditions case by case. It reads local
+files and never runs inference. Several reports on one side are repeats of that
+condition.
+
+```sh
+python3 tools/compare_reports.py \
+  --a "$out/claude-judge-before-1.json" "$out/claude-judge-before-2.json" \
+  --b "$out/claude-judge-after-1.json" "$out/claude-judge-after-2.json"
+```
+
+It prints each side's pass rate, the delta B − A, the regressed and improved
+cases, each side's total cost and a verdict. The cost shows as `unverified`
+unless every session on that side has an amount in the same unit from the same
+source. Reports written before cost was recorded have none.
+
+With one report per side, it gives an exact two-sided McNemar p-value. The noise
+floor is then not measured, so for a nonzero delta it says to repeat the
+unchanged version. With repeats, it instead gives a 95% percentile bootstrap
+interval over whole cases and a noise floor. The floor is the largest pass-rate
+gap between repeats of one side. A delta no larger than the floor is `no result`.
+
+Use `--seed` and `--boot` to set the bootstrap seed and number of draws, and
+`--json` for JSON output. Exit code 0 means the reports were compared. With
+`--no-regression`, exit code 1 means a case passes less often in B. Exit code 2
+means the command refused its input. It refuses a report that is not from a live
+run or did not finish, such as a blocked or preflight-only run. It also refuses
+reports whose client, suite, case file hash or case sets differ. A different
+client version, evaluator source hash or auth scope is listed under
+`Conditions differ`. So is a different bundle or installer within one side.
+
+Read the result with these limits.
+
+- A session passes only with the answer and the native delegation, model and
+  effort evidence. A timeout or missing evidence counts as a failed session.
+- `--no-regression` is strict. One flaky session trips it.
+- The judge cases are six `-one` and `-two` pairs, not 12 independent cases. An
+  interval over cases is probably too narrow.
+- It compares pass rates, not tokens.
+- The evaluator source hash covers the Python, JSON and TOML files under `tools/`
+  and `evals/`. After any edit to them, a comparison with older reports lists it
+  under `Conditions differ`.
 
 ## Supplemental role and audit coverage
 
